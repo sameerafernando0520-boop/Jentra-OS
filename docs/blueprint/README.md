@@ -36,6 +36,7 @@ documents.
 21. [40_WAVE4_WORKFORCE_AND_DELIVERY_SPEC.md](40_WAVE4_WORKFORCE_AND_DELIVERY_SPEC.md) — proposed Wave 4 scope, requirements, acceptance criteria, dependencies and delivery sequence.
 22. [41_WAVE4_EMPLOYEE_FOUNDATION_CONTRACT.md](41_WAVE4_EMPLOYEE_FOUNDATION_CONTRACT.md) — proposed first vertical: employee directory, dated employment, scoped commands, native UI and recovery.
 23. [42_WAVE4_PRIVATE_HR_ORGANIZATION_CALENDAR_CONTRACT.md](42_WAVE4_PRIVATE_HR_ORGANIZATION_CALENDAR_CONTRACT.md) — W4-02 private HR, organization, calendars, reviews and account-link security contract.
+24. [wave6/WAVE6_AI_ASSISTANT_SPEC.md](wave6/WAVE6_AI_ASSISTANT_SPEC.md) — draft Wave 6 AI assistant: report explanation, scoped Q&A, supplier bill capture to proposal, advisory review flags; human approval for every change.
 
 Current [Wave 4 delivery status](../development/wave4-status.md) distinguishes specification work from implementation and acceptance.
 
