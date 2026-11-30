@@ -24,6 +24,8 @@ export const organizationCandidates = [
   "20261114110000_people_leave_range.sql",
   "20261117090000_field_sales_reps.sql",
   "20261117100000_field_sales_visits.sql",
+  "20261120090000_lk_statutory_payroll.sql",
+  "20261120100000_lk_statutory_returns.sql",
   "20261121090000_lk_vat_workpaper.sql",
 ];
 
