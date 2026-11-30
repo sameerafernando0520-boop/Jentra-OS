@@ -1,0 +1,253 @@
+{
+  "kind": "installation-record",
+  "target": "development project xpdoufauvrbdmxgngetv, the only Jentra project in the Supabase organization (no separate production project exists)",
+  "installedOn": "2026-11-18",
+  "recordedOn": "2026-12-01",
+  "method": "read-only queries of supabase_migrations.schema_migrations and the Edge Function list; md5 of each stored statement compared with the candidate at commit 081a681e (default branch)",
+  "ledger": {
+    "migrationsAfter": 161,
+    "migrationsBefore": 130,
+    "lastTrackedInRepository": "20261020093822_assurance_people"
+  },
+  "contentCheck": "31 of 31 installed statements equal the candidates with CRLF line endings (Windows checkout); no other difference",
+  "identityCheck": "core.organization_permission_in_scope and field_sales.restricted(uuid) exist: 20261118103959 organization_identity is the default-branch SQL with the Field Sales permission scope. The older 20261105102000 SQL on stale local main (db3983c0) was never installed, so no corrective migration is needed.",
+  "installed": [
+    {
+      "version": "20261118103937",
+      "name": "employee_push",
+      "candidate": "20261023090000_employee_push.sql",
+      "ledgerMd5": "66349bf347ac251f4ff3db78cab580fd"
+    },
+    {
+      "version": "20261118103939",
+      "name": "employee_self_service",
+      "candidate": "20261025090000_employee_self_service.sql",
+      "ledgerMd5": "f535976298f8673ed48c7d39dd4bdd79"
+    },
+    {
+      "version": "20261118103941",
+      "name": "employee_cases_documents_notifications",
+      "candidate": "20261025100000_employee_cases_documents_notifications.sql",
+      "ledgerMd5": "d45d667ee720cb933d76b911011cc95b"
+    },
+    {
+      "version": "20261118103942",
+      "name": "employee_hr_event_producers",
+      "candidate": "20261027100000_employee_hr_event_producers.sql",
+      "ledgerMd5": "d8a664e518bdeab3f3b45b875cb914c7"
+    },
+    {
+      "version": "20261118103943",
+      "name": "company_access_administration",
+      "candidate": "20261028130000_company_access_administration.sql",
+      "ledgerMd5": "4aa9000048b358678628fae2824f2da5"
+    },
+    {
+      "version": "20261118103945",
+      "name": "field_sales_governance",
+      "candidate": "20261031090000_field_sales_governance.sql",
+      "ledgerMd5": "2211034e96aa1a5198585aa25f4992a7"
+    },
+    {
+      "version": "20261118103946",
+      "name": "field_order_email_confirmation",
+      "candidate": "20261102090000_field_order_email_confirmation.sql",
+      "ledgerMd5": "28d8ef315f1bd8f8cbef23825498b52f"
+    },
+    {
+      "version": "20261118103947",
+      "name": "field_confirmation_company_workspace",
+      "candidate": "20261102120000_field_confirmation_company_workspace.sql",
+      "ledgerMd5": "1ddc32ec0c88b9ca887acbc2367b942f"
+    },
+    {
+      "version": "20261118103949",
+      "name": "field_sales_mail_worker",
+      "candidate": "20261103090000_field_sales_mail_worker.sql",
+      "ledgerMd5": "0e44c9f8db8f7b416ab320303c58f53f"
+    },
+    {
+      "version": "20261118103951",
+      "name": "field_sales_company_progression",
+      "candidate": "20261103100000_field_sales_company_progression.sql",
+      "ledgerMd5": "d53d48681f0804b09704fb205ae9a850"
+    },
+    {
+      "version": "20261118103952",
+      "name": "field_sales_delivery_acknowledgement",
+      "candidate": "20261103110000_field_sales_delivery_acknowledgement.sql",
+      "ledgerMd5": "f1274424ba0a927b2c849b01b3d77c43"
+    },
+    {
+      "version": "20261118103954",
+      "name": "session_mfa_policy",
+      "candidate": "20261103120000_session_mfa_policy.sql",
+      "ledgerMd5": "b5b41a955003142ad562c20fa529b51b"
+    },
+    {
+      "version": "20261118103955",
+      "name": "admin_staff_accounts",
+      "candidate": "20261103130000_admin_staff_accounts.sql",
+      "ledgerMd5": "8bc72d0e4d9d9cad70e057243ec605aa"
+    },
+    {
+      "version": "20261118103957",
+      "name": "organization_availability",
+      "candidate": "20261105100000_organization_availability.sql",
+      "ledgerMd5": "1abee7febaea8af7d3433120ccd949ef"
+    },
+    {
+      "version": "20261118103958",
+      "name": "platform_organization_control",
+      "candidate": "20261105101000_platform_organization_control.sql",
+      "ledgerMd5": "72ceeaac47c7db75735621db15c3588d"
+    },
+    {
+      "version": "20261118103959",
+      "name": "organization_identity",
+      "candidate": "20261105102000_organization_identity.sql",
+      "ledgerMd5": "a8343f59411b8dc9c1e34717fd8829b8"
+    },
+    {
+      "version": "20261118104001",
+      "name": "platform_organization_activity",
+      "candidate": "20261105103000_platform_organization_activity.sql",
+      "ledgerMd5": "4ffe6cd3f19b3d342afabdd830ba5712"
+    },
+    {
+      "version": "20261118104002",
+      "name": "organization_lifecycle",
+      "candidate": "20261105110000_organization_lifecycle.sql",
+      "ledgerMd5": "764f40b4fb77fcc870f7f336b9a41c0c"
+    },
+    {
+      "version": "20261118104004",
+      "name": "organization_department_accounts",
+      "candidate": "20261106090000_organization_department_accounts.sql",
+      "ledgerMd5": "3ad76d185ebb4ce6471b40fadc7a140b"
+    },
+    {
+      "version": "20261118104005",
+      "name": "subscription_checkout",
+      "candidate": "20261106100000_subscription_checkout.sql",
+      "ledgerMd5": "e64d9e2bc83c341d7b0c3d10c30ef784"
+    },
+    {
+      "version": "20261118104007",
+      "name": "subscription_handover",
+      "candidate": "20261106101000_subscription_handover.sql",
+      "ledgerMd5": "267a06a0066d1af4e20021e7a3e7b443"
+    },
+    {
+      "version": "20261118104009",
+      "name": "platform_operator_identity",
+      "candidate": "20261106102000_platform_operator_identity.sql",
+      "ledgerMd5": "e1210804f80c9974b99b912ac4373b31"
+    },
+    {
+      "version": "20261118104010",
+      "name": "system_provisioning",
+      "candidate": "20261106103000_system_provisioning.sql",
+      "ledgerMd5": "913e2372c248e40c7f4c0566824c954e"
+    },
+    {
+      "version": "20261118104012",
+      "name": "managed_hr_identity",
+      "candidate": "20261106104000_managed_hr_identity.sql",
+      "ledgerMd5": "77b97a5980572454e975277be8c00b03"
+    },
+    {
+      "version": "20261118104014",
+      "name": "system_username_cutover",
+      "candidate": "20261106105000_system_username_cutover.sql",
+      "ledgerMd5": "297f88bfff89cfb874aa7f0090de7982"
+    },
+    {
+      "version": "20261118104015",
+      "name": "managed_login_membership_bridge",
+      "candidate": "20261106106000_managed_login_membership_bridge.sql",
+      "ledgerMd5": "2355e4c43fd7862630e690f42e6a4925"
+    },
+    {
+      "version": "20261118104016",
+      "name": "organization_creation_control",
+      "candidate": "20261114090000_organization_creation_control.sql",
+      "ledgerMd5": "ec377708d222040e4b3e557ed7e9ff9c"
+    },
+    {
+      "version": "20261118104017",
+      "name": "people_access_hardening",
+      "candidate": "20261114100000_people_access_hardening.sql",
+      "ledgerMd5": "a242aca58d415ea37098741b8b240f2e"
+    },
+    {
+      "version": "20261118104019",
+      "name": "people_leave_range",
+      "candidate": "20261114110000_people_leave_range.sql",
+      "ledgerMd5": "66cd46674f5a64e75b03b8ebb6cf752f"
+    },
+    {
+      "version": "20261118104020",
+      "name": "field_sales_reps",
+      "candidate": "20261117090000_field_sales_reps.sql",
+      "ledgerMd5": "3088fe34b1ade223e25893fe54eb4e9a"
+    },
+    {
+      "version": "20261118104021",
+      "name": "field_sales_visits",
+      "candidate": "20261117100000_field_sales_visits.sql",
+      "ledgerMd5": "d5cb1f9c2198917cc4909ea1e01f33c0"
+    }
+  ],
+  "edgeFunctionsDeployed20261118": [
+    {
+      "slug": "org-identity",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "platform-organization-lifecycle",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "subscription-handover",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "workspace-staff",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "field-sales-mail",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "employee-push-dispatch",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "expense-private-purge",
+      "version": 2,
+      "verifyJwt": false
+    },
+    {
+      "slug": "expense-private-documents",
+      "version": 2,
+      "verifyJwt": true
+    }
+  ],
+  "notInstalled": [
+    "20261120090000_lk_statutory_payroll.sql",
+    "20261120100000_lk_statutory_returns.sql",
+    "20261121090000_lk_vat_workpaper.sql",
+    "20261121100000_lk_sscl_workpaper.sql",
+    "20261121110000_lk_wht_schedule.sql"
+  ],
+  "repositoryCopies": "supabase/migrations/<version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs keeps suites from applying them twice and fails if a copy and its candidate ever differ",
+  "notEstablished": "post-install security advisor, grant and RLS counts and authenticated walkthroughs were not re-run for this record; config.toml still labels the two expense-private functions as uninstalled although both are deployed"
+}

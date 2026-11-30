@@ -3,6 +3,7 @@ import { readFile, mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { unlessInstalled } from "./installed_candidates.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const include = /^\\ir \.\.\/20261023090000_employee_push\.sql[\t ]*\r?$/m;
@@ -57,7 +58,7 @@ export async function main(args) {
     readFile(new URL("20261023090000_employee_push.sql", import.meta.url), "utf8"),
     readFile(new URL("tests/employee_push_candidate_test.sql", import.meta.url), "utf8"),
   ]);
-  const suite = buildSuite(candidate, harness);
+  const suite = buildSuite(await unlessInstalled("20261023090000_employee_push.sql", candidate), harness);
   if (args[0] === "--check") {
     console.log("Candidate harness is self-contained; PostgreSQL has not been executed.");
     return 0;
