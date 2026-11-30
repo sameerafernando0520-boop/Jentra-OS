@@ -1,6 +1,7 @@
 // Disposable, local-only old/current-baseline composition. No target options.
 import assert from 'node:assert/strict';
 import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
+import {withoutInstalledCopies} from './installed_candidates.mjs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -36,7 +37,8 @@ export async function main(args){
  for(const path of ['supabase/candidates/run-sales-business-date-test.mjs','supabase/candidates/tests/sales_business_date.test.mjs',
   ...['field_sales_governance','field_confirmation','field_company','field_mail','field_progression','field_delivery'].map(n=>'supabase/candidates/tests/'+n+'.test.mjs'),
   'workers/field-sales/mail_worker.mjs'])await load(path);
- const migrationNames=(await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort();
+ // The Field Sales candidates apply here, so their installed copies (18 November) stay out.
+ const migrationNames=await withoutInstalledCopies((await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort());
  for(const mode of ['old-prefix','current-repository']){
   const db=new PGlite({extensions:{pgcrypto,btree_gist}});
   try{

@@ -64,9 +64,9 @@ assigned work opens.
 
 - [x] Read installed versions and hashes on the hosted project.
 - [x] Record the 18 November install.
-- [ ] Copy the 31 installed candidates into `supabase/migrations/` under their installed versions
+- [x] Copy the 31 installed candidates into `supabase/migrations/` under their installed versions
   and move their CI runners to installed-state checks, as the assurance install did (`1bed18ad`).
-- [ ] Merge `346ce29d` (opening AR/AP import, accounting cutover rehearsal).
+- [x] Merge `346ce29d` (opening AR/AP import, accounting cutover rehearsal).
 - [x] Correct stale "not installed" notes (Employee README, `supabase/config.toml` expense functions).
 - [ ] Owner: retire local `main` (`db3983c0`) and never run database commands from it.
 

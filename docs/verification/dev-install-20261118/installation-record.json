@@ -248,6 +248,6 @@
     "20261121100000_lk_sscl_workpaper.sql",
     "20261121110000_lk_wht_schedule.sql"
   ],
-  "repositoryCopies": "not made yet: supabase/migrations/ still ends at 20261020093822 (next-release plan, Phase 0)",
+  "repositoryCopies": "supabase/migrations/<version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs keeps suites from applying them twice and fails if a copy and its candidate ever differ",
   "notEstablished": "post-install security advisor, grant and RLS counts and authenticated walkthroughs were not re-run for this record; config.toml still labels the two expense-private functions as uninstalled although both are deployed"
 }

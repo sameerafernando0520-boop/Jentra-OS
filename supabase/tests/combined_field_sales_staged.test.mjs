@@ -12,7 +12,9 @@
 import assert from "node:assert/strict";
 import { allowLegacySelfServiceFixtures, applySqlFiles, enableFieldSalesModule, openIsolatedDatabase, organizationCandidates, pendingInstall } from "./isolated_database.mjs";
 
-const { migrations, candidates, tracked, pending } = await pendingInstall();
+// The staged order is a compatibility check from before the 18 November install,
+// so it starts from the migrations without the installed candidates' copies.
+const { migrations, candidates, baseline, allCandidates } = await pendingInstall();
 const emailConfirmation = "20261102090000_field_order_email_confirmation.sql";
 const stages = [
   [null, "field_sales_governance", 88],
@@ -25,15 +27,15 @@ const stages = [
   [null, "field_sales_reps", 25],
   [null, "field_sales_visits", 49],
 ];
-const first = pending.filter(name => name <= emailConfirmation);
+const first = allCandidates.filter(name => name <= emailConfirmation);
 for (const name of [emailConfirmation, ...stages.map(([candidate]) => candidate).filter(Boolean)]) {
-  assert.ok(pending.includes(name), "Field Sales candidate is present: " + name);
+  assert.ok(allCandidates.includes(name), "Field Sales candidate is present: " + name);
 }
 
 const db = await openIsolatedDatabase();
 try {
   await applySqlFiles(db, [
-    ...tracked.map(name => [name, migrations]),
+    ...baseline.map(name => [name, migrations]),
     ...first.map(name => [name, candidates]),
     ...organizationCandidates.map(name => [name, candidates]),
   ]);

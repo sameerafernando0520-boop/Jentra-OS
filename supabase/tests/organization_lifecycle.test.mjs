@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { allowLegacySelfServiceFixtures, fieldSalesCandidates, openIsolatedDatabase, organizationCandidates } from "./isolated_database.mjs";
+import { withoutInstalledCopies } from "../candidates/installed_candidates.mjs";
 import { testOrganizationCreationControl } from "./organization_creation_control.assertions.mjs";
 import { testPlatformOrganizationControl } from "./platform_organization_control.assertions.mjs";
 import { testSubscriptionCheckout } from "./subscription_checkout.assertions.mjs";
@@ -45,9 +46,10 @@ const finishPurge = backupId => as(null, null, tx => scalar(
 ), "service_role");
 
 try {
-  const migrationsToApply = (await readdir(migrations)).filter(name => name.endsWith(".sql") &&
+  // The organization candidates apply here, so their installed copies stay out.
+  const migrationsToApply = await withoutInstalledCopies((await readdir(migrations)).filter(name => name.endsWith(".sql") &&
     // Scheduler installation needs pg_cron and pg_net.
-    name !== "20261009123000_wave5_supabase_schedule.sql").sort();
+    name !== "20261009123000_wave5_supabase_schedule.sql").sort());
   // Field Sales is not installed here, so candidates that build on it are left out.
   const candidateNames = organizationCandidates.filter(name => !fieldSalesCandidates.has(name));
   for (const [name, directory] of [

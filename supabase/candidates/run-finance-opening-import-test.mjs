@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
+import { withoutInstalledCopies } from './installed_candidates.mjs';
 
 import { exercise } from './tests/finance_opening_import.test.mjs';
 import { exerciseReversal } from './tests/finance_opening_reversal.test.mjs';
@@ -58,8 +59,10 @@ try {
     create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
     create function auth.role() returns text language sql stable as $$select auth.jwt()->>'role'$$;
     grant usage on schema auth,extensions to authenticated,anon,service_role;`);
-  const names = (await readdir(new URL('../migrations/', import.meta.url)))
-    .filter(name => name.endsWith('.sql') && !excludedMigrations.includes(name)).sort();
+  // Staff MFA and company administration apply here in some modes, so the
+  // installed candidates' copies (18 November) stay out of the baseline.
+  const names = await withoutInstalledCopies((await readdir(new URL('../migrations/', import.meta.url)))
+    .filter(name => name.endsWith('.sql') && !excludedMigrations.includes(name)).sort());
   for (const name of names) {
     try {
       await db.exec(await load('../migrations/' + name));

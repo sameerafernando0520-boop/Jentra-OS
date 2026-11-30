@@ -119,9 +119,12 @@ node supabase/tests/combined_field_sales_staged.test.mjs
 node supabase/tests/combined_candidate_pgtap.test.mjs
 ```
 
-The combined test applies every uninstalled candidate in timestamp order: the
-company, Employee and Sales candidates first, then the organization control
-candidates. Install them in that order. Organization control carries the Field
+The company, Employee, Sales and organization control candidates through
+`20261117100000_field_sales_visits.sql` were installed on the development project
+on 18 November 2026; `supabase/migrations/` holds identical copies under their
+installed versions ([install record](../verification/dev-install-20261118/installation-record.json)).
+The combined test applies the tracked migrations, then every candidate not
+installed yet in timestamp order, as the next install would. Organization control carries the Field
 Sales permission restriction forward, and
 `20261106106000_managed_login_membership_bridge.sql` lets managed sign-ins and
 cutover rollback pass the company administration membership guard. Installing

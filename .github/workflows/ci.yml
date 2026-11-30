@@ -273,6 +273,19 @@ jobs:
       - name: Lint local database
         run: supabase db lint --local --level warning
 
+      # The migrations include organization creation control and Field Sales
+      # (installed on the development project on 18 November 2026). The older
+      # pgTAP suites and candidate harnesses build tenants through
+      # api.bootstrap_tenant, so the local stack switches checkout enforcement
+      # off and Field Sales on, as the isolated suites' fixtures do.
+      - name: Allow legacy tenant fixtures on the local stack
+        run: >-
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1
+          -c "update billing.subscription_checkout_settings set enforce_checkout = false"
+          -c "insert into billing.plan_entitlements (plan_code, entitlement_code, enabled)
+          select code, 'module.field_sales', true from billing.plans
+          on conflict (plan_code, entitlement_code) do update set enabled = true"
+
       - name: Run pgTAP security suite
         run: supabase test db
 
