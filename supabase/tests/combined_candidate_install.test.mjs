@@ -21,7 +21,9 @@ import { exercise as fieldSalesVisits } from "../candidates/tests/field_sales_vi
 
 const migrations = new URL("../migrations/", import.meta.url);
 const candidates = new URL("../candidates/", import.meta.url);
-// The last tracked migration. Later candidates are not installed anywhere yet.
+// The last migration in supabase/migrations. Every later candidate applies here in
+// timestamp order. 31 of them are installed on the development project under
+// 20261118 versions (docs/verification/dev-install-20261118/installation-record.json).
 const installedThrough = "20261020999999";
 const db = await openIsolatedDatabase();
 

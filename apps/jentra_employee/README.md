@@ -2,11 +2,12 @@
 
 Android/iPhone companion for Jentra OS. Current source is **0.5.0+9** and includes employee account access, exact account-link onboarding, attendance and leave requests, own payslips, published documents, HR cases, reviews and an employee inbox. The complete product blueprint remains in [EMPLOYEE_APP_BLUEPRINT.md](../../docs/blueprint/mobile-apps/EMPLOYEE_APP_BLUEPRINT.md).
 
-**Hosted rollout is pending.** The authenticated 30 October check of project
-`xpdoufauvrbdmxgngetv` found the employee self-service and push schemas absent.
-The client fails closed when those APIs are unavailable. Source implementation,
-automated tests and a signed Android package do not install the backend or prove
-physical-device delivery. See the [current rollout record](../../docs/verification/company-employee-20261030/README.md).
+**Backend installed; device rollout pending.** The employee push, self-service,
+cases and HR event candidates were installed on the development project
+`xpdoufauvrbdmxgngetv` on 18 November 2026 ([install record](../../docs/verification/dev-install-20261118/installation-record.json));
+the 30 October check had found them absent ([rollout record](../../docs/verification/company-employee-20261030/README.md)).
+The client fails closed when those APIs are unavailable. An authenticated
+walkthrough against the installed backend and physical-device delivery are not yet proven.
 
 The app reuses Jentra's supplied artwork, bundled fonts and semantic colors. Version 0.3.2 keeps long notices scrollable on short screens so enlarged text cannot squeeze the navigation away, prevents successful sign-in from duplicating its workspace request, and distinguishes an unavailable service from a successful read with no workplaces. Version 0.3.1 introduced optimized Android packaging and removed unused photo codecs from the reachable app code. The personal navy identity header, grouped service rows, selected navigation capsules and Profile page introduced in 0.3.0 remain. At enlarged text or in Sinhala/Tamil, the dock becomes Home/Activity/More; Leave, Work and Pay remain reachable through the service screens.
 
