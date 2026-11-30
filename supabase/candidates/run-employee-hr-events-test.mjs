@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stageAndRun } from "./run-employee-push-test.mjs";
+import { unlessInstalled } from "./installed_candidates.mjs";
 
 const names = [
   "20261023090000_employee_push.sql",
@@ -39,7 +40,7 @@ export async function main(args) {
     throw new Error("Use --check or --run-local only; hosted/linked targets are forbidden.");
   }
   const candidates = Object.fromEntries(await Promise.all(names.map(async name => [name,
-    await readFile(new URL(name, import.meta.url), "utf8")])));
+    await unlessInstalled(name, await readFile(new URL(name, import.meta.url), "utf8"))])));
   const harness = await readFile(new URL("tests/employee_hr_event_producers_test.sql", import.meta.url), "utf8");
   const suite = buildSuite(candidates, harness);
   if (args[0] === "--check") {

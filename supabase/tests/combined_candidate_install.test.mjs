@@ -1,11 +1,10 @@
-// Applies the tracked migrations, then every uninstalled candidate in timestamp
-// order: the company, Employee and Sales candidates first, the organization
-// control candidates after them. The two sets are otherwise verified apart.
+// Applies the tracked migrations, which include the candidates installed on the
+// development project on 18 November 2026, then every candidate not installed
+// yet in timestamp order, as the next hosted install would.
 // No hosted database, credentials, files or account are touched.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
-import { allowLegacySelfServiceFixtures, enableFieldSalesModule, openIsolatedDatabase, organizationCandidates } from "./isolated_database.mjs";
+import { allowLegacySelfServiceFixtures, applySqlFiles, enableFieldSalesModule, openIsolatedDatabase, organizationCandidates, pendingInstall } from "./isolated_database.mjs";
 import { testOrganizationCreationControl } from "./organization_creation_control.assertions.mjs";
 import { testManagedEmployeeSelfService } from "./managed_employee_self_service.assertions.mjs";
 import { testPeopleAccessHardening } from "./people_access_hardening.assertions.mjs";
@@ -19,32 +18,23 @@ import { exercise as fieldSalesGovernance } from "../candidates/tests/field_sale
 import { exercise as fieldSalesReps } from "../candidates/tests/field_sales_reps.test.mjs";
 import { exercise as fieldSalesVisits } from "../candidates/tests/field_sales_visits.test.mjs";
 
-const migrations = new URL("../migrations/", import.meta.url);
-const candidates = new URL("../candidates/", import.meta.url);
-// The last tracked migration. Later candidates are not installed anywhere yet.
-const installedThrough = "20261020999999";
+const { migrations, candidates, tracked, pending, copies, installed } = await pendingInstall();
 const db = await openIsolatedDatabase();
 
 try {
-  const tracked = (await readdir(migrations)).filter(name => name.endsWith(".sql") &&
-    // Scheduler installation needs pg_cron and pg_net.
-    name !== "20261009123000_wave5_supabase_schedule.sql").sort();
-  const pending = (await readdir(candidates)).filter(name => /^\d{14}_.+\.sql$/.test(name) && name > installedThrough).sort();
-  const earlier = pending.filter(name => !organizationCandidates.includes(name));
-  assert.deepEqual(pending.filter(name => organizationCandidates.includes(name)), organizationCandidates,
-    "Every organization control candidate is present, in order.");
-  assert.ok(earlier.length > 0 && earlier.at(-1) < organizationCandidates[0],
-    "Company, Employee and Sales candidates precede organization control.");
-  for (const [name, directory] of [
+  assert.deepEqual(organizationCandidates.filter(name => !installed.includes(name) && !pending.includes(name)), [],
+    "Every organization control candidate is installed or pending.");
+  assert.deepEqual(tracked.filter(name => copies.has(name)).map(name => copies.get(name)), installed,
+    "The installed copies keep the candidates' order.");
+  await applySqlFiles(db, [
     ...tracked.map(name => [name, migrations]),
     ...pending.map(name => [name, candidates]),
-  ]) {
-    try { await db.exec((await readFile(new URL(name, directory), "utf8")).replaceAll("\r\n", "\n")); }
-    catch (error) {
-      throw new Error("Migration " + name + ": " + error.message +
-        (error.where ? " (" + error.where + ")" : ""), { cause: error });
-    }
-  }
+  ]);
+  // The pending hardening forces RLS on the four identity tables the 18 November install left unforced.
+  const unforced = (await db.query(`select n.nspname || '.' || c.relname as name from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname in ('people_private', 'intelligence_control') and c.relkind = 'r' and not c.relforcerowsecurity`)).rows;
+  assert.deepEqual(unforced, [], "Every people_private and intelligence_control table forces RLS.");
 
   // Organization control still works above company administration: handover,
   // system provisioning and cutover create and restore memberships.
@@ -130,7 +120,8 @@ try {
   await assert.rejects(as(null, "service_role", tx =>
     tx.query("update core.memberships set status='active' where id=$1", [membership])), { code: "42501" });
 
-  console.log("Combined candidate install verified: all candidates apply in order, organization control passes above " +
+  console.log("Combined candidate install verified: " + installed.length + " installed and " + pending.length +
+    " pending candidates apply in order, organization control passes above " +
     "company administration, Field Sales governance passes below it (" + governanceChecks.length +
     " checks), the rep list (" + repChecks.length + " checks) and visits (" + visitChecks.length + " checks) pass above it, and ordinary memberships remain guarded.");
 } finally {

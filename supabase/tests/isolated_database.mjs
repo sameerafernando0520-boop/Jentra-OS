@@ -1,6 +1,7 @@
 // Shared local PGlite fixture for the candidate suites. Auth and Storage are
 // minimal stand-ins. No hosted database, credentials or account is touched.
 import { pathToFileURL } from "node:url";
+import { installedCopies } from "../candidates/installed_candidates.mjs";
 
 const defaultRuntime = new URL("../../build/launch-validation-runtime/node_modules/@electric-sql/pglite/dist/index.js", import.meta.url);
 
@@ -106,7 +107,10 @@ export async function applySqlFiles(db, entries) {
   }
 }
 
-// Tracked migrations and every uninstalled candidate, in timestamp order.
+// Tracked migrations, which include the installed candidates' copies, and every
+// candidate not installed yet, in timestamp order. Suites that apply installed
+// candidates themselves start from `baseline` (the tracked migrations without
+// those copies) and take `allCandidates` instead of `pending`.
 export async function pendingInstall() {
   const { readdir } = await import("node:fs/promises");
   const migrations = new URL("../migrations/", import.meta.url);
@@ -114,7 +118,11 @@ export async function pendingInstall() {
   const tracked = (await readdir(migrations)).filter(name => name.endsWith(".sql") &&
     // Scheduler installation needs pg_cron and pg_net.
     name !== "20261009123000_wave5_supabase_schedule.sql").sort();
-  // 20261020 is the last tracked migration date. Later candidates are not installed anywhere yet.
-  const pending = (await readdir(candidates)).filter(name => /^\d{14}_.+\.sql$/.test(name) && name > "20261020999999").sort();
-  return { migrations, candidates, tracked, pending };
+  const copies = await installedCopies();
+  const installed = [...copies.values()].sort();
+  // Candidates through 20261020 are assurance, already ordinary migrations.
+  const allCandidates = (await readdir(candidates)).filter(name => /^\d{14}_.+\.sql$/.test(name) && name > "20261020999999").sort();
+  const pending = allCandidates.filter(name => !installed.includes(name));
+  const baseline = tracked.filter(name => !copies.has(name));
+  return { migrations, candidates, tracked, pending, copies, installed, baseline, allCandidates };
 }
