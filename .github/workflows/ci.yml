@@ -224,8 +224,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      # The database port can collide with a short-lived connection on the runner
+      # ("address already in use"), so a failed start is retried once.
       - name: Start isolated Supabase stack
-        run: supabase start
+        run: |
+          supabase start || {
+            supabase stop --no-backup
+            sleep 15
+            supabase start
+          }
 
       - name: Lint local database
         run: supabase db lint --local --level warning
