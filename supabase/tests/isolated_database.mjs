@@ -27,6 +27,8 @@ export const organizationCandidates = [
   "20261120090000_lk_statutory_payroll.sql",
   "20261120100000_lk_statutory_returns.sql",
   "20261121090000_lk_vat_workpaper.sql",
+  "20261121100000_lk_sscl_workpaper.sql",
+  "20261121110000_lk_wht_schedule.sql",
 ];
 
 // Candidates in the list above that build on Field Sales. Suites that install
