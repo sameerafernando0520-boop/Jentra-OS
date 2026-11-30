@@ -1,0 +1,89 @@
+{
+  "kind": "readiness",
+  "target": "development project xpdoufauvrbdmxgngetv, the only Jentra project (never production; none exists)",
+  "authority": "Phase 1 of docs/development/next-release-plan.md; read-only verification requested by the planning session on 1 December 2026",
+  "method": "SELECT statements and read-only Supabase metadata calls (list_edge_functions, query_logs) through the Supabase MCP; no migration, deployment, write or secret read; no sign-in, MFA code, bank detail or email used",
+  "recordedOn": "2026-12-01",
+  "checkout": {
+    "enabled": false,
+    "enforceCheckout": true,
+    "settingsUpdatedAt": "2026-11-18T10:40:05Z",
+    "bankSaved": false,
+    "orders": 0,
+    "handoverJobs": 0,
+    "events": 0,
+    "verifiedBuyers": 0,
+    "paymentReferences": 0,
+    "trialAllowlist": 0
+  },
+  "packages": {
+    "count": 8,
+    "priced": 0,
+    "published": 0,
+    "codes": ["starter", "growth", "scale", "w4_employee_synthetic", "w5_runtime_20261008", "w5_load_20261008", "w5_quota10_20261008", "w5_foreign_20261008"]
+  },
+  "operator": {
+    "operators": 1,
+    "account": "jentra.system1 (mail domain withheld)",
+    "active": true,
+    "organizationManage": true,
+    "healthRead": false,
+    "grantManage": false,
+    "mfa": "one verified TOTP factor",
+    "lastSignInAt": "2026-11-18T12:32:15Z",
+    "accessEvents": 0
+  },
+  "subscriptionApi": {
+    "functions": 26,
+    "authenticatedOnly": ["platform_list_packages", "platform_organization_access", "platform_organization_activity", "platform_rename_subscription_organization", "platform_review_subscription_payment", "platform_save_subscription_bank", "platform_save_subscription_publication", "platform_subscription_checkout_queue", "platform_subscription_checkout_settings", "subscription_checkout_access", "subscription_checkout_catalog", "subscription_checkout_orders", "subscription_create_order", "subscription_reissue_handover", "subscription_submit_payment"],
+    "serviceRoleOnly": ["subscription_authorize_password_change", "subscription_claim_handover", "subscription_consume_buyer_verification", "subscription_consume_password_reset", "subscription_fail_handover", "subscription_finish_handover", "subscription_handover_identity", "subscription_issue_buyer_verification", "subscription_record_buyer_verification", "subscription_register_handover", "subscription_stage_handover"],
+    "anonExecutable": 0,
+    "alsoPresent": ["platform_set_checkout_enforcement", "platform_save_package", "platform_save_package_modules"]
+  },
+  "handoverWorker": {
+    "edgeFunction": {"slug": "subscription-handover", "version": 2, "verifyJwt": false, "status": "ACTIVE"},
+    "cronJobs": [
+      {"jobid": 4, "target": "wave5-runtime delivery", "active": false},
+      {"jobid": 5, "target": "wave5-runtime subscription", "active": false},
+      {"jobid": 6, "target": "wave5-runtime health", "active": false}
+    ],
+    "lastCronRun": "2026-10-13T11:47:00Z",
+    "handoverScheduler": "absent",
+    "vaultEntries": ["jentra-w5-runtime-20261009-delivery-v1", "jentra-w5-runtime-20261009-delivery-v2", "jentra-w5-runtime-20261009-schedule"],
+    "handoverVaultEntries": 0,
+    "functionCallsLast24h": 0,
+    "edgeSecrets": "not readable by SELECT"
+  },
+  "data": {
+    "tenants": 0,
+    "memberships": 0,
+    "authUsers": 1,
+    "managedAdminUsers": 0,
+    "organizationAdministratorLogins": 0,
+    "employees": 0,
+    "fieldSalesPrincipals": 0,
+    "fieldSalesAssignments": 0,
+    "fieldSalesVisits": 0,
+    "fieldSalesOrderRequests": 0,
+    "fieldSalesMailJobs": 0,
+    "fieldSalesMailPolicies": 0,
+    "permissions": 209,
+    "note": "The 501 trial tenants recorded on 20 October 2026 are no longer present; backup_20261118 holds 389 tables with no tenant rows."
+  },
+  "employeeAndFieldSalesApi": {
+    "employeeFunctions": {"total": 35, "authenticated": 32, "serviceRole": 3, "anon": 0},
+    "fieldFunctions": {"total": 35, "authenticated": 23, "serviceRole": 2, "anon": 6, "noClientGrant": 4},
+    "anonByDesign": ["field_sales_confirmation_request_code", "field_sales_confirmation_respond", "field_sales_confirmation_verify", "field_sales_delivery_request_code", "field_sales_delivery_respond", "field_sales_delivery_verify"],
+    "edgeFunctionsDeployed": ["employee-push-dispatch", "field-sales-mail", "workspace-staff", "expense-private-purge", "expense-private-documents", "org-identity", "platform-organization-lifecycle", "subscription-handover"],
+    "appVersions": {"jentra_employee": "0.5.1+10", "jentra_sales": "0.1.5+6"}
+  },
+  "gaps": [
+    {"id": "G1", "step": "enable checkout", "status": "partial", "detail": "privileged SQL only; no operator call"},
+    {"id": "G8", "step": "mismatch held for review", "status": "partial", "detail": "order stays under_review with an error; no hold state or note"},
+    {"id": "G12", "step": "handover scheduler and secrets", "status": "missing (environment)", "detail": "no cron job, no Vault entries, no function calls"},
+    {"id": "G14", "step": "reissue", "status": "partial", "detail": "only for failed or sent jobs at least one minute old; a pending job cannot be requeued by an operator"}
+  ],
+  "walkthrough": "docs/verification/phase1-handover-20261201/README.md",
+  "walkthroughResults": "none yet: every step is pending the owner",
+  "notEstablished": "Edge secrets and mail sender; any authenticated J Panel, buyer, Admin, Employee or Sales session; real email delivery; forced password change and stale-session denial against hosted Auth; the 7-day expiry; device delivery; contention and load"
+}

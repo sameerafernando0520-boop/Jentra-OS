@@ -81,6 +81,14 @@ versions.
 - Repeat the hosted Employee and Sales checks against the installed backend.
 - Build only the gaps the walkthrough shows.
 
+- [x] Readiness check of the hosted project, gap table and owner walkthrough:
+  [README](../verification/phase1-handover-20261201/README.md),
+  [evidence](../verification/phase1-handover-20261201/readiness-20261201.json). Finding: checkout is off, no bank
+  or priced plan, and no scheduler for `subscription-handover`; the project holds no tenants.
+- [ ] Owner: privileged setup (secrets, scheduler, `enabled = true`), then walkthrough steps 1–16.
+- [ ] Owner: Employee and Field Sales checks E1–E6 and F1–F5.
+- [ ] Decide the mismatch hold (G8) and operator requeue (G14); build only what the walkthrough shows.
+
 Done when each walkthrough has an evidence record.
 
 ### Phase 2 — Organization Admin panel
