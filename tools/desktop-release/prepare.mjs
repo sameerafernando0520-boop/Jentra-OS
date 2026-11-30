@@ -18,9 +18,10 @@ for (const target of [snapshot, output]) {
 const config = JSON.parse(await readFile(path.resolve(configArgument), 'utf8'));
 // JENTRA_ORGANIZATION_CONTROL_CANDIDATE opts a development build into the
 // organization-control screens once their candidate backend is installed.
-// JENTRA_LK_TAX_CANDIDATE does the same for the Sri Lanka tax schedules.
-// Neither is ever accepted for production.
-const candidateFlags = ['JENTRA_ORGANIZATION_CONTROL_CANDIDATE', 'JENTRA_LK_TAX_CANDIDATE'];
+// JENTRA_STATUTORY_PAYROLL_CANDIDATE does the same for statutory payroll, and
+// JENTRA_LK_TAX_CANDIDATE for the Sri Lanka tax schedules.
+// None is ever accepted for production.
+const candidateFlags = ['JENTRA_ORGANIZATION_CONTROL_CANDIDATE', 'JENTRA_STATUTORY_PAYROLL_CANDIDATE', 'JENTRA_LK_TAX_CANDIDATE'];
 const allowed = new Set(['JENTRA_ENVIRONMENT', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PROJECT_REF',
   ...(channel === 'development' ? candidateFlags : [])]);
 if (!config || typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => !allowed.has(key))) throw Error('PUBLIC_CONFIG_FIELDS_INVALID');

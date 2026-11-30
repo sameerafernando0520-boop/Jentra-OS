@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - master
+      # Default branch: merged pull requests are tested on the combined tree.
+      - assurance/a1-engagement-core
       - "codex/**"
   pull_request:
   workflow_dispatch:
@@ -247,6 +249,9 @@ jobs:
 
       - name: Test company and staff administration with local rollback only
         run: node supabase/candidates/run-company-access-test.mjs --run-local
+
+      - name: Test Sri Lanka statutory payroll candidate with local rollback only
+        run: node supabase/candidates/run-lk-statutory-payroll-test.mjs --run-local
 
       - name: Test Sri Lanka VAT workpaper candidate with local rollback only
         run: node supabase/candidates/run-lk-vat-workpaper-test.mjs --run-local
