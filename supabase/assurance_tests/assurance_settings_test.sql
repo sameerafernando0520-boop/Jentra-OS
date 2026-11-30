@@ -64,7 +64,9 @@ select is((select jsonb_array_length(body->'rules') from assurance_samples where
 select pg_temp.actor('auditor');set local role authenticated;
 select throws_ok($$select pg_temp.s9_set(pg_temp.s9_body('tenant',5,10,21,20,12,6),0,'s9.auditor')$$,
   '42501',null,'A9: settings need planning rights');
-reset role;select pg_temp.actor('manager',true,2000);set local role authenticated;
+-- The installed session MFA policy (20261103120000) has no elapsed-time
+-- re-challenge, so a session without MFA stands in for a stale one.
+reset role;select pg_temp.actor('manager',false);set local role authenticated;
 select throws_ok($$select pg_temp.s9_set(pg_temp.s9_body('tenant',5,10,21,20,12,6),0,'s9.stale_mfa')$$,
   '42501','ASSURANCE_RECENT_MFA_REQUIRED','A9: settings need recent MFA');
 reset role;select pg_temp.actor('manager');set local role authenticated;

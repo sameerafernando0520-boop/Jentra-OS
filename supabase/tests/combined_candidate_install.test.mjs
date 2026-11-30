@@ -30,6 +30,11 @@ try {
     ...tracked.map(name => [name, migrations]),
     ...pending.map(name => [name, candidates]),
   ]);
+  // The pending hardening forces RLS on the four identity tables the 18 November install left unforced.
+  const unforced = (await db.query(`select n.nspname || '.' || c.relname as name from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname in ('people_private', 'intelligence_control') and c.relkind = 'r' and not c.relforcerowsecurity`)).rows;
+  assert.deepEqual(unforced, [], "Every people_private and intelligence_control table forces RLS.");
 
   // Organization control still works above company administration: handover,
   // system provisioning and cutover create and restore memberships.

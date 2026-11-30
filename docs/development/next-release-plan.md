@@ -69,6 +69,9 @@ assigned work opens.
 - [x] Merge `346ce29d` (opening AR/AP import, accounting cutover rehearsal).
 - [x] Correct stale "not installed" notes (Employee README, `supabase/config.toml` expense functions).
 - [ ] Owner: retire local `main` (`db3983c0`) and never run database commands from it.
+- [ ] Owner: install `20261201120000_identity_tables_force_rls.sql` on the development project (no
+  behaviour change; the tables' owner bypasses RLS), copy it into `supabase/migrations/`, then drop
+  the four-table exceptions in the wave 4 and wave 5 security suites.
 
 Done when CI is green and `supabase migration list` against the hosted project shows no unknown
 versions.
