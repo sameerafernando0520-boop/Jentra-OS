@@ -126,6 +126,51 @@ Done when the original mobile pilot cases pass on Android devices.
 | Projects, Service and Fixed assets | Time, expense and milestone billing; service billing, reimbursement evidence, supplier AP and goods-to-asset through the existing invoice and posting commands. Test that one source document cannot post twice. |
 | Assurance, Analytics and Integrations | Private evidence upload, review, digest, download and retention. Dashboard values reconcile to transactions. Exports, notifications and webhooks have delivery, retry and monitoring. Wave 6 AI (PR #43) keeps its own approval stage. |
 
+#### Inventory (6 December 2026)
+
+Prefixes: `M` = [`supabase/migrations/`](../../supabase/migrations/) (installed), `C` =
+[`supabase/candidates/`](../../supabase/candidates/) (pending, not installed), `F` =
+[`supabase/functions/`](../../supabase/functions/), `D` =
+[`apps/jentra_desktop/lib/src/features/`](../../apps/jentra_desktop/lib/src/features/), `T` =
+`supabase/tests/` and `supabase/wave_tests/` (pgTAP unless `.mjs`). File names drop their timestamps.
+
+| Area | Exists | Still needed for acceptance | Blocked on |
+|---|---|---|---|
+| HR and Payroll | M `wave4_calendar_*`, `wave4_attendance_intervals`, `wave4_leave_ledger`, `wave4_synthetic_payroll`, `wave4_payroll_corrections`, `employee_*`, `people_*`; C `lk_statutory_payroll`, `lk_statutory_returns`; F `employee-push-dispatch`, `people-private-documents`, `people-private-purge`; D `people/`; Employee app (leave, attendance, payslips, notifications); T `wave4_{leave,attendance,payroll,payroll_corrections,private_hr}_installed_test.sql`, `people_leave_range.test.mjs`, `C/tests/lk_statutory_*_test.sql` | One isolated suite joining leave → attendance → payroll run → payslip → Employee notification on the installed state; bank result import tested with a real bank file layout | EPF, ETF, APIT, corrections and filing exports: professional review, then the LK candidates install |
+| CRM, Sales and Field Sales | M wave 3 CRM, quotation, order/credit/reservation, `complete_delivery_receivables`, `inventory_reservation_release`, `field_*`; C `sales_legal_entity_business_date`; F `field-sales-mail`; D `crm/`, `sales/`, `reservations/`, `receivables/`, gateway [`supabase_lead_to_cash_gateway.dart`](../../packages/jentra_platform/lib/src/supabase_lead_to_cash_gateway.dart); Sales app; T `wave3_lead_to_cash_foundation_test.sql`, `wave3_finance_receivables_installed_test.sql`, `C/tests/field_*.test.mjs`, `combined_field_sales_staged.test.mjs`, [`order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) | Office order to cash: done (slice below). Mobile: assigned customers, price policies, discount ceilings and credit review are tested per command (`field_sales_governance`, `field_progression`); still one suite from a Field Sales order through delivery acknowledgement, invoice and receipt | Nothing |
+| Procurement and Inventory | M `procurement_*` (requisition → sourcing → PO → goods receipt → supplier bill → settlement → purchase return), `payable_allocation_corrections`, `inventory_transfers`, `inventory_stock_counts`, `wave3_count_partitions`, `inventory_landed_value`, `wave3_landed_extensions`, `inventory_valuation_reports`, `wave3_negative_stock_policy`, `wave3_grni_control_reconciliation`; D `procurement/`, `inventory_transfer/`, `stock_count/`, `inventory_valuation/`, `landed_value/`, `negative_stock/`; T `wave3_{procurement,goods_receipts,inventory_transfers,inventory_valuation,landed_*,count_partitions,control_procurement}_test.sql` | A slice like the order-to-cash one: requisition → PO → partial receipt → supplier bill → payment → return, then transfer, count, lot/serial and landed cost, ending in a valuation-to-ledger reconciliation | Nothing |
+| Finance and tax | M `manual_journals`, `ar_ap_control_reconciliation`, `bank_reconciliation`, `wave3_period_governance`, `wave3_financial_statements`, `wave3_budgets`, `wave3_tax_control_reconciliation`, `wave3_close_control_review`, `wave3_governed_report_exports`; C `finance_opening_import`, `finance_opening_reversal`, `lk_vat_workpaper`, `lk_sscl_workpaper`, `lk_wht_schedule`; D `finance/`, `finance_opening/`, `close_review/`, `period_fx/`, `financial_statements/`, `report_export/`, `bank_reconciliation/`; T `wave3_{period,close_review,financial_statements,bank,tax_*,report_exports}_test.sql`, `C/tests/finance_opening_*.test.mjs`, [`tools/accounting-cutover/rehearse.mjs`](../../tools/accounting-cutover/rehearse.mjs) | Opening AR/AP reconciled with an approved trial balance, ageing, bank, stock and assets; snapshot totals with paged drill-through above report limits | First close, FX, tax and reports at real volume need real company data; VAT, SSCL and WHT need professional approval |
+| Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | One suite posting time, expense, milestone and service billing plus goods-to-asset through the invoice and posting commands, with a second post of each source refused (as the slice does for an invoice) | Nothing |
+| Assurance, Analytics and Integrations | M `assurance_*` (15), `wave3_dashboard_metrics`, `wave3_notifications`, `wave5_*`; F `assurance-evidence-download`, `assurance-evidence-verify`, `wave5-receiver`, `wave5-runtime`; D `assurance/`, `analytics/`, `operations/`; `workers/wave5`; T `assurance_installed_test.sql`, `wave5_*_test.sql`, `wave3_dashboard_metrics_test.sql`; Wave 6 spec [`WAVE6_AI_ASSISTANT_SPEC.md`](../blueprint/wave6/WAVE6_AI_ASSISTANT_SPEC.md) | Dashboard values reconciled to posted transactions in one suite; delivery, retry and monitoring evidence for exports, notifications and webhooks on the hosted project | Wave 6 AI: owner approval of PR #43 |
+
+#### First slice: order to cash (6 December 2026)
+
+[`supabase/tests/order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) starts
+from `pendingInstall()`, applies the tracked migrations and then the 9 pending candidates, and drives
+each step through its client RPC as an AAL2 user. Every step exists and passes:
+
+| Step | Commands | Checked |
+|---|---|---|
+| Quotation | `upsert_sales_quotation`, submit, `decide_operational_approval`, accept | Seller cannot approve own quotation; another user approves |
+| Order | `convert_quotation_to_order`, confirm | Quotation `converted`; order keeps source and total; credit decision recorded |
+| Reservation | `reserve_sales_order_stock` | Allocated 4 of 10 on hand |
+| Delivery | `upsert_delivery`, submit, `post_delivery` | On hand 6, allocation consumed, carrying value 600 → 360, COGS/inventory journal 240 |
+| Invoice | `upsert_sales_invoice` from delivery lines, submit, `post_sales_invoice` | One AR item of 600, AR/revenue journal; retry returns the original receipt; a new post command is refused; order fully invoiced |
+| Receipt | `upsert_customer_receipt`, submit, `post_customer_receipt`, `allocate_customer_receipt` | Invoice and receipt residuals 0, cash/AR journal, credit exposure 0; all three journals balance |
+
+No gaps, so no new candidates. Master data (accounts, mappings, period, sequences, workflows,
+opening stock) is seeded directly, as the wave 3 receivables suite does.
+
+#### Proposed order for the remaining areas
+
+1. Procurement and Inventory slice (same shape as the order-to-cash slice; no outside dependency).
+2. Projects, Service and Fixed assets "post once" suite.
+3. HR and Payroll join suite on the installed Wave 4 tables, without the LK candidates.
+4. Field Sales order through delivery acknowledgement, invoice and receipt.
+5. Assurance and Analytics reconciliation suite, then hosted delivery evidence after Phase 6 creates production.
+6. Finance and tax last: opening reconciliation and first close need real company data; LK payroll and
+   tax candidates install only after professional review.
+
 ### Phase 6 — Pilot and first release
 
 - Create the production project from the aligned migrations; rehearse the migration and a backup
