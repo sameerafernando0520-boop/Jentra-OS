@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_domain.dart';
+import 'package:jentra_platform/jentra_platform.dart'
+    show organizationControlCandidateEnabled;
 
 import '../../app_providers.dart';
 import '../../shell/navigation.dart';
@@ -12,6 +14,7 @@ import 'operational_controller.dart';
 import 'operational_link.dart';
 import 'operational_metric_card.dart';
 import 'operational_screen.dart';
+import 'organization_action_queue.dart';
 
 final operationalDashboardProvider =
     FutureProvider.autoDispose<Map<String, Object?>>((ref) async {
@@ -175,6 +178,8 @@ class OperationalDashboard extends ConsumerWidget {
           ),
           const SizedBox(height: JentraSpacing.x6),
         ],
+        if (organizationControlCandidateEnabled && online && scope != null)
+          OrganizationActionQueuePanel(tenantId: scope.tenantId),
         const JentraSectionHeader(
           title: 'Current work and business position',
           description: 'Balances and queues reflect the selected scope and the dates shown on each view.',

@@ -88,13 +88,20 @@ Done when each walkthrough has an evidence record.
 
 ### Phase 2 — Organization Admin panel
 
-- Company & access: appoint managers by department, company, branch and role; department roles
-  get an optional branch scope.
-- Action queues: assignee, due date and status, with profile reviews, overdue work and approvals in
-  one place.
-- Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Company & access: appoint managers by department, company, branch and role; department roles
+  get an optional branch scope (candidate `20261202090000_department_branch_scope.sql`).
+- [x] Action queues: assignee, due date and status, with profile reviews, overdue work and approvals
+  in one place (`api.organization_action_queue`; Phase 3 opens profile reviews through
+  `core.organization_open_work_item`).
+- [x] Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Desktop: Managers section (Company & access, Department accounts) and Assigned work panel
+  (command centre), behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
+- [ ] Owner: install the candidate on the development project and copy it into
+  `supabase/migrations/` (installing is a separate decision).
 
 Done when a test shows that an HR manager of branch A cannot see or decide branch B work.
+`supabase/tests/department_branch_scope.test.mjs` shows it (72 assertions, also run by the
+combined install test).
 
 **Design note (1 December 2026).** Findings in the installed SQL:
 
