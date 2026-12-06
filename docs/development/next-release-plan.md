@@ -88,13 +88,60 @@ Done when each walkthrough has an evidence record.
 
 ### Phase 2 — Organization Admin panel
 
-- Company & access: appoint managers by department, company, branch and role; department roles
-  get an optional branch scope.
-- Action queues: assignee, due date and status, with profile reviews, overdue work and approvals in
-  one place.
-- Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Company & access: appoint managers by department, company, branch and role; department roles
+  get an optional branch scope (candidate `20261202090000_department_branch_scope.sql`).
+- [x] Action queues: assignee, due date and status, with profile reviews, overdue work and approvals
+  in one place (`api.organization_action_queue`; Phase 3 opens profile reviews through
+  `core.organization_open_work_item`).
+- [x] Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Desktop: Managers section (Company & access, Department accounts) and Assigned work panel
+  (command centre), behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
+- [ ] Owner: install the candidate on the development project and copy it into
+  `supabase/migrations/` (installing is a separate decision).
 
 Done when a test shows that an HR manager of branch A cannot see or decide branch B work.
+`supabase/tests/department_branch_scope.test.mjs` shows it (72 assertions, also run by the
+combined install test).
+
+**Design note (1 December 2026).** Findings in the installed SQL:
+
+- `core.has_permission(tenant, permission, company, branch)` already honours the company and
+  branch on `core.role_assignments`: a scoped assignment matches only a check for that company and
+  branch, never a tenant-wide check.
+- People commands (`people.require_access` → `core.wave3_require_scope`) and the Sales, Inventory
+  and Procurement documents pass the record's company and branch, so they already open only inside
+  a scoped assignment. A command that checks tenant-wide refuses a branch-scoped manager.
+- `api.organization_register_department_staff` gives a department account `department.<code>`
+  (every permission of the module) tenant-wide. Company & access cannot place that role (privileged
+  permissions without MFA), and named HR Manager identities are held to whole companies by
+  `people_private.protect_managed_staff_roles`.
+- `core.list_capabilities` ignores scope, so menus may show a screen whose rows the server filters.
+
+Candidate `20261202090000_department_branch_scope.sql`:
+
+1. **Appointment.** `core.organization_manager_appointments` records member, department, role,
+   company, optional branch, status and version, and owns exactly one scoped
+   `core.role_assignments` row. The role is the department role or a custom role whose permissions
+   all belong to the department's module. Organization administrators create, change and revoke;
+   each writes `audit.events` with the before and after scope.
+2. **One source of a module's access.** Appointing removes the member's other roles of that module
+   (for example the department account's tenant-wide `department.hr`); a role that mixes modules
+   must be removed first. While the appointment is active, triggers refuse any other grant of that
+   module's permissions to the member and keep the appointment's role inside the module.
+3. **Action queue.** `core.organization_work_items` holds department, company, branch, kind (task,
+   profile review, approval), assignee, due date, status and version. `api.organization_action_queue`
+   shows the caller's work items, submitted leave requests (`people.leave.approve` at that branch)
+   and workflow approvals (assigned to the caller, or `workflow.approvals.decide` at that scope);
+   overdue means past due and still open. A new `<module>.queue.work` permission per department
+   module, added to department and owner roles, opens work items at their scope.
+4. **Independent approvals stay.** The queue decides only its own tasks. Profile reviews (Phase 3)
+   and approvals close through their source commands, so Finance and sensitive HR decisions keep
+   their own approval, MFA and segregation checks.
+5. **Out of scope.** Named HR Manager identities stay company-wide; `core.list_capabilities` is
+   unchanged.
+
+Desktop: Company & access gets a Managers section and the command centre an Assigned work panel,
+both behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
 
 ### Phase 3 — Mobile enrollment backend (candidate and tests)
 

@@ -117,7 +117,13 @@ node supabase/tests/organization_lifecycle.test.mjs
 node supabase/tests/combined_candidate_install.test.mjs
 node supabase/tests/combined_field_sales_staged.test.mjs
 node supabase/tests/combined_candidate_pgtap.test.mjs
+node supabase/tests/department_branch_scope.test.mjs
 ```
+
+`20261202090000_department_branch_scope.sql` (Phase 2, not installed) adds
+branch-scoped manager appointments and the action queue. Its desktop screens,
+the Managers section in Company & access and Department accounts and the
+Assigned work panel in the command centre, appear only with the candidate flag.
 
 The company, Employee, Sales and organization control candidates through
 `20261117100000_field_sales_visits.sql` were installed on the development project
