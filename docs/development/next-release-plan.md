@@ -138,3 +138,28 @@ Done when the original mobile pilot cases pass on Android devices.
   mobile order through delivery and invoice.
 - Release Admin and manager work on Windows and web, Employee and Sales on Android, to one pilot
   organization first. iPhone follows in the next phase.
+
+Prepared on 11 December 2026 (no hosted project was created or changed):
+
+- [x] Production runbook with every irreversible and paid step marked, the pending candidates of PRs
+  #44–#50 in install order, Edge functions with `verifyJwt` and secret names, schedulers for
+  `subscription-handover` and the enrollment photo purge, and the J Panel operator account:
+  [first-release-runbook.md](../release/first-release-runbook.md),
+  [install record template](../release/install-record-template.json).
+- [x] Migration rehearsal (`tools/release-rehearsal/migration-rehearsal.mjs`): tracked migrations and
+  the selected candidates on an empty PGlite database (or `--local-stack`), ledger checked for unknown,
+  missing and duplicate versions, RLS probe, JSON report. In CI with its test; 169 ledger rows with
+  the 9 pending candidates on this branch.
+- [x] Backup and restore rehearsal for a local stack (`tools/release-rehearsal/backup-restore-local.mjs`)
+  covering private bucket objects, plus the hosted procedure:
+  [backup-restore-rehearsal.md](../release/backup-restore-rehearsal.md). The two-stack run needs
+  Docker and has not been run yet.
+- [x] Pilot plan and cases with evidence slots: [pilot](../release/pilot/pilot-plan.md).
+- [x] Department acceptance checklists: [acceptance](../release/acceptance/README.md).
+- [x] Release gate: [release-gate.md](../release/release-gate.md); CI now compiles the Sales Android
+  release and the Windows build waits for it.
+- [ ] Owner: resolve runbook blockers B1–B5 (development URL in two Wave 5 migrations and the Sales
+  default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
+  writes).
+- [ ] Owner: run the local backup and restore rehearsal, then the runbook, the pilot, acceptance and
+  the gate.
