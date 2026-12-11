@@ -39,6 +39,9 @@ String enrollmentMessage(EnrollmentFailure failure) {
           'your request will not be duplicated.',
     'DEVICE_KEY_UNAVAILABLE' || 'DEVICE_KEY_FAILED' =>
       'This phone could not create its secure key. Restart the app and try again.',
+    'WORKSPACE_UNAVAILABLE' =>
+      'This phone is approved, but your workspace could not open. Ask your '
+          'manager to check your assignment.',
     'PHOTO_TOO_LARGE' => 'Choose a photo smaller than 8 MB.',
     'PHOTO_PICKER_FAILED' => 'The photo could not be read. Choose another one.',
     _ => 'Enrollment is not available right now. Try again later.',
