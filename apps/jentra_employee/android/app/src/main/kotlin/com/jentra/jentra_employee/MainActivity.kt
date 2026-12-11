@@ -20,9 +20,11 @@ class MainActivity : FlutterActivity() {
     private val documentRequest = 7072
     private var documentResult: MethodChannel.Result? = null
     private var documentDestination: Triple<String, Uri, Long>? = null
+    private var enrollment: MobileEnrollmentChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        enrollment = MobileEnrollmentChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.jentra.employee/profile-photo")
             .setMethodCallHandler { call, result ->
                 if (call.method != "choosePhoto") {
@@ -117,6 +119,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Activity-result bridge for the native system photo selector")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (enrollment?.onActivityResult(requestCode, resultCode, data) == true) return
         if (requestCode == documentRequest) {
             val result = documentResult ?: return
             documentResult = null
@@ -163,6 +166,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        enrollment?.cancel()
         documentResult?.error("DOCUMENT_EXPORT_FAILED", "Document saving was interrupted.", null)
         documentResult = null
         documentDestination = null
