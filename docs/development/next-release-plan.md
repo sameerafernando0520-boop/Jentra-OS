@@ -138,9 +138,9 @@ Prefixes: `M` = [`supabase/migrations/`](../../supabase/migrations/) (installed)
 |---|---|---|---|
 | HR and Payroll | M `wave4_calendar_*`, `wave4_attendance_intervals`, `wave4_leave_ledger`, `wave4_synthetic_payroll`, `wave4_payroll_corrections`, `employee_*`, `people_*`; C `lk_statutory_payroll`, `lk_statutory_returns`; F `employee-push-dispatch`, `people-private-documents`, `people-private-purge`; D `people/`; Employee app (leave, attendance, payslips, notifications); T `wave4_{leave,attendance,payroll,payroll_corrections,private_hr}_installed_test.sql`, `people_leave_range.test.mjs`, `C/tests/lk_statutory_*_test.sql` | One isolated suite joining leave → attendance → payroll run → payslip → Employee notification on the installed state; bank result import tested with a real bank file layout | EPF, ETF, APIT, corrections and filing exports: professional review, then the LK candidates install |
 | CRM, Sales and Field Sales | M wave 3 CRM, quotation, order/credit/reservation, `complete_delivery_receivables`, `inventory_reservation_release`, `field_*`; C `sales_legal_entity_business_date`; F `field-sales-mail`; D `crm/`, `sales/`, `reservations/`, `receivables/`, gateway [`supabase_lead_to_cash_gateway.dart`](../../packages/jentra_platform/lib/src/supabase_lead_to_cash_gateway.dart); Sales app; T `wave3_lead_to_cash_foundation_test.sql`, `wave3_finance_receivables_installed_test.sql`, `C/tests/field_*.test.mjs`, `combined_field_sales_staged.test.mjs`, [`order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) | Office order to cash: done (slice below). Mobile: assigned customers, price policies, discount ceilings and credit review are tested per command (`field_sales_governance`, `field_progression`); still one suite from a Field Sales order through delivery acknowledgement, invoice and receipt | Nothing |
-| Procurement and Inventory | M `procurement_*` (requisition → sourcing → PO → goods receipt → supplier bill → settlement → purchase return), `payable_allocation_corrections`, `inventory_transfers`, `inventory_stock_counts`, `wave3_count_partitions`, `inventory_landed_value`, `wave3_landed_extensions`, `inventory_valuation_reports`, `wave3_negative_stock_policy`, `wave3_grni_control_reconciliation`; D `procurement/`, `inventory_transfer/`, `stock_count/`, `inventory_valuation/`, `landed_value/`, `negative_stock/`; T `wave3_{procurement,goods_receipts,inventory_transfers,inventory_valuation,landed_*,count_partitions,control_procurement}_test.sql` | A slice like the order-to-cash one: requisition → PO → partial receipt → supplier bill → payment → return, then transfer, count, lot/serial and landed cost, ending in a valuation-to-ledger reconciliation | Nothing |
+| Procurement and Inventory | M `procurement_*` (requisition → sourcing → PO → goods receipt → supplier bill → settlement → purchase return), `payable_allocation_corrections`, `inventory_transfers`, `inventory_stock_counts`, `wave3_count_partitions`, `inventory_landed_value`, `wave3_landed_extensions`, `inventory_valuation_reports`, `wave3_negative_stock_policy`, `wave3_grni_control_reconciliation`; D `procurement/`, `inventory_transfer/`, `stock_count/`, `inventory_valuation/`, `landed_value/`, `negative_stock/`; T `wave3_{procurement,goods_receipts,inventory_transfers,inventory_valuation,landed_*,count_partitions,control_procurement}_test.sql` | Done: [procure-to-pay slice](#second-slice-procure-to-pay-and-inventory-11-december-2026) | Nothing |
 | Finance and tax | M `manual_journals`, `ar_ap_control_reconciliation`, `bank_reconciliation`, `wave3_period_governance`, `wave3_financial_statements`, `wave3_budgets`, `wave3_tax_control_reconciliation`, `wave3_close_control_review`, `wave3_governed_report_exports`; C `finance_opening_import`, `finance_opening_reversal`, `lk_vat_workpaper`, `lk_sscl_workpaper`, `lk_wht_schedule`; D `finance/`, `finance_opening/`, `close_review/`, `period_fx/`, `financial_statements/`, `report_export/`, `bank_reconciliation/`; T `wave3_{period,close_review,financial_statements,bank,tax_*,report_exports}_test.sql`, `C/tests/finance_opening_*.test.mjs`, [`tools/accounting-cutover/rehearse.mjs`](../../tools/accounting-cutover/rehearse.mjs) | Opening AR/AP reconciled with an approved trial balance, ageing, bank, stock and assets; snapshot totals with paged drill-through above report limits | First close, FX, tax and reports at real volume need real company data; VAT, SSCL and WHT need professional approval |
-| Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | One suite posting time, expense, milestone and service billing plus goods-to-asset through the invoice and posting commands, with a second post of each source refused (as the slice does for an invoice) | Nothing |
+| Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | Done: [post-once suite](#projects-service-and-fixed-assets-post-once-11-december-2026); still open: a receipt or bill linked capitalisation, and payroll pay dates against the pending business-date candidate | Owner decision on the business-date rule for payroll |
 | Assurance, Analytics and Integrations | M `assurance_*` (15), `wave3_dashboard_metrics`, `wave3_notifications`, `wave5_*`; F `assurance-evidence-download`, `assurance-evidence-verify`, `wave5-receiver`, `wave5-runtime`; D `assurance/`, `analytics/`, `operations/`; `workers/wave5`; T `assurance_installed_test.sql`, `wave5_*_test.sql`, `wave3_dashboard_metrics_test.sql`; Wave 6 spec [`WAVE6_AI_ASSISTANT_SPEC.md`](../blueprint/wave6/WAVE6_AI_ASSISTANT_SPEC.md) | Dashboard values reconciled to posted transactions in one suite; delivery, retry and monitoring evidence for exports, notifications and webhooks on the hosted project | Wave 6 AI: owner approval of PR #43 |
 
 #### First slice: order to cash (6 December 2026)
@@ -161,10 +161,64 @@ each step through its client RPC as an AAL2 user. Every step exists and passes:
 No gaps, so no new candidates. Master data (accounts, mappings, period, sequences, workflows,
 opening stock) is seeded directly, as the wave 3 receivables suite does.
 
+#### Second slice: procure to pay and inventory (11 December 2026)
+
+[`supabase/tests/procure_to_pay_slice.test.mjs`](../../supabase/tests/procure_to_pay_slice.test.mjs) has the
+same shape as the order-to-cash slice: tracked migrations, then the 9 pending candidates, every step
+through its client RPC as an AAL2 user, approvals by a second user. Each posting command is retried
+(same receipt, nothing new) and re-sent as a new command (refused). Every step exists and passes:
+
+| Step | Commands | Checked |
+|---|---|---|
+| Requisition | `upsert_purchase_requisition`, `transition_purchase_requisition` | Buyer cannot approve own requisition; another user approves; no ledger effect |
+| Purchase order | `upsert_purchase_order` from the requisition, `transition_purchase_order` | Total 600; buyer cannot approve own order; another user approves |
+| Partial receipt | `post_goods_receipt` (6 of 10, and 2 of 4 lot-tracked with a lot code) | Stock 6 at 300 and 2 at 50; lot balance 2; PO received quantities; inventory/GRNI journal 350; posts once |
+| Supplier bill | `upsert_supplier_bill` from receipt lines, `post_supplier_bill` | One AP item of 350; GRNI/AP journal; no stock value added; posts once |
+| Payment | `upsert_payment_proposal`, `transition_payment_proposal`, `post_supplier_payment` | Buyer cannot approve own payment; bill residual 0; AP/bank journal; posts once |
+| Return | `post_purchase_return` against the bill | Stock 4 at 200; supplier credit -100; AP/inventory journal 100; posts once |
+| Landed cost | `preview_inventory_value_adjustment`, `post_inventory_value_adjustment` on the untouched lot receipt | 30 capitalised, nothing to variance; posts once; a returned or counted receipt is refused for review (`LANDED_RECEIPT_DISPOSITION_REVIEW`) |
+| Transfer | `transfer_stock` (immediate, plain and lot lines) | Carrying cost moves with the stock, including the landed freight on the lot; lot balance moves; no journal |
+| Count | `upsert_stock_count`, `transition_stock_count`, `post_stock_adjustment` | Counter cannot approve own count; shortage of 1 posts variance/inventory 50; posts once |
+| Valuation | `generate_inventory_valuation_report` | Report and ledger both 230 with difference 0; GRNI 0; only the return credit left on AP; six balanced journals |
+
+No gaps, so no new candidates. Bills must be due on or before the payment date to be proposed
+(`PAYABLE_ITEM_INELIGIBLE` otherwise), and landed cost offsets must be expense accounts.
+
+#### Projects, Service and Fixed assets: post once (11 December 2026)
+
+[`supabase/tests/projects_service_assets_post_once.test.mjs`](../../supabase/tests/projects_service_assets_post_once.test.mjs)
+reuses the fixtures of the generated Wave 4 installed suites, which already drive each flow through the
+client commands with independent approvals, in the isolated runtime with a six-function pgTAP stand-in
+([`wave4_tap_stub.mjs`](../../supabase/tests/wave4_tap_stub.mjs)). Every fixture assertion passes, and the
+suite adds post-once checks after each posting:
+
+| Source | Fixture | Checked after posting |
+|---|---|---|
+| Expense billing and expense post | `wave4_project_finance` | Invoice has one journal and one receivable; billing post replays; a new post at the current versions is refused (`PROJECT_BILLING_STATE_INVALID`); the billed source cannot be prepared again (`PROJECT_BILLING_SOURCE_UNAVAILABLE`); the invoice cannot be posted directly (`DOCUMENT_NOT_APPROVED`); the approved expense cannot post again; no journal added |
+| Milestone billing | `wave4_milestones` | Same billing checks |
+| Time billing | `wave4_project_billed_payroll_impacts` | Same billing checks, on the replacement invoice after a credit |
+| Service billing | `wave4_service_payroll_impacts` | Same billing checks |
+| Reimbursement evidence | `wave4_expense_evidence`, `wave4_project_expense_evidence_integration` | Fixture assertions (settlement, reversal, private evidence) |
+| Asset capitalisation | `wave4_assets` | One capitalisation effect; the posted proposal cannot post again (`ASSET_PROPOSAL_STALE`); the same source evidence cannot be capitalised twice (`ASSET_SOURCE_ALREADY_OWNED`); no journal added |
+
+Supplier AP posting once is covered by the procure-to-pay slice. Two findings, no candidate added:
+
+- **Pending candidate conflicts with installed payroll.** `20261105100000_sales_legal_entity_business_date`
+  makes `finance.flow_post_journal` refuse any journal dated after the entity business date. Installed
+  payroll and payroll corrections post pay and reversal journals dated up to 14 days ahead, so the time
+  and service billing fixtures fail with `FUTURE_POSTING_DATE` once the candidate is applied. The suite
+  runs those two on the installed state only and asserts the conflict, so it flags the change when the
+  rule is settled. Decide before installing the candidate whether payroll may post on a future pay date
+  (exempt payroll sources) or must post on the business date.
+- **Goods-to-asset has no receipt or bill link.** Assets are capitalised through `assets_command`
+  `opening` with an offset account and a free source reference; ownership of that reference is enforced
+  once, but nothing ties it to a posted goods receipt or supplier bill. A capitalisation command that
+  takes a receipt or bill line would need a new candidate.
+
 #### Proposed order for the remaining areas
 
-1. Procurement and Inventory slice (same shape as the order-to-cash slice; no outside dependency).
-2. Projects, Service and Fixed assets "post once" suite.
+1. ~~Procurement and Inventory slice~~ (done, 11 December).
+2. ~~Projects, Service and Fixed assets "post once" suite~~ (done, 11 December; two findings above).
 3. HR and Payroll join suite on the installed Wave 4 tables, without the LK candidates.
 4. Field Sales order through delivery acknowledgement, invoice and receipt.
 5. Assurance and Analytics reconciliation suite, then hosted delivery evidence after Phase 6 creates production.

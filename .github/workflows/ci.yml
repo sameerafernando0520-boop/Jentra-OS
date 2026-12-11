@@ -120,6 +120,8 @@ jobs:
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
           supabase/tests/order_to_cash_slice.test.mjs
+          supabase/tests/procure_to_pay_slice.test.mjs
+          supabase/tests/projects_service_assets_post_once.test.mjs
 
       - name: Test employee Hosting preparation
         run: node --test tools/employee-web/prepare.test.mjs
