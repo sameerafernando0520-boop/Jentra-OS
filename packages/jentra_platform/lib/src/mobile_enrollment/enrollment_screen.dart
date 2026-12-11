@@ -377,6 +377,8 @@ class _DetailsState extends State<_Details> {
                   width: 64,
                   height: 64,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.person_outline, size: 64),
                 ),
               ),
             const SizedBox(width: 12),

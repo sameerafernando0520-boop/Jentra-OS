@@ -125,6 +125,21 @@ an approved Sales phone gets the new system role `field_sales.rep`.
 
 Done when the original mobile pilot cases pass on Android devices.
 
+**Status (11 December 2026): built behind a flag, not on devices.** Both apps show enrollment in
+place of password sign-in when built with `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` on Android
+(the Sales app also needs `FIELD_SALES_CANDIDATE_ENABLED=true`); with the flag off, or on the web,
+sign-in is unchanged. Shared code: `packages/jentra_platform/lib/mobile_enrollment.dart` (client
+for the `mobile-enrollment` function, controller, screens). Each app has a Kotlin channel
+(`MobileEnrollmentChannel.kt`) that keeps a non-exportable P-256 key in the Android Keystore
+(StrongBox when available) and returns a re-encoded JPEG without metadata; no new package. The
+approved session is placed on the app's existing Supabase client (`auth.setSession`), so the
+existing Employee and Field Sales APIs are used unchanged. Tests with fakes cover the shared
+login error and lockout, submission, the four status screens, resubmission, interrupted-upload
+retry (same submission id, also after a restart), sign-in and a revoked device
+(`packages/jentra_platform/test/mobile_enrollment_test.dart` and one gate test per app).
+Open: the original mobile pilot cases on real Android phones (owner); an MFA step or decision
+for Employee self-service changes (aal2); Sinhala and Tamil text for the enrollment screens.
+
 ### Phase 5 — Remaining modules
 
 | Area | Work and acceptance |

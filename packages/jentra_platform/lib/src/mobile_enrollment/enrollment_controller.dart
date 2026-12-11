@@ -145,8 +145,9 @@ class EnrollmentController extends ChangeNotifier {
       throw const EnrollmentFailure('ENROLLMENT_TICKET_INVALID');
     }
     final image = photo;
-    if (image == null)
+    if (image == null) {
       throw const EnrollmentFailure('ENROLLMENT_PHOTO_REQUIRED');
+    }
     final submissionId = _record.pendingSubmissionId ?? _newId();
     if (_record.pendingSubmissionId == null) {
       _record = _record.copyWith(pendingSubmissionId: submissionId);

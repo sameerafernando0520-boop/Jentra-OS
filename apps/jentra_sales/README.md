@@ -58,6 +58,20 @@ that moment) and never tracks between visits. If location is off, refused or
 does not arrive within 20 seconds, nothing is recorded and the rep can continue
 without it. In the browser this needs HTTPS and the site's location permission.
 
+The Phase 4 phone enrollment candidate replaces the Sales login on Android when
+both `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` and
+`FIELD_SALES_CANDIDATE_ENABLED=true` are set (both default false). The rep enters
+the Sales department login, submits a display name, photo and branch (optional
+employee or mobile number) under the PDPA purpose notice, and sees only their own
+request. The app keeps a non-exportable P-256 key in the Android Keystore
+(`MobileEnrollmentChannel.kt`), resends an interrupted upload on the same
+request, and after approval signs a challenge for a short session that opens the
+existing Field Sales workspace (`SalesController.openEnrolled`). Leaving or
+losing the session checks the request again; a revoked phone returns to
+enrollment. Shared code: `packages/jentra_platform/lib/mobile_enrollment.dart`.
+The backend candidate is not installed, and the device pilot cases still need
+real Android phones.
+
 From the workspace root, resolve the existing workspace and then:
 
 ```powershell
