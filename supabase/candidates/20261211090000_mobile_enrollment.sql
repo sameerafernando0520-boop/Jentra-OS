@@ -101,7 +101,8 @@ create table mobile_enrollment.requests (
   photo_path text check (photo_path ~ '^(employee|sales)/[0-9a-f]{64}/[0-9a-f-]{36}\.jpg$'),
   employee_number text check (employee_number ~ '^[A-Za-z0-9_-]{1,32}$'),
   mobile_number text check (mobile_number ~ '^\+?[0-9]{7,15}$'),
-  device_public_key text not null check (device_public_key ~ '^[A-Za-z0-9+/]{40,400}={0,2}$'),
+  device_public_key text not null check (char_length(device_public_key) between 40 and 400
+    and device_public_key ~ '^[A-Za-z0-9+/]+={0,2}$'),
   device_fingerprint text not null check (device_fingerprint ~ '^[0-9a-f]{64}$'),
   device_info jsonb not null default '{}',
   secret_hash text not null check (secret_hash ~ '^[0-9a-f]{64}$'),
@@ -536,7 +537,8 @@ begin
   join core.legal_entities as e on (e.tenant_id, e.id) = (b.tenant_id, b.legal_entity_id)
   where b.tenant_id = t.tenant_id and b.id = p_branch_id and b.status = 'active' and e.status = 'active';
   if v_entity is null then raise exception using errcode = '22023', message = 'ENROLLMENT_BRANCH_INVALID'; end if;
-  if p_device_public_key is null or p_device_public_key !~ '^[A-Za-z0-9+/]{40,400}={0,2}$' then
+  if p_device_public_key is null or char_length(p_device_public_key) not between 40 and 400
+      or p_device_public_key !~ '^[A-Za-z0-9+/]+={0,2}$' then
     raise exception using errcode = '22023', message = 'ENROLLMENT_DEVICE_KEY_INVALID';
   end if;
   begin
