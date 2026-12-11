@@ -83,6 +83,9 @@ test("full rehearsal: tracked migrations and every pending candidate apply with 
     assert.equal(report.ledger.rows, report.trackedMigrations + report.candidates.length);
     assert.deepEqual(report.skipped.map(s => s.file), ["20261009123000_wave5_supabase_schedule.sql"]);
     assert.ok(report.schema.tables > 100 && report.schema.rlsEnabled > 100, JSON.stringify(report.schema));
+    assert.equal(report.rlsProbe.result.length, 1);
+    assert.deepEqual(report.rlsProbe.leaks, []);
+    assert.equal(report.rlsProbe.result[0]["core.tenants"], 0);
   });
 
 test("a ledger export is checked against every tracked migration, the scheduler included", async () => {

@@ -23,7 +23,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applySqlFiles, openIsolatedDatabase, pendingInstall } from "../../supabase/tests/isolated_database.mjs";
-import { FINGERPRINT_QUERY, FINGERPRINT_SETUP, summarize } from "./fingerprint.mjs";
+import { randomUUID } from "node:crypto";
+import { FINGERPRINT_QUERY, FINGERPRINT_SETUP, rlsProbeSql, summarize } from "./fingerprint.mjs";
+
+// Organization tables a signed-in user without a membership must not see.
+const probeTables = ["core.tenants", "core.memberships", "core.role_assignments", "people.employees"];
+const probeLeaks = probe => probe.flatMap(row => Object.entries(row)
+  .filter(([key, value]) => key !== "user" && Number(value) > 0).map(([key]) => key));
 
 const root = new URL("../../", import.meta.url);
 const versioned = /^(\d{14})_(.+)\.sql$/;
@@ -110,8 +116,11 @@ async function rehearseIsolated(tracked, candidates) {
   const { rows: ledger } = await db.query("select version, name from supabase_migrations.schema_migrations order by version");
   await db.exec(FINGERPRINT_SETUP);
   const { rows: [{ fingerprint }] } = await db.query(FINGERPRINT_QUERY);
+  // A signed-in user with no membership must see no organization data.
+  const probe = (await db.exec(rlsProbeSql([randomUUID()], probeTables)))
+    .flatMap(result => result.rows ?? []).map(row => row.probe);
   await db.close();
-  return { applied, ledger, fingerprint };
+  return { applied, ledger, fingerprint, probe };
 }
 
 // Local stack: a psql that only ever reaches 127.0.0.1.
@@ -137,8 +146,10 @@ async function rehearseLocalStack(tracked, candidates) {
     localPsql(`begin;\n${sql}\n;insert into supabase_migrations.schema_migrations(version, name) values ('${version}', '${name}');\ncommit;\n`);
   }
   const ledger = JSON.parse(localPsql(`select coalesce(json_agg(json_build_object('version', version, 'name', name) order by version), '[]') from supabase_migrations.schema_migrations;`));
-  const fingerprint = JSON.parse(localPsql(FINGERPRINT_SETUP + "\n" + FINGERPRINT_QUERY).trim().split("\n").at(-1));
-  return { applied: [...tracked, ...candidates], skipped: [], ledger, fingerprint };
+  const [fingerprintLine, ...probeLines] = localPsql([FINGERPRINT_SETUP, FINGERPRINT_QUERY,
+    rlsProbeSql([randomUUID()], probeTables)].join("\n")).trim().split("\n");
+  return { applied: [...tracked, ...candidates], skipped: [], ledger,
+    fingerprint: JSON.parse(fingerprintLine), probe: probeLines.map(line => JSON.parse(line)) };
 }
 
 // Checks a hosted or local ledger export ([{version, name}]) against this
@@ -176,8 +187,9 @@ export async function rehearse({ candidates: spec = "all-pending", ledgerFile, l
     ledger: { rows: run.ledger.length, ...ledgerCheck },
     externalLedger,
     schema: summarize(run.fingerprint),
+    rlsProbe: { tables: probeTables, result: run.probe, leaks: probeLeaks(run.probe) },
   };
-  report.ok = ledgerCheck.ok && (!externalLedger || externalLedger.ok);
+  report.ok = ledgerCheck.ok && !report.rlsProbe.leaks.length && (!externalLedger || externalLedger.ok);
   return report;
 }
 

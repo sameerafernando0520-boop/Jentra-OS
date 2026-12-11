@@ -92,7 +92,7 @@ export function rlsProbeSql(userIds, tables) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Not a user id: " + id);
     return `begin;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"${id}","role":"authenticated","aal":"aal2"}', true);
+set local "request.jwt.claims" = '{"sub":"${id}","role":"authenticated","aal":"aal2"}';
 select jsonb_build_object('user', '${id}', ${checks.join(", ")}) as probe;
 rollback;`;
   }).join("\n");
