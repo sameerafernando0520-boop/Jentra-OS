@@ -120,6 +120,19 @@ jobs:
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
 
+      - name: Rehearse the first production migration (tracked migrations and pending candidates)
+        run: |
+          node --test tools/release-rehearsal/migration-rehearsal.test.mjs
+          node tools/release-rehearsal/migration-rehearsal.mjs --report build/release-rehearsal/migration-report.json
+
+      - name: Upload migration rehearsal report
+        uses: actions/upload-artifact@v7
+        with:
+          name: jentra-migration-rehearsal-report
+          path: build/release-rehearsal/migration-report.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Test employee Hosting preparation
         run: node --test tools/employee-web/prepare.test.mjs
 
