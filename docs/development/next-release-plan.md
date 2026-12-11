@@ -108,6 +108,16 @@ Done when the isolated database suite covers a wrong password and lockout, dupli
 interrupted submissions, a wrong request secret, approve/return/reject, one approved phone per
 person per app, branch scope, phone change and exit, and the combined installer stays green.
 
+**Status (11 December 2026): built, not installed.** Candidate
+`supabase/candidates/20261211090000_mobile_enrollment.sql`, edge function
+`supabase/functions/mobile-enrollment/`, PGlite suite
+`supabase/candidates/tests/mobile_enrollment.test.mjs` (90 checks, also run inside
+`combined_candidate_install.test.mjs`) and function tests
+`supabase/functions/tests/mobile_enrollment.test.mjs`. Every case above is covered and the
+combined installer is green locally. Notes for Phase 4: Employee self-service changes still
+need an aal2 session, so the app needs an MFA step or a decision before it can submit leave;
+an approved Sales phone gets the new system role `field_sales.rep`.
+
 ### Phase 4 — Employee and Sales app enrollment
 
 - Shared login → name and photo → own request status only → approved → phone sign-in, with the
