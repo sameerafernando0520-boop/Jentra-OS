@@ -120,9 +120,9 @@ jobs:
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
 
-      - name: Rehearse the first production migration (tracked migrations and pending candidates)
+      - name: Rehearse the first production migration and the backup fixture
         run: |
-          node --test tools/release-rehearsal/migration-rehearsal.test.mjs
+          node --test tools/release-rehearsal/migration-rehearsal.test.mjs tools/release-rehearsal/backup-restore-local.test.mjs
           node tools/release-rehearsal/migration-rehearsal.mjs --report build/release-rehearsal/migration-report.json
 
       - name: Upload migration rehearsal report

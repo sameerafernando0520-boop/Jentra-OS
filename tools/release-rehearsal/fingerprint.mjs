@@ -131,3 +131,24 @@ export function summarize(fingerprint) {
     anonExecutable: fingerprint.anonExecutable,
   };
 }
+
+// Command line, for a hosted project the owner connects to with psql:
+//   node tools/release-rehearsal/fingerprint.mjs > fingerprint.sql
+//   psql "$DB_URL" -X -q -At -f fingerprint.sql > before.json
+//   node tools/release-rehearsal/fingerprint.mjs --compare before.json after.json
+// The SQL only reads; its helper function lives in the session's temporary schema.
+if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]) ===
+    (await import("node:url")).fileURLToPath(import.meta.url)) {
+  const [flag, a, b] = process.argv.slice(2);
+  if (flag === "--compare") {
+    const { readFile } = await import("node:fs/promises");
+    const load = async file => JSON.parse((await readFile(file, "utf8")).trim());
+    const differences = compareFingerprints(await load(a), await load(b));
+    console.log(differences.length ? differences.join("\n") : "Identical: row counts, RLS, policies and function grants.");
+    process.exitCode = differences.length ? 1 : 0;
+  } else if (flag === undefined) {
+    console.log(FINGERPRINT_SETUP + "\n" + FINGERPRINT_QUERY);
+  } else {
+    throw new Error("Unknown option " + flag);
+  }
+}
