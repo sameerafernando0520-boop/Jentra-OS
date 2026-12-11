@@ -466,6 +466,12 @@ entrypoint = "./functions/assurance-evidence-download/index.ts"
 
 # Username sign-in is public; creation validates the caller and scoped MFA RPCs.
 # Candidate only. Deployment requires the matching staff-account SQL first.
+[functions.mobile-enrollment]
+enabled = true
+verify_jwt = false
+import_map = "./functions/mobile-enrollment/deno.json"
+entrypoint = "./functions/mobile-enrollment/index.ts"
+
 [functions.workspace-staff]
 enabled = true
 verify_jwt = false

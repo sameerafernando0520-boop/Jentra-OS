@@ -17,6 +17,7 @@ import { testSystemSerials } from "./system_serials.assertions.mjs";
 import { exercise as fieldSalesGovernance } from "../candidates/tests/field_sales_governance.test.mjs";
 import { exercise as fieldSalesReps } from "../candidates/tests/field_sales_reps.test.mjs";
 import { exercise as fieldSalesVisits } from "../candidates/tests/field_sales_visits.test.mjs";
+import { exercise as mobileEnrollment } from "../candidates/tests/mobile_enrollment.test.mjs";
 
 const { migrations, candidates, tracked, pending, copies, installed } = await pendingInstall();
 const db = await openIsolatedDatabase();
@@ -78,6 +79,13 @@ try {
   finally { await db.exec("rollback"); }
   assert.ok(visitChecks.length >= 49, "Field Sales visit checks ran.");
 
+  // Mobile enrollment installs last: it replaces the membership guard and patches people.require_access.
+  const enrollmentChecks = [];
+  await db.exec("begin");
+  try { await mobileEnrollment(db, enrollmentChecks); }
+  finally { await db.exec("rollback"); }
+  assert.ok(enrollmentChecks.length >= 80, "Mobile enrollment checks ran.");
+
   const owner = randomUUID(), rep = randomUUID(), outsider = randomUUID(), tenant = randomUUID();
   const field = "sales.field.customers.view", office = "core.members.invite";
   await db.query("insert into auth.users(id,email) values ($1,'owner@fixture.invalid'),($2,'rep@fixture.invalid'),($3,'outsider@fixture.invalid')",
@@ -123,7 +131,8 @@ try {
   console.log("Combined candidate install verified: " + installed.length + " installed and " + pending.length +
     " pending candidates apply in order, organization control passes above " +
     "company administration, Field Sales governance passes below it (" + governanceChecks.length +
-    " checks), the rep list (" + repChecks.length + " checks) and visits (" + visitChecks.length + " checks) pass above it, and ordinary memberships remain guarded.");
+    " checks), the rep list (" + repChecks.length + " checks) and visits (" + visitChecks.length + " checks) pass above it, mobile enrollment (" + enrollmentChecks.length +
+    " checks) passes on top, and ordinary memberships remain guarded.");
 } finally {
   await db.close();
 }
