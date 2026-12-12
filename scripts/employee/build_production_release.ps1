@@ -1,5 +1,11 @@
 #requires -Version 5.1
 param(
+    # Required, no default: production must be named, and development is
+    # passed explicitly too. Production also needs -ProjectRef and an explicit
+    # -ConfigurationFile for that project.
+    [ValidateSet('production','development')]
+    [string]$Environment,
+    [string]$ProjectRef,
     [string]$SigningDirectory = (Join-Path $env:USERPROFILE '.jentra/signing/employee'),
     [string]$ConfigurationFile = '.env.employee-development.json',
     [string]$FlutterSdk = 'C:/src/flutter',
@@ -25,6 +31,15 @@ $configurationPath = if ([IO.Path]::IsPathRooted($ConfigurationFile)) {
 } else {
     [IO.Path]::GetFullPath((Join-Path $appRoot $ConfigurationFile))
 }
+. (Join-Path $PSScriptRoot 'release_configuration.ps1')
+if ([string]::IsNullOrEmpty($Environment)) { throw 'ENVIRONMENT_REQUIRED: pass -Environment production or -Environment development.' }
+if ($Environment -ceq 'production' -and !$PSBoundParameters.ContainsKey('ConfigurationFile')) {
+    throw 'INPUT_FILE_REQUIRED: a production build needs -ConfigurationFile for the production project.'
+}
+$developmentDefinesPath = Join-Path $repoRoot 'apps/jentra_sales/config/development.json'
+# Fail before any tool, dependency or signing input is touched.
+$targetProjectRef = Assert-EmployeeReleaseConfiguration -Environment $Environment -ProjectRef $ProjectRef `
+    -ConfigurationPath $configurationPath -DevelopmentDefinesPath $developmentDefinesPath
 $dart = Join-Path $FlutterSdk 'bin/cache/dart-sdk/bin/dart.exe'
 $flutter = Join-Path $FlutterSdk 'bin/cache/flutter_tools.snapshot'
 $buildTools = Get-ChildItem -LiteralPath (Join-Path $AndroidSdk 'build-tools') -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
@@ -58,13 +73,11 @@ try {
 # before taking the provenance snapshot so a clean checkout can pass it.
 Initialize-EmployeeGradleWrapper (Join-Path $appRoot 'android') $FlutterSdk
 $provenance = New-EmployeeReleaseProvenance $repoRoot $configurationPath $provenanceTools
-$publicConfiguration = Get-Content -LiteralPath $configurationPath -Raw | ConvertFrom-Json
-if (@($publicConfiguration.PSObject.Properties.Name | Where-Object { $_ -notin @('SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY') }).Count -gt 0 -or
-    $publicConfiguration.SUPABASE_URL -ne 'https://xpdoufauvrbdmxgngetv.supabase.co' -or
-    $publicConfiguration.SUPABASE_PUBLISHABLE_KEY -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
-    throw 'Release build requires the approved project and its public publishable key only.'
+# Check again after the provenance snapshot, so the hashed bytes are the checked ones.
+if ((Assert-EmployeeReleaseConfiguration -Environment $Environment -ProjectRef $ProjectRef `
+    -ConfigurationPath $configurationPath -DevelopmentDefinesPath $developmentDefinesPath) -cne $targetProjectRef) {
+    throw 'PROJECT_CHANGED_DURING_BUILD'
 }
-$publicConfiguration = $null
 $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
 if ($metadata.alias -ne 'jentra-employee' -or $metadata.applicationId -ne 'com.jentra.employee' -or $metadata.certificateSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Unexpected release-key identity.' }
 $pubspec = Get-Content -LiteralPath (Join-Path $appRoot 'pubspec.yaml') -Raw
@@ -74,7 +87,7 @@ $buildNumber = [int]$Matches[2]
 Assert-EmployeeReleaseInputsUnchanged $provenance $repoRoot $configurationPath $provenanceTools
 $output = New-EmployeeReleaseDirectory (Join-Path $appRoot 'build/deliverables') $version $buildNumber
 Write-EmployeeReleaseManifest (Join-Path $output 'release-inputs.json') ([ordered]@{
-    recordedAtUtc=[DateTime]::UtcNow.ToString('o');status='build inputs only; not a verified release';
+    recordedAtUtc=[DateTime]::UtcNow.ToString('o');status='build inputs only; not a verified release';environment=$Environment;supabaseProjectRef=$targetProjectRef;
     gradleHeapMb=$GradleHeapMb;apkOnly=$ApkOnly.IsPresent;provenance=$provenance
 })
 $securePassword = Get-Content -LiteralPath $passwordPath -Raw | ConvertTo-SecureString
@@ -131,7 +144,7 @@ try {
         $artifacts += Copy-EmployeeReleaseArtifact $bundle (Join-Path $output "Jentra-Employee-$version-signed.aab")
     }
     Assert-EmployeeReleaseInputsUnchanged $provenance $repoRoot $configurationPath $provenanceTools
-    $report = [ordered]@{builtAtUtc=[DateTime]::UtcNow.ToString('o');version=$version;buildNumber=$buildNumber;applicationId='com.jentra.employee';certificateSha256=$fingerprint;configuration='owner-approved Supabase project; hosted activation and acceptance remain separate';gradleHeapMb=$GradleHeapMb;provenance=$provenance;artifacts=@($artifacts);storePublication=$false;actualDeviceAcceptance=$false;portableKeyBackupVerified=$metadata.portableBackupVerified}
+    $report = [ordered]@{builtAtUtc=[DateTime]::UtcNow.ToString('o');version=$version;buildNumber=$buildNumber;applicationId='com.jentra.employee';certificateSha256=$fingerprint;environment=$Environment;supabaseProjectRef=$targetProjectRef;configuration='owner-approved Supabase project; hosted activation and acceptance remain separate';gradleHeapMb=$GradleHeapMb;provenance=$provenance;artifacts=@($artifacts);storePublication=$false;actualDeviceAcceptance=$false;portableKeyBackupVerified=$metadata.portableBackupVerified}
     Write-EmployeeReleaseManifest (Join-Path $output 'release-manifest.json') $report
     $report | ConvertTo-Json -Depth 10
 } finally {

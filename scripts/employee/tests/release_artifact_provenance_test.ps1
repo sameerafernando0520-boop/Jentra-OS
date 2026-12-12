@@ -21,7 +21,7 @@ function Put([string]$Relative,[string]$Contents) {
     [IO.File]::WriteAllText($path,$Contents)
 }
 foreach ($name in @('pubspec.yaml','pubspec.lock','apps/jentra_employee/pubspec.yaml','.dart_tool/package_config.json',
-    'scripts/employee/build_production_release.ps1','scripts/employee/release_artifact_provenance.ps1',
+    'scripts/employee/build_production_release.ps1','scripts/employee/release_artifact_provenance.ps1','scripts/employee/release_configuration.ps1',
     'scripts/android/assert_flutter_apk_abi.ps1',
     'apps/jentra_employee/lib/main.dart','apps/jentra_employee/android/app/build.gradle.kts',
     'packages/example/pubspec.yaml','packages/example/lib/shared.dart','packages/example/assets/icon.txt')) { Put $name ('SYNTHETIC_' + $name) }
