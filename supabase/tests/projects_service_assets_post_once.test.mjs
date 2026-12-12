@@ -8,13 +8,17 @@
 // the billed source again (refused) and to post the linked invoice directly
 // (refused), and checks no retry or refusal added a journal.
 //
-// Database A applies the tracked migrations and then every pending candidate,
+// The database applies the tracked migrations and then every pending candidate,
 // as the next hosted install would. The time and service billing fixtures post
-// payroll, whose pay and reversal journals are dated after today; the pending
-// sales_legal_entity_business_date candidate refuses any journal dated after the
-// entity business date, so those two fixtures run on database B (tracked
-// migrations only), and database A records the conflict. Synthetic data only;
-// no hosted database, credentials or account is touched.
+// payroll, whose pay and reversal journals are dated after today: the pending
+// sales_legal_entity_business_date candidate exempts installed payroll's own
+// run, correction and correction-settlement journals on the dates payroll
+// enforces, so every fixture runs with the candidate applied. The two payroll
+// fixtures run on a second database that leaves out the uninstalled LK
+// statutory payroll pair: it adds four payroll tables and two trigger guards
+// that those fixtures' own payroll inventory checks do not expect (a separate
+// finding, not a posting-date one). Synthetic data only; no hosted database,
+// credentials or account is touched.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -70,14 +74,14 @@ select throws_ok($q$select pg_temp.slice_finance(pg_temp.pfa('expense_post'),3)$
 ${noNewJournal("expense post")}`;
 
 const fixtures = [
-  { file: "wave4_project_finance_installed_test.sql", label: "expense billing and reimbursement", database: "A", minimum: 10, extension: expense },
-  { file: "wave4_milestones_installed_test.sql", label: "milestone billing", database: "A", minimum: 9,
+  { file: "wave4_project_finance_installed_test.sql", label: "expense billing and reimbursement", minimum: 10, extension: expense },
+  { file: "wave4_milestones_installed_test.sql", label: "milestone billing", minimum: 9,
     extension: billing({ label: "milestone billing", actor: "reviewer", project: "milestones", batch: "ml.batch.one",
       invoice: "ml.invoice.one", kind: "milestone", product: "pf.product",
       replay: "select pg_temp.mbc(pg_temp.mba('billing_post',3),3,'post')" }) },
-  { file: "wave4_project_expense_evidence_integration_installed_test.sql", label: "reimbursement evidence", database: "A", minimum: 0, extension: "" },
-  { file: "wave4_expense_evidence_installed_test.sql", label: "expense evidence", database: "A", minimum: 0, extension: "" },
-  { file: "wave4_assets_installed_test.sql", label: "asset capitalisation", database: "A", minimum: 4, extension: `reset role;
+  { file: "wave4_project_expense_evidence_integration_installed_test.sql", label: "reimbursement evidence", minimum: 0, extension: "" },
+  { file: "wave4_expense_evidence_installed_test.sql", label: "expense evidence", minimum: 0, extension: "" },
+  { file: "wave4_assets_installed_test.sql", label: "asset capitalisation", minimum: 4, extension: `reset role;
 create temporary table slice_before as select count(*) n from finance.journal_entries where tenant_id=pg_temp.wid('tenant');
 create temporary table slice_asset as select p.digest, r.version from assets.proposals p join assets.register r on r.id=p.asset_id
  where p.id=pg_temp.wid('asset.proposal.a');
@@ -90,23 +94,23 @@ select throws_ok($q$select api.assets_command(pg_temp.wid('tenant'),pg_temp.wid(
 select throws_ok($q$set constraints all deferred;select pg_temp.acmd(pg_temp.aopening('slice')||'{"source_reference":"synthetic-a"}',0,'slice.opening')$q$,
  null,'ASSET_SOURCE_ALREADY_OWNED','post once: assets: the source evidence cannot be capitalised twice');
 ${noNewJournal("assets")}` },
-  { file: "wave4_project_billed_payroll_impacts_installed_test.sql", label: "time billing", database: "B", minimum: 9,
+  { file: "wave4_project_billed_payroll_impacts_installed_test.sql", label: "time billing", payroll: true, minimum: 9,
     extension: billing({ label: "time billing", actor: "reviewer", project: "direct.project", batch: "pb.batch.replacement",
       invoice: "pb.invoice.replacement", kind: "time", product: "pb.product",
       replay: "select pg_temp.pbc(pg_temp.pb_action('billing_post','replacement',3),3,'replacement.post')" }) },
-  { file: "wave4_service_payroll_impacts_installed_test.sql", label: "service billing", database: "B", minimum: 9,
+  { file: "wave4_service_payroll_impacts_installed_test.sql", label: "service billing", payroll: true, minimum: 9,
     extension: billing({ label: "service billing", actor: "reviewer", project: "sb.project", batch: "sb.batch",
       invoice: "sb.invoice", kind: "service", product: "sb.product",
       replay: "select pg_temp.sbf(pg_temp.sb_action('billing_post',3),3,'sb.post')" }) },
 ];
 
-async function openDatabase(withPending) {
+async function openDatabase(excluded = []) {
   const { migrations, candidates, tracked, pending } = await pendingInstall();
   const db = await openIsolatedDatabase();
   // The generated fixtures write more of Auth than the shared stand-ins have.
   await db.exec(`alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column updated_at timestamptz;
     alter table auth.sessions add column updated_at timestamptz;`);
-  await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...(withPending ? pending : []).map(name => [name, candidates])]);
+  await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...pending.filter(name => !excluded.includes(name)).map(name => [name, candidates])]);
   await allowLegacySelfServiceFixtures(db);
   await db.exec(tapStub);
   return { db, pending };
@@ -126,28 +130,25 @@ async function runFixture(db, file, extension) {
   }
 }
 
+// Still under professional review; they change payroll's own inventory, not its dates.
+const lkStatutoryPayroll = ["20261120090000_lk_statutory_payroll.sql", "20261120100000_lk_statutory_returns.sql"];
+
 test("Phase 5 Projects, Service and Fixed assets post once", async t => {
   const summary = [];
-  for (const name of ["A", "B"]) {
-    const { db, pending } = await openDatabase(name === "A");
+  for (const payroll of [false, true]) {
+    const excluded = payroll ? lkStatutoryPayroll : [];
+    const { db, pending } = await openDatabase(excluded);
     try {
-      for (const fixture of fixtures.filter(item => item.database === name)) {
-        await t.test(fixture.label + (name === "A" ? " (installed + pending)" : " (installed)"), async () => {
+      assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
+      for (const name of excluded) assert.ok(pending.includes(name), name + " is still pending");
+      for (const fixture of fixtures.filter(item => Boolean(item.payroll) === payroll)) {
+        await t.test(fixture.label + (payroll ? " (installed + pending, without LK statutory payroll)" : " (installed + pending)"), async () => {
           const results = await runFixture(db, fixture.file, fixture.extension);
           const failed = results.filter(row => !row.ok);
           const own = results.filter(row => row.description?.startsWith("post once:"));
-          summary.push({ fixture: fixture.label, database: name, checks: results.length, postOnce: own.length, failed: failed.length });
+          summary.push({ fixture: fixture.label, excluded, checks: results.length, postOnce: own.length, failed: failed.length });
           assert.deepEqual(failed, [], "every fixture and post-once check passes");
           assert.ok(own.length >= fixture.minimum, "post-once checks ran: " + own.length);
-        });
-      }
-      if (name === "A") {
-        await t.test("conflict: the pending business-date candidate refuses installed payroll's future pay-date journals", async () => {
-          assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"));
-          for (const fixture of fixtures.filter(item => item.database === "B")) {
-            await assert.rejects(runFixture(db, fixture.file, ""), error => error.message === "FUTURE_POSTING_DATE", fixture.label);
-          }
-          summary.push({ conflict: "sales_legal_entity_business_date vs payroll pay-date journals", fixtures: 2 });
         });
       }
     } finally {

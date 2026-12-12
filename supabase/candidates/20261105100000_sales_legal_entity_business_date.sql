@@ -2,6 +2,17 @@
 -- Existing legal-entity timezone and historical document dates are unchanged.
 -- Only reviewed source bodies are replaced; no client/private EXECUTE expands.
 -- A single statement keeps the helper and every replacement atomic on failure.
+-- Journals dated after the entity business date are refused, except installed
+-- payroll's run, correction and correction-settlement journals and their
+-- reversals. Those are identified by the source type payroll passes and must
+-- match the payroll record they belong to (same tenant, entity and branch, in
+-- the state that step posts from) on the dates payroll itself enforces: a run or
+-- correction on its approved posting date; a run reversal on the run's date; a
+-- correction reversal or settlement no earlier than the posted correction; a
+-- settlement reversal no earlier than the settlement. Payroll has no forward
+-- limit of its own, so the open fiscal period remains the outer bound. Run cash
+-- settlements (payroll_settlement*) are not exempt: payroll sets no date rule
+-- for them. Open-period, balance and account checks still apply to every journal.
 do $business_date$
 declare canonical text; helper_oid oid; oid_value oid; source text; definition text; changed text; item record;
  original_acl aclitem[]; original_owner oid; original_config text[]; original_security boolean;
@@ -9,8 +20,7 @@ begin
  if to_regclass('field_sales.delivery_challenges') is null then
   raise exception using errcode='55000',message='BUSINESS_DATE_SALES_STACK_REQUIRED';end if;
  if not has_table_privilege(current_user,'core.legal_entities','SELECT') or row_security_active('core.legal_entities') then
-  raise exception using errcode='55000',message='BUSINESS_DATE_HELPER_OWNER_UNREVIEWED';end if;
- create function core.legal_entity_business_date(t uuid,e uuid,instant timestamptz default statement_timestamp())
+  raise exception using errcode='55000',message='BUSINESS_DATE_HELPER_OWNER_UNREVIEWED';end if; create function core.legal_entity_business_date(t uuid,e uuid,instant timestamptz default statement_timestamp())
  returns date language plpgsql stable security definer set search_path='' as $helper$
  declare zone text;
  begin
@@ -43,7 +53,35 @@ begin
   ('finance.flow_post_journal(jsonb,jsonb,text,uuid,uuid,uuid)',array['f8fe8c78748d3a2d0f38368de51892d8','ad660b7a6933afa631774346be657e8d'],
    'if jsonb_array_length(p_lines)=0 then return null;end if;',
    'if jsonb_array_length(p_lines)=0 then return null;end if;
- if v_date>core.legal_entity_business_date(v_t,v_e) then raise exception using errcode=''22023'',message=''FUTURE_POSTING_DATE'';end if;',true)
+ if v_date>core.legal_entity_business_date(v_t,v_e) then
+ if p_source_type is null or p_source_type not in(''payroll'',''payroll_reverse'',''payroll_correction'',''payroll_correction_reverse'',
+  ''payroll_correction_settlement'',''payroll_correction_settlement_reverse'') then
+  raise exception using errcode=''22023'',message=''FUTURE_POSTING_DATE'';end if;
+ -- Planned only for payroll source types, so a baseline without payroll still compiles.
+ if not coalesce(case p_source_type
+  when ''payroll'' then exists(select 1 from people_payroll.runs r where r.tenant_id=v_t and r.legal_entity_id=v_e
+   and r.branch_id=v_b and r.id=p_source_id and r.status=''approved'' and r.posting_date=v_date)
+  when ''payroll_reverse'' then exists(select 1 from people_payroll.runs r where r.tenant_id=v_t and r.legal_entity_id=v_e
+   and r.branch_id=v_b and r.id=p_source_id and r.status=''posted'' and r.posting_date=v_date)
+  when ''payroll_correction'' then exists(select 1 from people_payroll.corrections c where c.tenant_id=v_t and c.legal_entity_id=v_e
+   and c.branch_id=v_b and c.id=p_source_id and c.status=''approved'' and c.posting_date=v_date)
+  when ''payroll_correction_reverse'' then exists(select 1 from people_payroll.corrections c where c.tenant_id=v_t and c.legal_entity_id=v_e
+   and c.branch_id=v_b and c.id=p_source_id and c.status=''posted'' and v_date>=c.posting_date)
+  when ''payroll_correction_settlement'' then not exists(select 1 from people_payroll.correction_settlements s
+    where s.tenant_id=v_t and s.id=p_source_id)
+   and exists(select 1 from people_payroll.corrections c where c.tenant_id=v_t and c.legal_entity_id=v_e
+    and c.branch_id=v_b and c.status=''posted'' and v_date>=c.posting_date
+    and exists(select 1 from jsonb_array_elements(p_lines) x join people_payroll.correction_balances b
+     on b.tenant_id=v_t and b.legal_entity_id=v_e and b.correction_id=c.id and b.id=(x->>''source_line_id'')::uuid)
+    and not exists(select 1 from jsonb_array_elements(p_lines) x where (x->>''source_line_id'')::uuid is distinct from p_source_id
+     and not exists(select 1 from people_payroll.correction_balances b where b.tenant_id=v_t and b.legal_entity_id=v_e
+      and b.correction_id=c.id and b.id=(x->>''source_line_id'')::uuid)))
+  when ''payroll_correction_settlement_reverse'' then exists(select 1 from people_payroll.correction_settlements s
+    join people_payroll.corrections c on c.tenant_id=s.tenant_id and c.legal_entity_id=s.legal_entity_id and c.id=s.correction_id
+    where s.tenant_id=v_t and s.legal_entity_id=v_e and s.branch_id=v_b and s.id=p_source_id and s.status=''recorded''
+     and c.status=''posted'' and v_date>=s.posting_date)
+ end,false) then raise exception using errcode=''22023'',message=''FUTURE_POSTING_DATE'';end if;
+ end if;',true)
  ) reviewed(signature,hashes,old_fragment,new_fragment,public_execute_allowed)
  loop
   oid_value:=to_regprocedure(item.signature);
