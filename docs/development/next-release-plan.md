@@ -158,8 +158,10 @@ Prepared on 11 December 2026 (no hosted project was created or changed):
 - [x] Department acceptance checklists: [acceptance](../release/acceptance/README.md).
 - [x] Release gate: [release-gate.md](../release/release-gate.md); CI now compiles the Sales Android
   release and the Windows build waits for it.
-- [ ] Owner: resolve runbook blockers B1–B5 (development URL in two Wave 5 migrations and the Sales
-  default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
+- [x] Runbook B1: candidate `20261212090000_wave5_project_url.sql` reads the Wave 5 base URL from
+  each project's Vault secret `jentra_project_url` and fails closed without it; runbook step 3.7 and
+  candidate #12. Not installed; the development project needs the secret before or with it.
+- [ ] Owner: resolve runbook blockers B2–B5 (the Sales default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
   writes).
 - [ ] Owner: run the local backup and restore rehearsal, then the runbook, the pilot, acceptance and
   the gate.
