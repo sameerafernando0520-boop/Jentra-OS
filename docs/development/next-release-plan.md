@@ -140,7 +140,7 @@ Prefixes: `M` = [`supabase/migrations/`](../../supabase/migrations/) (installed)
 | CRM, Sales and Field Sales | M wave 3 CRM, quotation, order/credit/reservation, `complete_delivery_receivables`, `inventory_reservation_release`, `field_*`; C `sales_legal_entity_business_date`; F `field-sales-mail`; D `crm/`, `sales/`, `reservations/`, `receivables/`, gateway [`supabase_lead_to_cash_gateway.dart`](../../packages/jentra_platform/lib/src/supabase_lead_to_cash_gateway.dart); Sales app; T `wave3_lead_to_cash_foundation_test.sql`, `wave3_finance_receivables_installed_test.sql`, `C/tests/field_*.test.mjs`, `combined_field_sales_staged.test.mjs`, [`order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) | Office order to cash: done (slice below). Mobile: assigned customers, price policies, discount ceilings and credit review are tested per command (`field_sales_governance`, `field_progression`); still one suite from a Field Sales order through delivery acknowledgement, invoice and receipt | Nothing |
 | Procurement and Inventory | M `procurement_*` (requisition → sourcing → PO → goods receipt → supplier bill → settlement → purchase return), `payable_allocation_corrections`, `inventory_transfers`, `inventory_stock_counts`, `wave3_count_partitions`, `inventory_landed_value`, `wave3_landed_extensions`, `inventory_valuation_reports`, `wave3_negative_stock_policy`, `wave3_grni_control_reconciliation`; D `procurement/`, `inventory_transfer/`, `stock_count/`, `inventory_valuation/`, `landed_value/`, `negative_stock/`; T `wave3_{procurement,goods_receipts,inventory_transfers,inventory_valuation,landed_*,count_partitions,control_procurement}_test.sql` | Done: [procure-to-pay slice](#second-slice-procure-to-pay-and-inventory-11-december-2026) | Nothing |
 | Finance and tax | M `manual_journals`, `ar_ap_control_reconciliation`, `bank_reconciliation`, `wave3_period_governance`, `wave3_financial_statements`, `wave3_budgets`, `wave3_tax_control_reconciliation`, `wave3_close_control_review`, `wave3_governed_report_exports`; C `finance_opening_import`, `finance_opening_reversal`, `lk_vat_workpaper`, `lk_sscl_workpaper`, `lk_wht_schedule`; D `finance/`, `finance_opening/`, `close_review/`, `period_fx/`, `financial_statements/`, `report_export/`, `bank_reconciliation/`; T `wave3_{period,close_review,financial_statements,bank,tax_*,report_exports}_test.sql`, `C/tests/finance_opening_*.test.mjs`, [`tools/accounting-cutover/rehearse.mjs`](../../tools/accounting-cutover/rehearse.mjs) | Opening AR/AP reconciled with an approved trial balance, ageing, bank, stock and assets; snapshot totals with paged drill-through above report limits | First close, FX, tax and reports at real volume need real company data; VAT, SSCL and WHT need professional approval |
-| Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | Done: [post-once suite](#projects-service-and-fixed-assets-post-once-11-december-2026); still open: a receipt or bill linked capitalisation, and payroll pay dates against the pending business-date candidate | Owner decision on the business-date rule for payroll |
+| Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | Done: [post-once suite](#projects-service-and-fixed-assets-post-once-11-december-2026); still open: a receipt or bill linked capitalisation; payroll pay dates against the business-date candidate resolved in the candidate, pending owner review | Owner review of the payroll business-date exemption |
 | Assurance, Analytics and Integrations | M `assurance_*` (15), `wave3_dashboard_metrics`, `wave3_notifications`, `wave5_*`; F `assurance-evidence-download`, `assurance-evidence-verify`, `wave5-receiver`, `wave5-runtime`; D `assurance/`, `analytics/`, `operations/`; `workers/wave5`; T `assurance_installed_test.sql`, `wave5_*_test.sql`, `wave3_dashboard_metrics_test.sql`; Wave 6 spec [`WAVE6_AI_ASSISTANT_SPEC.md`](../blueprint/wave6/WAVE6_AI_ASSISTANT_SPEC.md) | Dashboard values reconciled to posted transactions in one suite; delivery, retry and monitoring evidence for exports, notifications and webhooks on the hosted project | Wave 6 AI: owner approval of PR #43 |
 
 #### First slice: order to cash (6 December 2026)
@@ -201,15 +201,29 @@ suite adds post-once checks after each posting:
 | Reimbursement evidence | `wave4_expense_evidence`, `wave4_project_expense_evidence_integration` | Fixture assertions (settlement, reversal, private evidence) |
 | Asset capitalisation | `wave4_assets` | One capitalisation effect; the posted proposal cannot post again (`ASSET_PROPOSAL_STALE`); the same source evidence cannot be capitalised twice (`ASSET_SOURCE_ALREADY_OWNED`); no journal added |
 
-Supplier AP posting once is covered by the procure-to-pay slice. Two findings, no candidate added:
+Supplier AP posting once is covered by the procure-to-pay slice. Findings (no new candidate):
 
-- **Pending candidate conflicts with installed payroll.** `20261105100000_sales_legal_entity_business_date`
-  makes `finance.flow_post_journal` refuse any journal dated after the entity business date. Installed
-  payroll and payroll corrections post pay and reversal journals dated up to 14 days ahead, so the time
-  and service billing fixtures fail with `FUTURE_POSTING_DATE` once the candidate is applied. The suite
-  runs those two on the installed state only and asserts the conflict, so it flags the change when the
-  rule is settled. Decide before installing the candidate whether payroll may post on a future pay date
-  (exempt payroll sources) or must post on the business date.
+- **Pending candidate conflicted with installed payroll: resolved, pending owner review.**
+  `20261105100000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
+  journal dated after the entity business date, and installed payroll posts run, correction and
+  correction-settlement journals ahead of today (the fixtures go up to 25 days). Installed payroll has
+  no forward limit of its own: it only orders its dates (a correction on or after the run period end;
+  correction reversals and settlements no earlier than the correction; settlement reversals no earlier
+  than the settlement) and locks an open fiscal period. The candidate, edited in place because it is
+  not installed and nothing pins its text, now keeps the rule for every source except those six payroll
+  source types (`payroll`, `payroll_reverse`, `payroll_correction`, `payroll_correction_reverse`,
+  `payroll_correction_settlement`, `payroll_correction_settlement_reverse`), and lets them through only
+  when the source id is that payroll record, in the same tenant, entity and branch and in the state
+  that step posts from, on the dates payroll enforces. Run cash settlements keep the rule; the open
+  period stays the outer bound. The candidate's runner covers the exemption and its refusals, and the
+  suite now runs every fixture with the candidate applied. Owner to confirm the rule, including
+  whether to add a forward limit (payroll has none to reuse), before the candidate is installed.
+- **LK statutory payroll candidates trip the Wave 4 payroll inventory checks.** With
+  `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures' own checks
+  fail: four more forced-RLS payroll tables than the fixtures count, and two trigger guards
+  (`statutory_rule_guard`, `statutory_set_guard`) executable by `authenticated` through the default
+  grant. The suite runs those two fixtures without the LK statutory payroll pair; those candidates stay
+  uninstalled until professional review, and the fixtures or the guards' grants need settling then.
 - **Goods-to-asset has no receipt or bill link.** Assets are capitalised through `assets_command`
   `opening` with an offset account and a free source reference; ownership of that reference is enforced
   once, but nothing ties it to a posted goods receipt or supplier bill. A capitalisation command that
