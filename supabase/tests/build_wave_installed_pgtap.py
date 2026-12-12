@@ -17,7 +17,8 @@ self-contained file here:
     no_plan() and finish() from the composition.
 
 No assertion is added, removed or changed. Candidates that are not migrations
-(none today) would stay embedded and be named in the header.
+stay embedded and are named in the header: today only the Wave 5 project URL
+candidate, which the Wave 5 runtime suite applies first while it is pending.
 
 Wave 5 compositions live in scripts/wave5/*; the same fixture order is rebuilt
 here without the migrations.
@@ -132,6 +133,26 @@ def wave5_remaining():
     return '\n'.join(parts) + '\n' + FINISH + '\nrollback;\n', names
 
 
+CANDIDATES = ROOT / 'supabase' / 'candidates'
+# The Wave 5 runtime suite expects the project URL from Vault. Until this
+# candidate is installed (copied into supabase/migrations under its own name),
+# the suite applies it first inside its rollback, with its functions' own
+# statement_timestamp() kept per statement.
+PROJECT_URL_CANDIDATE = '20261211090000_wave5_project_url.sql'
+
+
+def pending_candidate(name):
+    """The candidate's SQL, or None when a tracked copy is installed (same rule as
+    supabase/candidates/installed_candidates.mjs: same name after the version,
+    same content)."""
+    sql = read(CANDIDATES / name)
+    for copy in MIGRATIONS.glob('*_' + name[15:]):
+        if read(copy) == sql:
+            return None
+        raise SystemExit(f'Installed migration {copy.name} differs from candidate {name}.')
+    return sql.replace('statement_timestamp()', KEEP_STATEMENT_TIME)
+
+
 def wave5_runtime():
     """prepare_runtime_candidate.mjs, then prepare_complete_app_candidate.mjs's two
     suites on top, without the migrations either of them replays."""
@@ -142,7 +163,8 @@ def wave5_runtime():
             sql = sql[:start] + sql[sql.index('insert into finance.accounts', start):]
         return sql
     seed = read(FRAGMENTS / 'wave5_process_metrics_test.sql')
-    parts = ['begin;', seed.split('select is(api.analytics_process_authorize')[0].replace('select no_plan();', ''),
+    pending = pending_candidate(PROJECT_URL_CANDIDATE)
+    parts = ['begin;'] + ([pending] if pending else []) + [seed.split('select is(api.analytics_process_authorize')[0].replace('select no_plan();', ''),
              "insert into intelligence_control.integration_hosts values('runtime-fixture.invalid');",
              "insert into core.outbox_events(tenant_id,topic,aggregate_type,aggregate_id,payload) values(pg_temp.fid('t'),'runtime.scope.fixture','fixture',pg_temp.fid('queue.fixture'),'{}');",
              "insert into intelligence_control.operators(actor_id,active,health_read,grant_manage) values(pg_temp.fid('owner'),true,true,true);"]
@@ -154,7 +176,8 @@ def wave5_runtime():
     parts += [read(FRAGMENTS / n).replace('statement_timestamp()', KEEP_STATEMENT_TIME) for n in tail]
     query = '\n'.join(parts).replace('set local search_path=extensions,public,pg_catalog;',
                                      'set local search_path=extensions,public,pg_catalog;\nselect no_plan();', 1)
-    return query + '\n' + FINISH + '\nrollback;\n', ['wave5_process_metrics_test.sql (seed)'] + names + tail
+    return query + '\n' + FINISH + '\nrollback;\n', (
+        [PROJECT_URL_CANDIDATE + ' (pending candidate)'] if pending else []) + ['wave5_process_metrics_test.sql (seed)'] + names + tail
 
 
 WAVE5 = [
