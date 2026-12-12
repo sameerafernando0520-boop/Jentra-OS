@@ -39,7 +39,7 @@ Check: `gh run list --workflow "Jentra OS CI" --commit <release commit>` shows o
 | Check | Employee | Sales |
 |---|---|---|
 | Built from the release commit, ARM64 release | file name, SHA-256 | file name, SHA-256 |
-| `SUPABASE_URL` and publishable key are the production project's (runbook B2) | how checked | how checked |
+| `SUPABASE_URL` and publishable key are the production project's (runbook B2, section 9) | `release-manifest.json` shows `"environment": "production"` and the production ref (runbook 9.2) | `prepare-config.mjs --environment production` output names the production ref (runbook 9.3) |
 | Enrollment flag as the release decides (`JENTRA_MOBILE_ENROLLMENT_CANDIDATE`) | | |
 | Signing identity (Employee production key per `docs/development/employee-release-signing.md`; Sales has only the development identity, runbook B4) | | |
 | Installed and opened on a pilot phone (pilot S1) | | |

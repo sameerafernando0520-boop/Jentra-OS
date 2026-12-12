@@ -96,8 +96,9 @@ entrypoint never imports. Hosted browser acceptance remains a separate check.
 
 Android debug application ID: `com.jentra.employee.dev`; production signing uses
 `com.jentra.employee` and the existing owner-approved release key. Run
-`scripts/employee/build_production_release.ps1` from the repository root to build
-and verify the AAB and ARM64 APK. Its final release manifest binds artifacts to
+`scripts/employee/build_production_release.ps1 -Environment production -ProjectRef <ref> -ConfigurationFile <file>`
+from the repository root to build and verify the AAB and ARM64 APK (see
+[runbook section 9](../../docs/release/first-release-runbook.md#9-app-builds-for-the-production-project)). Its final release manifest binds artifacts to
 source/configuration/tool hashes and retains separate store/device acceptance
 flags. See the [signing guide](../../docs/development/employee-release-signing.md).
 The helper's smaller Gradle memory budget does not change app behavior.
