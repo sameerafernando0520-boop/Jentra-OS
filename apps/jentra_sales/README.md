@@ -63,8 +63,16 @@ From the workspace root, resolve the existing workspace and then:
 ```powershell
 cd apps/jentra_sales
 flutter test --no-pub --concurrency=1
-flutter run -d chrome
+flutter run -d chrome --dart-define-from-file=config/development.json
 ```
+
+The app has **no default project**. `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` must be passed as dart-defines; without them (or with
+a malformed URL, a non-public key or a key for another project) the build runs
+the unconfigured preview and company sign-in reports `CONFIG_UNAVAILABLE`.
+`config/development.json` holds only the development project's public URL and
+publishable key. Never use it for a production build: pass the production
+project's values instead (see `docs/release/first-release-runbook.md`, B2).
 
 Release tooling and Firebase policy are in `tools/sales-release` and
 `tools/sales-web`. The Android development identity is `com.jentra.sales.dev`,

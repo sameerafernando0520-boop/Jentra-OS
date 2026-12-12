@@ -291,11 +291,14 @@ jobs:
 
       # The Sales app has only the com.jentra.sales.dev identity and signs
       # release builds with the debug key; no store signing material is used.
+      # The app has no default project, so the development project is named
+      # explicitly from the checked-in public development defines.
       - name: Compile Sales ARM64 release with development signing
         working-directory: apps/jentra_sales
         run: >-
           flutter build apk --release --no-pub
           --target-platform=android-arm64
+          --dart-define-from-file=config/development.json
 
       - name: Upload development validation APK
         uses: actions/upload-artifact@v7
