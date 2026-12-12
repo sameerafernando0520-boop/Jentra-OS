@@ -5,10 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jentra_sales/src/sales_configuration.dart';
 
 String key(String role, String ref) =>
-    '${base64Url.encode(utf8.encode('{"alg":"HS256"}'))}.${base64Url.encode(utf8.encode(jsonEncode({
-          'role': role,
-          'ref': ref
-        })))}.signature';
+    '${base64Url.encode(utf8.encode('{"alg":"HS256"}'))}.${base64Url.encode(utf8.encode(jsonEncode({'role': role, 'ref': ref})))}.signature';
 const developmentRef = 'xpdoufauvrbdmxgngetv';
 const developmentUrl = 'https://$developmentRef.supabase.co';
 void main() {
@@ -81,9 +78,7 @@ void main() {
       Uri.parse(SalesConfiguration.unconfiguredStorageUrl).host,
       endsWith('.invalid'),
     );
-    final source = File(
-      'lib/src/sales_configuration.dart',
-    ).readAsStringSync();
+    final source = File('lib/src/sales_configuration.dart').readAsStringSync();
     expect(source, isNot(contains(developmentRef)));
     expect(source, isNot(contains('defaultValue')));
   });
@@ -111,9 +106,9 @@ void main() {
     },
   );
   test('the checked-in development defines name only public values', () {
-    final defines =
-        jsonDecode(File('config/development.json').readAsStringSync())
-            as Map<String, dynamic>;
+    final defines = jsonDecode(
+      File('config/development.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     expect(defines.keys, {'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'});
     expect(
       SalesConfiguration(

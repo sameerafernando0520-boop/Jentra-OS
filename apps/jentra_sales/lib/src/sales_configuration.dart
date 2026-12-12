@@ -9,9 +9,8 @@ import 'package:jentra_platform/runtime_configuration.dart';
 final class SalesConfiguration {
   const SalesConfiguration({required this.url, required this.publishableKey});
   const SalesConfiguration.fromEnvironment()
-      : url = const String.fromEnvironment('SUPABASE_URL'),
-        publishableKey =
-            const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+    : url = const String.fromEnvironment('SUPABASE_URL'),
+      publishableKey = const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   /// Names no real project (`.invalid` never resolves). Only scopes the
   /// encrypted preview storage of an unconfigured or malformed build.
