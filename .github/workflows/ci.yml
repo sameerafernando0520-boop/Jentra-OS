@@ -140,6 +140,9 @@ jobs:
       - name: Test Windows release feature preparation
         run: node --test tools/desktop-release/prepare.test.mjs
 
+      - name: Test Sales release configuration (explicit environment)
+        run: node --test tools/sales-release/prepare-config.test.mjs
+
       - name: Verify independent-session evidence identities
         run: >-
           node --test
@@ -207,6 +210,9 @@ jobs:
 
       - name: Verify immutable employee release provenance with synthetic files
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/tests/release_artifact_provenance_test.ps1
+
+      - name: Verify the employee release build's explicit environment and project checks
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/tests/release_configuration_test.ps1
 
   employee-android:
     name: Employee Android release compilation (development identity)
