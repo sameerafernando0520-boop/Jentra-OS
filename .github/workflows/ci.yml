@@ -289,16 +289,25 @@ jobs:
       - name: Resolve locked dependencies and advisories
         run: flutter pub get --enforce-lockfile
 
-      # The Sales app has only the com.jentra.sales.dev identity and signs
-      # release builds with the debug key; no store signing material is used.
-      # The app has no default project, so the development project is named
-      # explicitly from the checked-in public development defines.
+      # Release builds name their identity. The development identity
+      # com.jentra.sales.dev is signed with the debug key; no store signing
+      # material is used. The app has no default project, so the development
+      # project is named explicitly from the checked-in public defines.
       - name: Compile Sales ARM64 release with development signing
         working-directory: apps/jentra_sales
         run: >-
           flutter build apk --release --no-pub
           --target-platform=android-arm64
+          --android-project-arg=jentraDevelopmentRelease=true
           --dart-define-from-file=config/development.json
+
+      # The production identity com.jentra.sales must stop before compiling when
+      # signing values are missing or name the Android debug key.
+      - name: Check Sales release signing refuses missing values and the debug key
+        shell: pwsh
+        run: >-
+          ./scripts/sales/tests/android_signing_test.ps1
+          -DevelopmentApk apps/jentra_sales/build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload development validation APK
         uses: actions/upload-artifact@v7

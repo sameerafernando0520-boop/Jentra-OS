@@ -44,7 +44,7 @@ jobs:
         run: flutter build web --release --no-pub --csp --no-web-resources-cdn --no-wasm-dry-run --optimization-level=1 --dart-define-from-file=config/development.json
       - name: Build development ARM64 APK
         working-directory: apps/jentra_sales
-        run: flutter build apk --release --no-pub --target-platform=android-arm64 --dart-define-from-file=config/development.json
+        run: flutter build apk --release --no-pub --target-platform=android-arm64 --android-project-arg=jentraDevelopmentRelease=true --dart-define-from-file=config/development.json
       - uses: actions/upload-artifact@v4
         with:
           name: jentra-sales-development-preview
