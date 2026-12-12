@@ -55,7 +55,9 @@ begin
    'if jsonb_array_length(p_lines)=0 then return null;end if;
  if v_date>core.legal_entity_business_date(v_t,v_e) then
  if p_source_type is null or p_source_type not in(''payroll'',''payroll_reverse'',''payroll_correction'',''payroll_correction_reverse'',
-  ''payroll_correction_settlement'',''payroll_correction_settlement_reverse'') then
+  ''payroll_correction_settlement'',''payroll_correction_settlement_reverse'')
+  or to_regclass(''people_payroll.runs'') is null or to_regclass(''people_payroll.corrections'') is null
+  or to_regclass(''people_payroll.correction_balances'') is null or to_regclass(''people_payroll.correction_settlements'') is null then
   raise exception using errcode=''22023'',message=''FUTURE_POSTING_DATE'';end if;
  -- Planned only for payroll source types, so a baseline without payroll still compiles.
  if not coalesce(case p_source_type
