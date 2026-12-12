@@ -32,7 +32,7 @@ select is(intelligence_control.edge_schedule_tick('health'),null::bigint,'Unconf
 select throws_ok($$select intelligence_control.edge_schedule_tick('invalid')$$,'22023','VALIDATION_ERROR','Unnamed schedule is denied');
 -- Nonempty committed-event receipt contract; still policy-only rollback data.
 -- Receiver URLs come from the project's own Vault secret jentra_project_url
--- (20261211090000_wave5_project_url.sql); this is a rollback-only fixture project.
+-- (20261212090000_wave5_project_url.sql); this is a rollback-only fixture project.
 insert into intelligence_control.integration_hosts values('w5rollbackfixture000.supabase.co');
 insert into core.role_permissions(tenant_id,role_id,permission_code)
  values(pg_temp.fid('t'),pg_temp.fid('owner.role'),'integrations.manage');

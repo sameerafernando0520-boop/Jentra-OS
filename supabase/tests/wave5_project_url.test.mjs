@@ -1,4 +1,4 @@
-// Wave 5 project URL candidate (20261211090000_wave5_project_url.sql) on the
+// Wave 5 project URL candidate (20261212090000_wave5_project_url.sql) on the
 // next hosted install: tracked migrations, the scheduler migration, then every
 // pending candidate. PGlite has no Vault, pg_cron or pg_net, so minimal local
 // stand-ins record what would be read, unscheduled or sent. No hosted
@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
 
-const candidate = "20261211090000_wave5_project_url.sql";
+const candidate = "20261212090000_wave5_project_url.sql";
 const scheduler = "20261009123000_wave5_supabase_schedule.sql";
 const developmentRef = "xpdoufauvrbdmxgngetv";
 const configured = "https://w5rollbackfixture000.supabase.co";
