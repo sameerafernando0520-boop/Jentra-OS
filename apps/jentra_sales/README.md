@@ -75,6 +75,12 @@ publishable key. Never use it for a production build: pass the production
 project's values instead (see `docs/release/first-release-runbook.md`, B2).
 
 Release tooling and Firebase policy are in `tools/sales-release` and
-`tools/sales-web`. The Android development identity is `com.jentra.sales.dev`,
-with a local development signature. Store signing and physical-device/company
-acceptance remain separate release work.
+`tools/sales-web`. Android release builds name their identity:
+`--android-project-arg=jentraDevelopmentRelease=true` builds the development
+identity `com.jentra.sales.dev` with the local debug key (debug and profile
+builds always use it); `jentraProductionSigning=true` builds `com.jentra.sales`
+with the owner's upload key from `JENTRA_SALES_KEYSTORE`, `JENTRA_SALES_KEY_ALIAS`
+and `JENTRA_SALES_SIGNING_PASSWORD`. A release build with neither, or with a
+missing value or the debug key, stops; it never falls back to the debug key.
+Store builds use `scripts/sales/build_production_release.ps1` (runbook, Sales
+Android signing). Physical-device/company acceptance remains separate release work.
