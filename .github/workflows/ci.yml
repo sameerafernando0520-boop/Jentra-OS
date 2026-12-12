@@ -140,6 +140,9 @@ jobs:
       - name: Test Windows release feature preparation
         run: node --test tools/desktop-release/prepare.test.mjs
 
+      - name: Test Sales release configuration (explicit environment)
+        run: node --test tools/sales-release/prepare-config.test.mjs
+
       - name: Verify independent-session evidence identities
         run: >-
           node --test
