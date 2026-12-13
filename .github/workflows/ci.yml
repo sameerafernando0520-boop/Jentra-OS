@@ -143,6 +143,9 @@ jobs:
       - name: Test Sales release configuration (explicit environment)
         run: node --test tools/sales-release/prepare-config.test.mjs
 
+      - name: Test web Hosting configuration (explicit environment)
+        run: node --test tools/web-hosting/hosting-config.test.mjs tools/sales-web/stage.test.mjs
+
       - name: Verify independent-session evidence identities
         run: >-
           node --test

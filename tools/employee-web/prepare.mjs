@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, open, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { renderHostingFile, resolveProjectRef, supabaseOrigin } from '../web-hosting/hosting-config.mjs';
 
 const toolDirectory = path.dirname(fileURLToPath(import.meta.url));
-const allowedOrigin = 'https://xpdoufauvrbdmxgngetv.supabase.co';
 const maximumPublicBytes = 128 * 1024 * 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const forbiddenName = /(^|\/)(\.[^/]+|node_modules)(\/|$)|firebase-adminsdk|service[-_]?account|google-services\.json|\.(?:map|pem|pfx|p12|key|env)$/i;
@@ -54,7 +55,11 @@ async function readPublicFile(filePath, relativeName) {
   }
 }
 
-export async function inspectBuild(buildDirectory) {
+// allowedOrigin is the selected project's origin: https://<ref>.supabase.co.
+export async function inspectBuild(buildDirectory, allowedOrigin) {
+  if (typeof allowedOrigin !== 'string' || !/^https:\/\/[a-z]{20}\.supabase\.co$/.test(allowedOrigin)) {
+    throw new Error('The approved Supabase public origin must be named.');
+  }
   const root = await realpath(buildDirectory);
   const files = [];
   async function visit(directory, prefix = '') {
@@ -101,8 +106,13 @@ export async function inspectBuild(buildDirectory) {
   return { root, files, buildSha256: digest(JSON.stringify(files)) };
 }
 
-export async function stageBuild(buildDirectory, outputParent = path.join(toolDirectory, '.staging')) {
-  const inspected = await inspectBuild(buildDirectory);
+// target is { environment: 'development' | 'production', projectRef }. Production
+// needs the production ref named; there is no default project.
+export async function stageBuild(buildDirectory, target, outputParent = path.join(toolDirectory, '.staging')) {
+  const projectRef = resolveProjectRef(target);
+  const allowedOrigin = supabaseOrigin(projectRef);
+  const hostingConfig = await renderHostingFile('employee', target);
+  const inspected = await inspectBuild(buildDirectory, allowedOrigin);
   const releaseDirectory = path.resolve(outputParent, `${new Date().toISOString().replace(/[:.]/g, '-')}-${inspected.buildSha256.slice(0, 12)}`);
   const publicDirectory = path.join(releaseDirectory, 'public');
   // Fresh immutable staging avoids stale assets and never recursively clears an
@@ -115,12 +125,14 @@ export async function stageBuild(buildDirectory, outputParent = path.join(toolDi
     await copyFile(path.join(inspected.root, ...file.path.split('/')), destination);
     if (digest(await readPublicFile(destination, file.path)) !== file.sha256) throw new Error('Build changed while being staged.');
   }
-  await copyFile(path.join(toolDirectory, 'firebase.json'), path.join(releaseDirectory, 'firebase.json'));
+  await writeFile(path.join(releaseDirectory, 'firebase.json'), hostingConfig, { flag: 'wx' });
   const manifest = {
-    schema: 1,
+    schema: 2,
     site: 'jentra-os',
     project: 'jentra-os',
     deployment: 'preview-only',
+    environment: target.environment,
+    supabaseProjectRef: projectRef,
     supabaseOrigin: allowedOrigin,
     createdAt: new Date().toISOString(),
     buildSha256: inspected.buildSha256,
@@ -128,34 +140,62 @@ export async function stageBuild(buildDirectory, outputParent = path.join(toolDi
     files: inspected.files,
   };
   await writeFile(path.join(releaseDirectory, 'release-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
-  return { releaseDirectory, buildSha256: inspected.buildSha256, files: inspected.files.length };
+  return { releaseDirectory, environment: target.environment, projectRef, buildSha256: inspected.buildSha256, files: inspected.files.length };
 }
 
 export async function verifyStage(releaseDirectory) {
   const manifest = JSON.parse(await readFile(path.join(releaseDirectory, 'release-manifest.json'), 'utf8'));
-  if (manifest.schema !== 1 || manifest.site !== 'jentra-os' || manifest.project !== 'jentra-os' || manifest.deployment !== 'preview-only' || manifest.supabaseOrigin !== allowedOrigin) {
+  const target = { environment: manifest.environment, projectRef: manifest.supabaseProjectRef };
+  let projectRef;
+  try {
+    projectRef = resolveProjectRef(target);
+  } catch {
     throw new Error('Preview package identity does not match this deployment tool.');
   }
-  const inspected = await inspectBuild(path.join(releaseDirectory, 'public'));
+  const allowedOrigin = supabaseOrigin(projectRef);
+  if (manifest.schema !== 2 || manifest.site !== 'jentra-os' || manifest.project !== 'jentra-os' || manifest.deployment !== 'preview-only' ||
+      manifest.supabaseProjectRef !== projectRef || manifest.supabaseOrigin !== allowedOrigin) {
+    throw new Error('Preview package identity does not match this deployment tool.');
+  }
+  const inspected = await inspectBuild(path.join(releaseDirectory, 'public'), allowedOrigin);
   if (inspected.buildSha256 !== manifest.buildSha256 || JSON.stringify(inspected.files) !== JSON.stringify(manifest.files)) {
     throw new Error('Preview package files differ from the reviewed manifest.');
   }
   const actualConfig = await readFile(path.join(releaseDirectory, 'firebase.json'));
-  const reviewedConfig = await readFile(path.join(toolDirectory, 'firebase.json'));
+  const reviewedConfig = Buffer.from(await renderHostingFile('employee', target));
   if (digest(actualConfig) !== manifest.hostingConfigSha256 || !actualConfig.equals(reviewedConfig)) {
     throw new Error('Preview Hosting configuration differs from the reviewed configuration.');
   }
-  return { buildSha256: inspected.buildSha256, files: inspected.files.length };
+  return { environment: manifest.environment, projectRef, buildSha256: inspected.buildSha256, files: inspected.files.length };
 }
+
+const usage = 'Usage: node tools/employee-web/prepare.mjs stage <Flutter-build-directory> --environment development|production [--project-ref <ref>] | verify <release-directory>';
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [mode, directory] = process.argv.slice(2);
-    if (!['stage', 'verify'].includes(mode) || !directory || process.argv.length !== 4) {
-      throw new Error('Usage: node tools/employee-web/prepare.mjs stage <Flutter-build-directory> | verify <release-directory>');
+    let parsed;
+    try {
+      parsed = parseArgs({
+        allowPositionals: true,
+        options: { environment: { type: 'string' }, 'project-ref': { type: 'string' } },
+      });
+    } catch {
+      throw new Error(usage);
     }
-    if (mode === 'stage') await mkdir(path.join(toolDirectory, '.staging'), { recursive: true });
-    console.log(JSON.stringify(mode === 'stage' ? await stageBuild(directory) : await verifyStage(directory)));
+    const { values, positionals } = parsed;
+    const [mode, directory] = positionals;
+    if (!['stage', 'verify'].includes(mode) || !directory || positionals.length !== 2 ||
+        (mode === 'verify' && Object.keys(values).length > 0)) {
+      throw new Error(usage);
+    }
+    if (mode === 'stage') {
+      const target = { environment: values.environment, projectRef: values['project-ref'] };
+      resolveProjectRef(target);
+      await mkdir(path.join(toolDirectory, '.staging'), { recursive: true });
+      console.log(JSON.stringify(await stageBuild(directory, target)));
+    } else {
+      console.log(JSON.stringify(await verifyStage(directory)));
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -44,6 +44,15 @@ Check: `gh run list --workflow "Jentra OS CI" --commit <release commit>` shows o
 | Signing identity (Employee production key per `docs/development/employee-release-signing.md`; Sales has only the development identity, runbook B4) | | |
 | Installed and opened on a pilot phone (pilot S1) | | |
 
+### Employee and Sales web, if hosted for this release
+
+| Check | Employee | Sales |
+|---|---|---|
+| Built from the release commit with the production public config (runbook 9.5, 9.4) | build folder | build folder |
+| Staged with `--environment production --project-ref <production ref>` (runbook 9.5, 9.6) | `release-manifest.json` shows `"environment": "production"` and `"supabaseProjectRef": "<production ref>"` | `public-manifest.json` shows the same |
+| Staged `firebase.json` CSP `connect-src` is exactly `'self' https://<production ref>.supabase.co wss://<production ref>.supabase.co` | | |
+| Hosted page sends that CSP (Sales: `tools/sales-web/verify-hosting.mjs` checks it) | | |
+
 ### Sales Android signing
 
 | Check | Evidence |
