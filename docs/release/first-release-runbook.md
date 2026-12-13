@@ -15,7 +15,7 @@ record copied from [`install-record-template.json`](install-record-template.json
 
 | # | Blocker | What to do |
 |---|---|---|
-| B1 | Two tracked migrations hard-code the development project URL `https://xpdoufauvrbdmxgngetv.supabase.co`: `20261009120000_wave5_supabase_runtime.sql` (receiver subscription URL check) and `20261009123000_wave5_supabase_schedule.sql` (`intelligence_control.edge_schedule_tick` posts to it). Applied to production unchanged, they point Wave 5 traffic at the development project. | Before step 3, decide: leave Wave 5 off in production (no `edge_authorities` row and no Wave 5 cron jobs, so neither function does anything), or add a reviewed migration that reads the URL from Vault. Never edit the applied migrations. The [release gate](release-gate.md) records the decision. |
+| B1 | Resolved by candidate #12, `20261212090000_wave5_project_url.sql`: `api.wave5_edge_control` and `intelligence_control.edge_schedule_tick` no longer use the development URL that `20261009120000_wave5_supabase_runtime.sql` and `20261009123000_wave5_supabase_schedule.sql` wrote into them. They read each project's own base URL from the Vault secret `jentra_project_url` and stop with `PROJECT_URL_UNAVAILABLE` when it is missing or malformed. | Install candidate #12 with the secret set first (step 3.7). Until it is installed on production, keep Wave 5 off there: no `edge_authorities` row and no Wave 5 cron jobs. The [release gate](release-gate.md) records which. |
 | B2 | The Sales app's default `SUPABASE_URL` is the development project (`apps/jentra_sales/lib/src/sales_configuration.dart`). | Build production APKs with an explicit `--dart-define=SUPABASE_URL=...` and `SUPABASE_PUBLISHABLE_KEY`, and check the built APK points at production. |
 | B3 | `20261105100000_sales_legal_entity_business_date` refuses journals dated after the business date, which conflicts with payroll journals dated up to 14 days ahead (PR #50, finding 1). | Do not approve it until the owner decides the payroll rule. |
 | B4 | The Sales app has only the development identity `com.jentra.sales.dev`, signed with the debug key. | A production Sales identity and upload key are needed before a store release. A sideloaded pilot APK can use the development identity. |
@@ -59,6 +59,7 @@ with no unknown versions.
 | 3.4 **[IRREVERSIBLE]** | `supabase db push`. | `supabase migration list` shows local and remote equal. Export the ledger (`select version, name from supabase_migrations.schema_migrations order by version`) as JSON and run `node tools/release-rehearsal/migration-rehearsal.mjs --candidates none --ledger ledger.json`: `externalLedger.ok` must be true. |
 | 3.5 | For each approved candidate, in the order below: install it on the **development** project first, copy it into `supabase/migrations/` under the version the development ledger gave it (as the 18 November install did; `supabase/candidates/installed_candidates.mjs` then checks the copy), merge that change into the release branch, then `supabase db push` to production. | Both ledgers hold the same version for the candidate. Rerun 3.4's ledger check with the candidate listed. |
 | 3.6 | Never install a candidate that is not on the approved list. Never run `supabase db push` from local `main`. | — |
+| 3.7 | Before candidate #12 (`20261212090000_wave5_project_url.sql`) installs on a project, the development project included, create that project's Vault secret **`jentra_project_url`** in the SQL editor: `select vault.create_secret('https://<this project ref>.supabase.co', 'jentra_project_url', 'Wave 5 base URL');` (no path, no trailing slash). On the development project the value is its own URL, so Wave 5 behaves as before. Without the secret the candidate still installs, but Wave 5 delivery checks and schedule ticks stop with `PROJECT_URL_UNAVAILABLE`. | After the install: `select intelligence_control.wave5_project_url();` returns this project's URL, and on production it does not contain `xpdoufauvrbdmxgngetv`. |
 
 ### Pending candidates on the open PRs, in install order
 
@@ -79,6 +80,7 @@ their own position.
 | 9 | `20261201120000_identity_tables_force_rls.sql` | base (#44) | No behaviour change; recommended. See B6. |
 | 10 | `20261202090000_department_branch_scope.sql` | #47 | Needed for the two-branch pilot. |
 | 11 | `20261211090000_mobile_enrollment.sql` | #48 (and #49, stacked) | Needed for the mobile pilot. Overlaps #10 on `workspace_admin_membership_insert_guard` and `people.require_access`: install it after #10, or merge the two edits. |
+| 12 | `20261212090000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
 
 PRs #45, #46 and #50 add no candidates.
 
@@ -123,7 +125,7 @@ Deploy from the release worktree: `supabase functions deploy <slug> --project-re
 | `assurance-evidence-verify` | false (checks the session inside) | platform values only | yes |
 | `assurance-evidence-download` | false (checks the session inside) | platform values only | yes |
 | `mobile-enrollment` | false | platform values only | only with candidate #11 |
-| `wave5-runtime`, `wave5-receiver` | — | — | **no**, see B1 |
+| `wave5-runtime`, `wave5-receiver` | — | — | **no** for the first release; only after candidate #12 and step 3.7 (B1) |
 
 Check after deploying: `supabase functions list --project-ref <ref>` shows each slug with the
 verifyJwt above; `supabase secrets list --project-ref <ref>` shows the names above (values are not

@@ -119,6 +119,7 @@ jobs:
           supabase/tests/combined_candidate_install.test.mjs
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
+          supabase/tests/wave5_project_url.test.mjs
 
       - name: Rehearse the first production migration and the backup fixture
         run: |
