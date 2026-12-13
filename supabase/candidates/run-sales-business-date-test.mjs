@@ -13,7 +13,7 @@ import {exercise as progression} from './tests/field_progression.test.mjs';
 import {exercise as delivery} from './tests/field_delivery.test.mjs';
 import {exerciseBusinessDate} from './tests/sales_business_date.test.mjs';
 
-const candidate='20261105100000_sales_legal_entity_business_date.sql';
+const candidate='20261213092000_sales_legal_entity_business_date.sql';
 const six=['20261031090000_field_sales_governance.sql','20261102090000_field_order_email_confirmation.sql',
  '20261102120000_field_confirmation_company_workspace.sql','20261103090000_field_sales_mail_worker.sql',
  '20261103100000_field_sales_company_progression.sql','20261103110000_field_sales_delivery_acknowledgement.sql'];

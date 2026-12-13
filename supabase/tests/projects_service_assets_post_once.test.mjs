@@ -139,7 +139,7 @@ test("Phase 5 Projects, Service and Fixed assets post once", async t => {
     const excluded = payroll ? lkStatutoryPayroll : [];
     const { db, pending } = await openDatabase(excluded);
     try {
-      assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
+      assert.ok(pending.includes("20261213092000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
       for (const name of excluded) assert.ok(pending.includes(name), name + " is still pending");
       for (const fixture of fixtures.filter(item => Boolean(item.payroll) === payroll)) {
         await t.test(fixture.label + (payroll ? " (installed + pending, without LK statutory payroll)" : " (installed + pending)"), async () => {

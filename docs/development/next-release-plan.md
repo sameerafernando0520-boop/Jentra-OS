@@ -204,7 +204,7 @@ suite adds post-once checks after each posting:
 Supplier AP posting once is covered by the procure-to-pay slice. Findings (no new candidate):
 
 - **Pending candidate conflicted with installed payroll: resolved, pending owner review.**
-  `20261105100000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
+  `20261213092000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
   journal dated after the entity business date, and installed payroll posts run, correction and
   correction-settlement journals ahead of today (the fixtures go up to 25 days). Installed payroll has
   no forward limit of its own: it only orders its dates (a correction on or after the run period end;

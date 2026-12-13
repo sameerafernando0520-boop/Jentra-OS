@@ -114,6 +114,7 @@ jobs:
       - name: Test organization control and combined candidate installs
         run: >-
           node --test
+          supabase/tests/candidate_versions.test.mjs
           supabase/tests/organization_identity.test.mjs
           supabase/tests/organization_lifecycle.test.mjs
           supabase/tests/combined_candidate_install.test.mjs
