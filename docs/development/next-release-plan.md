@@ -245,7 +245,7 @@ Supplier AP posting once is covered by the procure-to-pay slice. Findings (no ne
 
 Three pending candidates carried versions older than the newest tracked migration
 (`20261118104021`), so `supabase db push` would refuse them in their own position, and the isolated
-suites rehearsed an order production cannot take. They are renamed, contents byte-identical, after
+suites rehearsed an order production cannot take. They are renamed (byte-identical apart from the fix below) after
 every other pending candidate (the newest, `20261212090000_wave5_project_url`, is on PR #52) and in the
 same relative order:
 
@@ -261,7 +261,17 @@ version whatever the file is called, and `installed_candidates.mjs` matches a co
 the version, so neither install path changes. `supabase/tests/candidate_versions.test.mjs` (CI) now
 refuses any pending candidate that is not after the newest tracked migration or that shares a version.
 The reversal candidate's header comment still names the import file by its old version; it stays as
-written because candidate contents do not change in a rename. When PR #51's runbook meets this branch,
+written.
+
+The new order exposed a defect the old versions hid: the two finance opening candidates created
+`finance.opening_batches`, `opening_lines`, `opening_reversals` and `opening_reversal_lines` without
+the organization write lock, and only the LK candidates' later `install_write_guards()` call covered
+them. Installed first, as the runbook orders, every organization freeze or purge would have refused
+with `ORGANIZATION_INVENTORY_NOT_READY`. Both candidates now end with the same guarded
+`install_write_guards()` block the LK candidates use (the only content change, approved as an
+exception to renames-only), and `supabase/tests/finance_opening_write_guards.test.mjs` (CI) checks
+the lock on every `finance.opening_*` table with no LK candidate applied. The runbook install order is
+safe again. When PR #51's runbook meets this branch,
 its install-order list (rows 1 to 3, which move to the end with the ⏫ marks and the "older than the
 newest tracked migration" note removed) and blocker B3 take the new names.
 
