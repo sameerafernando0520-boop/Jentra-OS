@@ -13,7 +13,9 @@ certificate SHA-256 is:
 ```
 
 Run `scripts/employee/build_production_release.ps1` from the repository root to
-build the AAB and ARM64 APK. The helper unlocks the existing key privately, avoids
+build the AAB and ARM64 APK. Name the target every time: `-Environment development`,
+or `-Environment production -ProjectRef <ref> -ConfigurationFile <file>` as in
+[runbook section 9](../release/first-release-runbook.md#9-app-builds-for-the-production-project). The helper unlocks the existing key privately, avoids
 a persistent Gradle daemon, and checks signatures, certificate identity, package,
 version and APK alignment before writing a delivery manifest. A production package
 identity does not activate a hosted feature, deploy the database or publish to Play.

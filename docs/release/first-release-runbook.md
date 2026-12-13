@@ -21,6 +21,7 @@ record copied from [`install-record-template.json`](install-record-template.json
 | B4 | The Sales app has only the development identity `com.jentra.sales.dev`, signed with the debug key. | A production Sales identity and upload key are needed before a store release. A sideloaded pilot APK can use the development identity. |
 | B5 | Employee self-service writes (for example leave) need an AAL2 session; enrolled phones sign in at AAL1 (PR #48 note). | Decide before the pilot: an MFA step in the Employee app, or read-only Employee use in the pilot. |
 | B6 | PR #45 shows `20261201120000_identity_tables_force_rls.sql` as deleted only because it branched before the candidate was added. It is not a decision to drop it. | Keep it in the candidate list below. |
+| B7 | Hosting files for the web apps still name the development project: the Sales web `Content-Security-Policy` in `tools/sales-web/firebase.json` allows only the development project's origin, and `tools/employee-web/prepare.mjs` and `tools/employee-web/firebase.json` do the same for the Employee web app. A production web build served with them cannot reach the production project. | Change them for the production project before hosting a production web build. The Employee Android build and the Sales config step in section 9 are already production-ready. |
 
 ## 1. Project settings and region
 
@@ -159,7 +160,35 @@ J Panel is the internal operator control panel. It is never shown to customers. 
 |---|---|---|
 | 8.1 | Fill `install-record-template.json` as `docs/verification/prod-install-<yyyymmdd>/installation-record.json`: ledger before and after, md5 of each installed statement (`select version, name, md5(array_to_string(statements, ';')) from supabase_migrations.schema_migrations`), Edge functions with version and verifyJwt, secret names, cron jobs, buckets, operator row and what was not established. | The record is committed on a branch and reviewed. |
 | 8.2 **[MONEY]** for the throwaway project | Run the hosted backup and restore drill in [backup-restore-rehearsal.md](backup-restore-rehearsal.md#hosted-equivalent-owner-on-production) before the first pilot user. | Zero differences. |
-| 8.3 | Run the [release gate](release-gate.md). | Every box ticked. |
+| 8.3 | Build the apps for the production project (section 9), then run the [release gate](release-gate.md). | Every box ticked. |
+
+## 9. App builds for the production project
+
+Both release scripts need the target named every time: there is no default project. Production
+also needs the production ref and a public config file for it. They refuse the development
+project's URL, ref and publishable key for production, any URL other than
+`https://<production ref>.supabase.co`, and `service_role` and `sb_secret_` keys. Errors print a
+code, never a value.
+
+Each public config file holds exactly two values and stays out of git (`.env.*` is ignored):
+
+```json
+{
+  "SUPABASE_URL": "https://<production ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "<production publishable key, sb_publishable_...>"
+}
+```
+
+| Step | Action | Check |
+|---|---|---|
+| 9.1 | Write the file above for the Employee app as `apps/jentra_employee/.env.employee-production.json` and for Sales as `.env.sales-production.json` at the repository root. Take both values from the production project's API settings. | Neither file shows in `git status`. |
+| 9.2 | Employee AAB and ARM64 APK, signed with the owner's release key, from the repository root: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/build_production_release.ps1 -Environment production -ProjectRef <production ref> -ConfigurationFile .env.employee-production.json` (a relative `-ConfigurationFile` is read from `apps/jentra_employee`). | `release-manifest.json` in the new `apps/jentra_employee/build/deliverables/` folder shows `"environment": "production"` and `"supabaseProjectRef": "<production ref>"`. |
+| 9.3 | Sales public config, from the repository root: `node tools/sales-release/prepare-config.mjs --environment production --project-ref <production ref> --input .env.sales-production.json` | It prints `Prepared allowlisted production public client configuration for <production ref>` and writes `build/sales-release/public-client.json`. |
+| 9.4 | Sales web build: the `flutter build web` command in [`tools/sales-web/README.md`](../../tools/sales-web/README.md), which reads `build/sales-release/public-client.json`. Do not host it until B7 is resolved. The Sales APK can use the same file: `flutter build apk --release --no-pub --target-platform=android-arm64 --dart-define-from-file=../../build/sales-release/public-client.json` in `apps/jentra_sales` (development identity, B4). | `build/sales-release/public-client.json` names `<production ref>`. |
+
+Development builds name development explicitly: `-Environment development` (default config file
+`.env.employee-development.json`) and `--environment development` (default input
+`.env.production.json`, or `--input apps/jentra_sales/config/development.json`).
 
 ## Rollback
 
