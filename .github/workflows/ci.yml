@@ -123,6 +123,7 @@ jobs:
           supabase/tests/procure_to_pay_slice.test.mjs
           supabase/tests/projects_service_assets_post_once.test.mjs
           supabase/tests/hr_payroll_join_slice.test.mjs
+          supabase/tests/field_sales_order_to_receipt_slice.test.mjs
 
       - name: Test employee Hosting preparation
         run: node --test tools/employee-web/prepare.test.mjs
