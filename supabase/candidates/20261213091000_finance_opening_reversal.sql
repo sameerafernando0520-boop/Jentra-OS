@@ -553,3 +553,10 @@ grant execute on function api.prepare_finance_opening_reversal(uuid,uuid,uuid,uu
   api.post_finance_opening_reversal(uuid,uuid,uuid,uuid,uuid,timestamptz,jsonb,bigint),
   api.finance_opening_reversal(uuid,uuid,uuid,uuid),api.finance_opening_reversals(uuid,uuid,uuid,uuid,uuid,integer)
 to authenticated;
+
+-- Organization lifecycle guards cover every tenant-scoped table.
+do $$begin
+ if to_regprocedure('organization_lifecycle.install_write_guards()') is not null then
+  perform organization_lifecycle.install_write_guards();
+ end if;
+end $$;

@@ -828,3 +828,10 @@ grant execute on function
   api.finance_opening_source(uuid,uuid,uuid,uuid),
   api.finance_opening_reference_options(uuid,uuid,uuid,text,text,text,text,integer)
 to authenticated;
+
+-- Organization lifecycle guards cover every tenant-scoped table.
+do $$begin
+ if to_regprocedure('organization_lifecycle.install_write_guards()') is not null then
+  perform organization_lifecycle.install_write_guards();
+ end if;
+end $$;
