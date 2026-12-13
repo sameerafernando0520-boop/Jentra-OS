@@ -246,8 +246,12 @@
     "20261120100000_lk_statutory_returns.sql",
     "20261121090000_lk_vat_workpaper.sql",
     "20261121100000_lk_sscl_workpaper.sql",
-    "20261121110000_lk_wht_schedule.sql"
+    "20261121110000_lk_wht_schedule.sql",
+    "20261104090000_finance_opening_import.sql",
+    "20261104150000_finance_opening_reversal.sql",
+    "20261105100000_sales_legal_entity_business_date.sql",
+    "20261201120000_identity_tables_force_rls.sql"
   ],
   "repositoryCopies": "supabase/migrations/<version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs keeps suites from applying them twice and fails if a copy and its candidate ever differ",
-  "notEstablished": "post-install security advisor, grant and RLS counts and authenticated walkthroughs were not re-run for this record; config.toml still labels the two expense-private functions as uninstalled although both are deployed"
+  "notEstablished": "post-install security advisor, grant and RLS counts and authenticated walkthroughs were not re-run for this record. supabase/config.toml lists every deployed function with the verify_jwt setting recorded above"
 }

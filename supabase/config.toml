@@ -465,9 +465,45 @@ import_map = "./functions/assurance-evidence-download/deno.json"
 entrypoint = "./functions/assurance-evidence-download/index.ts"
 
 # Username sign-in is public; creation validates the caller and scoped MFA RPCs.
-# Candidate only. Deployment requires the matching staff-account SQL first.
+# Deployed to the development project on 18 November 2026 (version 2).
 [functions.workspace-staff]
 enabled = true
 verify_jwt = false
 import_map = "./functions/workspace-staff/deno.json"
 entrypoint = "./functions/workspace-staff/index.ts"
+
+# Also deployed to the development project on 18 November 2026 (version 2) with
+# platform JWT verification off. Each checks its own caller, so a redeploy must
+# keep verify_jwt = false or their callers stop working.
+# Public code delivery and sign-in; the caller's own token is passed through.
+[functions.org-identity]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/org-identity/index.ts"
+
+# withSupabase({ auth: "user" }) verifies the caller's session in the function.
+[functions.platform-organization-lifecycle]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/platform-organization-lifecycle/index.ts"
+
+# Scheduler only: x-jentra-handover-secret must match
+# JENTRA_SUBSCRIPTION_HANDOVER_SECRET.
+[functions.subscription-handover]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/subscription-handover/index.ts"
+
+# Scheduler only: Bearer FIELD_SALES_MAIL_SCHEDULER_SECRET.
+[functions.field-sales-mail]
+enabled = true
+verify_jwt = false
+import_map = "./functions/field-sales-mail/deno.json"
+entrypoint = "./functions/field-sales-mail/index.ts"
+
+# Scheduler only: Bearer EMPLOYEE_PUSH_DISPATCH_SECRET.
+[functions.employee-push-dispatch]
+enabled = true
+verify_jwt = false
+import_map = "./functions/employee-push-dispatch/deno.json"
+entrypoint = "./functions/employee-push-dispatch/index.ts"
