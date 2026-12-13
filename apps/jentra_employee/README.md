@@ -75,6 +75,39 @@ flutter analyze --no-pub
 ./scripts/employee/build_small_apks.ps1
 ```
 
+## Phone enrollment candidate (Phase 4)
+
+Behind `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` (default false) and on Android
+only, the password sign-in is replaced by phone enrollment against the
+uninstalled `mobile-enrollment` candidate (`supabase/functions/mobile-enrollment/`,
+`supabase/candidates/20261211090000_mobile_enrollment.sql`). With the flag off,
+or in the browser, sign-in is unchanged.
+
+1. The employee enters the HR department login the HR manager gave them. It only
+   opens the enrollment form; failures and the 15-minute lockout are shown.
+2. They submit a display name, a photo and their branch, with an optional
+   employee or mobile number, under the PDPA (No. 9 of 2022) purpose notice.
+3. Before the first submission the app creates a non-exportable P-256 key in the
+   Android Keystore (`MobileEnrollmentChannel.kt`) and signs the submission with
+   it. The photo is re-encoded on the phone (no EXIF, at most 2 MiB).
+4. The app reads only its own request (pending, returned, rejected, approved)
+   with the request secret kept in secure storage. A returned request is
+   corrected and sent again on the same request; an interrupted upload is
+   resent with the same submission id, so no duplicate is created.
+5. Once approved, the phone signs a server challenge and receives a short
+   session, which is placed on the existing Supabase client; the app then uses
+   its existing APIs. When the session ends, the request is checked again: a
+   revoked phone is signed out, its key deleted, and it returns to enrollment.
+
+The shared code is in `packages/jentra_platform/lib/mobile_enrollment.dart`.
+Screens are English only for now. Employee self-service changes still need an
+aal2 session (see the plan's Phase 3 notes). The device pilot cases need real
+Android phones; tests use fakes and never call a hosted project.
+
+```powershell
+flutter run --dart-define-from-file=.env.employee-development.json --dart-define=JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true
+```
+
 ## Small Android APKs
 
 Use the optimized ARM64 APK for an ARM64 phone, or the ARMv7 APK for a 32-bit ARM phone. Each APK is a standalone installation containing one processor architecture. The build script uses release compilation, R8 code/resource shrinking, icon-font tree shaking and a separate directory for compiler debug symbols. English, Sinhala, Tamil, the supplied artwork and profile-photo support are retained. `-IncludeEmulator` also builds an x86_64 APK.
