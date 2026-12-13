@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stageAndRun } from './run-employee-push-test.mjs';
+import { unlessInstalled } from './installed_candidates.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const include = /^\\ir \.\.\/20261025090000_employee_self_service\.sql[\t ]*\r?$/m;
@@ -30,7 +31,7 @@ export async function main(args) {
     readFile(new URL('20261025090000_employee_self_service.sql', import.meta.url), 'utf8'),
     readFile(new URL('tests/employee_self_service_candidate_test.sql', import.meta.url), 'utf8'),
   ]);
-  const suite = buildSuite(candidate, harness);
+  const suite = buildSuite(await unlessInstalled('20261025090000_employee_self_service.sql', candidate), harness);
   if (args[0] === '--check') {
     console.log('Self-service suite is self-contained. PostgreSQL has not been executed.');
     return 0;

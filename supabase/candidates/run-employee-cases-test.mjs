@@ -3,6 +3,7 @@ import {readFile} from "node:fs/promises";
 import {join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {stageAndRun} from "./run-employee-push-test.mjs";
+import {unlessInstalled} from "./installed_candidates.mjs";
 
 const names=["20261023090000_employee_push.sql","20261025090000_employee_self_service.sql","20261025100000_employee_cases_documents_notifications.sql"];
 export function buildSuite(candidates,harness) {
@@ -19,7 +20,7 @@ export function buildSuite(candidates,harness) {
 }
 export async function main(args) {
   if(args.length!==1||!["--check","--run-local"].includes(args[0]))throw Error("Use --check or --run-local only.");
-  const candidates=Object.fromEntries(await Promise.all(names.map(async n=>[n,await readFile(new URL(n,import.meta.url),"utf8")])));
+  const candidates=Object.fromEntries(await Promise.all(names.map(async n=>[n,await unlessInstalled(n,await readFile(new URL(n,import.meta.url),"utf8"))])));
   const suite=buildSuite(candidates,await readFile(new URL("tests/employee_cases_documents_test.sql",import.meta.url),"utf8"));
   if(args[0]==="--check") {console.log("Cases/documents suite is self-contained; PostgreSQL has not run.");return 0;}
   const root=fileURLToPath(new URL("../../",import.meta.url));

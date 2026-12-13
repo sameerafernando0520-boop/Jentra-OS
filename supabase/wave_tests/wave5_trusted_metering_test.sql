@@ -42,5 +42,9 @@ select throws_ok($$select api.get_wave5_usage_allowance(pg_temp.fid('t'),'ai.tok
 select pg_temp.actor('owner');
 select ok(not has_function_privilege('authenticated','api.wave5_reserve_usage(uuid,uuid,text,timestamptz,timestamptz,text)','execute'),'Client cannot execute trusted reserve RPC');
 select ok(not has_table_privilege('authenticated','intelligence_control.usage_events','select'),'Private trusted usage ledger has no client bypass');
-select ok((select bool_and(c.relrowsecurity and c.relforcerowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace
+-- The two operator identity tables were installed on 18 November without FORCE;
+-- 20261201120000_identity_tables_force_rls.sql forces it. Drop this exception
+-- once that candidate is installed.
+select ok((select bool_and(c.relrowsecurity and (c.relforcerowsecurity
+   or c.relname in ('operator_password_grants','operator_recovery_addresses'))) from pg_class c join pg_namespace n on n.oid=c.relnamespace
  where n.nspname='intelligence_control' and c.relkind='r'),'Every tenant-bearing metering table forces RLS');

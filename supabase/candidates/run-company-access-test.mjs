@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {stageAndRun} from './run-employee-push-test.mjs';
+import {unlessInstalled} from './installed_candidates.mjs';
 
 const name='20261028130000_company_access_administration.sql';
 export function buildSuite(candidate,harness){
@@ -19,7 +20,7 @@ export async function main(args){
  if(args.length!==1||!['--check','--run-local'].includes(args[0]))throw Error('Use --check or --run-local only; hosted/linked targets are forbidden.');
  const [candidate,harness]=await Promise.all([readFile(new URL(name,import.meta.url),'utf8'),
   readFile(new URL('tests/company_access_administration_test.sql',import.meta.url),'utf8')]);
- const suite=buildSuite(candidate,harness);
+ const suite=buildSuite(await unlessInstalled(name,candidate),harness);
  if(args[0]==='--check'){console.log('Company/access suite is self-contained. PostgreSQL has not been executed.');return 0;}
  const root=fileURLToPath(new URL('../../',import.meta.url));
  return stageAndRun({suite,testsDir:join(root,'supabase','candidates'),cwd:root});

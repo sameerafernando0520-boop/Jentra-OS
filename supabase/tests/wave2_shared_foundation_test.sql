@@ -77,6 +77,11 @@ select ok(
     select 1 from information_schema.role_routine_grants
     where grantee = 'anon'
       and specific_schema in ('core', 'finance', 'crm', 'inventory', 'workflow', 'api')
+      -- Field Sales customer links (20261102090000, 20261103110000): an emailed
+      -- token plus a one-time code, callable without an account by design.
+      and routine_name not in ('field_sales_confirmation_request_code', 'field_sales_confirmation_verify',
+        'field_sales_confirmation_respond', 'field_sales_delivery_request_code',
+        'field_sales_delivery_verify', 'field_sales_delivery_respond')
   ),
   'anon cannot execute Wave 2 routines'
 );

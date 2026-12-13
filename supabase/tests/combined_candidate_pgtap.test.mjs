@@ -34,7 +34,7 @@ assert.equal(createHash("sha256").update(template).digest("hex"),
 // The substitutions the upstream Makefile makes for modern PostgreSQL.
 const pgtap = template.replaceAll("__OS__", "linux").replaceAll("__VERSION__", "1.3").replaceAll("MODULE_PATHNAME", "pgtap");
 
-const { migrations, candidates, tracked, pending } = await pendingInstall();
+const { migrations, candidates, tracked, pending, installed } = await pendingInstall();
 const db = await openIsolatedDatabase();
 try {
   // The harness fixtures use more of Auth and the migration ledger than the shared stand-ins have.
@@ -57,7 +57,7 @@ try {
     const harness = (await readFile(new URL("tests/" + name + ".sql", candidates), "utf8")).replaceAll("\r\n", "\n");
     const included = harness.match(include) ?? [];
     assert.ok(included.length > 0, name + " includes its candidate.");
-    for (const line of included) assert.ok(pending.includes(line.trim().slice("\\ir ../".length)), name + " includes an installed candidate: " + line);
+    for (const line of included) assert.ok([...pending, ...installed].includes(line.trim().slice("\\ir ../".length)), name + " includes a candidate this database does not have: " + line);
     assert.equal(harness.split(extension).length, 2, name + " loads pgTAP once.");
     const suite = harness.replace(include, "-- Candidate already installed.").replace(extension, "-- pgTAP already loaded.");
     assert.ok(!/^\s*\\/m.test(suite), name + " has no other psql command.");

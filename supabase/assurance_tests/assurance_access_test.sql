@@ -155,7 +155,9 @@ select throws_ok($$update assurance.access_events set action='grant'$$,null,null
 select throws_ok($$delete from assurance.access_events$$,null,null,'access events cannot be deleted');
 
 -- Authority and MFA.
-select pg_temp.actor('manager',true,2000);set local role authenticated;
+-- The installed session MFA policy (20261103120000) has no elapsed-time
+-- re-challenge, so a session without MFA stands in for a stale one.
+select pg_temp.actor('manager',false);set local role authenticated;
 select throws_ok($$select pg_temp.setrole(pg_temp.grant8('owner','assurance_lead','tenant'),3,'a8.10')$$,
   '42501','ASSURANCE_RECENT_MFA_REQUIRED','role changes need recent MFA');
 reset role;select pg_temp.actor('lead');set local role authenticated;

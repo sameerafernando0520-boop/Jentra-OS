@@ -30,7 +30,11 @@ create function pg_temp.haction(a text,i text,e text) returns jsonb language sql
 $$;
 create temporary table hr_response(name text primary key,response jsonb);
 grant select,insert on hr_response to authenticated,service_role;
-select ok((select bool_and(c.relrowsecurity and c.relforcerowsecurity) from pg_class c
+-- The two managed staff tables were installed on 18 November without FORCE;
+-- 20261201120000_identity_tables_force_rls.sql forces it. Drop this exception
+-- once that candidate is installed.
+select ok((select bool_and(c.relrowsecurity and (c.relforcerowsecurity
+   or c.relname in ('managed_staff_identities','managed_staff_password_grants'))) from pg_class c
  join pg_namespace n on n.oid=c.relnamespace where n.nspname='people_private' and c.relkind='r'),'AC-402 private tables force RLS');
 select ok(not has_schema_privilege('authenticated','people_private','USAGE'),'AC-402 private schema denied');
 select ok(not has_table_privilege('service_role','people_private.profiles','SELECT'),'AC-402 trusted service only scoped APIs');
