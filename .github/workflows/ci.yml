@@ -155,6 +155,11 @@ jobs:
           deno check --no-lock --node-modules-dir=none
           supabase/functions/workspace-staff/index.ts
 
+      - name: Check mobile enrollment endpoint
+        run: >-
+          deno check --no-lock --node-modules-dir=none
+          supabase/functions/mobile-enrollment/index.ts
+
   desktop-tests:
     # The approved goldens are rendered on Windows; Linux font rasterisation
     # differs, so the desktop suite runs where the goldens were made.

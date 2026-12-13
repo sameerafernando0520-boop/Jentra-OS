@@ -464,6 +464,14 @@ verify_jwt = false
 import_map = "./functions/assurance-evidence-download/deno.json"
 entrypoint = "./functions/assurance-evidence-download/index.ts"
 
+# Phase 3 mobile enrollment. Candidate only, not deployed: deployment requires
+# the matching mobile enrollment SQL first.
+[functions.mobile-enrollment]
+enabled = true
+verify_jwt = false
+import_map = "./functions/mobile-enrollment/deno.json"
+entrypoint = "./functions/mobile-enrollment/index.ts"
+
 # Username sign-in is public; creation validates the caller and scoped MFA RPCs.
 # Deployed to the development project on 18 November 2026 (version 2).
 [functions.workspace-staff]
