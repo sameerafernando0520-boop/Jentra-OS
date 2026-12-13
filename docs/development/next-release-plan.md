@@ -218,12 +218,16 @@ Supplier AP posting once is covered by the procure-to-pay slice. Findings (no ne
   period stays the outer bound. The candidate's runner covers the exemption and its refusals, and the
   suite now runs every fixture with the candidate applied. Owner to confirm the rule, including
   whether to add a forward limit (payroll has none to reuse), before the candidate is installed.
-- **LK statutory payroll candidates trip the Wave 4 payroll inventory checks.** With
-  `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures' own checks
-  fail: four more forced-RLS payroll tables than the fixtures count, and two trigger guards
-  (`statutory_rule_guard`, `statutory_set_guard`) executable by `authenticated` through the default
-  grant. The suite runs those two fixtures without the LK statutory payroll pair; those candidates stay
-  uninstalled until professional review, and the fixtures or the guards' grants need settling then.
+- **LK statutory payroll candidates tripped the Wave 4 payroll inventory checks: resolved.** With
+  `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures failed three
+  checks. `nine correction tables forced RLS` counted exactly 24 forced-RLS payroll tables (the LK
+  candidate adds four, so 28): the fixture was too strict, and now checks that every `people_payroll`
+  table forces RLS, with at least the installed 24. `trusted payroll helpers are denied to clients` and
+  `all trusted correction helpers denied` found the trigger guards `statutory_rule_guard` and
+  `statutory_set_guard` executable by `authenticated` through the default grant: a real hardening gap,
+  fixed in the candidate by revoking both from `public`, `anon` and `authenticated` (a grants-only
+  change; the statutory rules, tables and calculations are unchanged and still await professional
+  review). The suite now runs all seven fixtures with every pending candidate, the LK pair included.
 - **Goods-to-asset has no receipt or bill link.** Assets are capitalised through `assets_command`
   `opening` with an offset account and a free source reference; ownership of that reference is enforced
   once, but nothing ties it to a posted goods receipt or supplier bill. A capitalisation command that
