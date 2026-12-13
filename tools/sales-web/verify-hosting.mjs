@@ -28,6 +28,9 @@ assert.equal(headers['referrer-policy'],'no-referrer');assert.equal(headers['x-f
 assert.equal(headers['x-content-type-options'],'nosniff');
 assert.match(headers['content-security-policy'],/script-src 'self' 'wasm-unsafe-eval'/);
 assert.ok(!headers['content-security-policy'].includes('unsafe-eval;'));
+// The served policy must be the one staged for this release's project.
+const staged=JSON.parse(await readFile(path.join(release,'firebase.json'),'utf8')).hosting.headers[0].headers;
+assert.equal(headers['content-security-policy'],staged.find(header=>header.key==='Content-Security-Policy').value);
 const missing=[];
 for(const file of ['assets/missing.png','main.dart.missing.js','.env','private-firebase-adminsdk.json','downloads/missing.zip']) {
   const response=await fetch(`${baseUrl}/${file}`,{signal:AbortSignal.timeout(30000)});

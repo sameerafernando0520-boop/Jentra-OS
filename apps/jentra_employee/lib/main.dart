@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:jentra_platform/mobile_enrollment.dart';
 
 import 'src/data/employee_gateway.dart';
 import 'src/data/employee_storage.dart';
@@ -126,12 +127,51 @@ Future<void> main() async {
       /* Messaging setup cannot prevent protected employee sign-in. */
     }
   }
+  // Phone enrollment candidate: Android only, off unless the build opts in.
+  EnrollmentController? enrollment;
+  if (mobileEnrollmentCandidateEnabled &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      gateway is SupabaseEmployeeGateway) {
+    final client = gateway.client;
+    enrollment = EnrollmentController(
+      app: EnrollmentApp.employee,
+      api: HttpEnrollmentApi(
+        projectUrl: config.url,
+        publishableKey: config.publishableKey,
+      ),
+      device: AndroidEnrollmentDevice('jentra.enrollment.employee'),
+      store: SecureEnrollmentRecordStore('jentra.employee.enrollment.v1'),
+      establish: (session) async {
+        await client.auth.setSession(session.refreshToken);
+        await controller.start();
+      },
+      signOut: controller.signOut,
+    );
+    var previousPhase = controller.phase;
+    controller.addListener(() {
+      final phase = controller.phase;
+      if (phase == EmployeePhase.signedOut &&
+          previousPhase != EmployeePhase.signedOut) {
+        // Sign-out, expiry or revocation: a revoked phone returns to enrollment.
+        unawaited(enrollment?.sessionEnded());
+      }
+      previousPhase = phase;
+    });
+  }
   controller.error = setupError;
   runApp(
     EmployeeApp(
       controller: controller,
       push: push,
       accountActions: accountActions,
+      enrollment: enrollment == null
+          ? null
+          : MobileEnrollmentScreen(
+              controller: enrollment,
+              appName: 'Jentra Employee',
+              departmentLabel: 'HR',
+            ),
       mfaPanel: gateway is SupabaseEmployeeGateway
           ? EmployeeMfaPanel(
               gateway: SupabaseEmployeeMfaGateway(gateway.client),
@@ -147,4 +187,7 @@ Future<void> main() async {
     ),
   );
   if (gateway != null) unawaited(controller.start());
+  if (enrollment != null) {
+    unawaited(enrollment.start(sessionActive: gateway?.actorId != null));
+  }
 }

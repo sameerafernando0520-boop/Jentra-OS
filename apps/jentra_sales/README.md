@@ -58,15 +58,43 @@ that moment) and never tracks between visits. If location is off, refused or
 does not arrive within 20 seconds, nothing is recorded and the rep can continue
 without it. In the browser this needs HTTPS and the site's location permission.
 
+The Phase 4 phone enrollment candidate replaces the Sales login on Android when
+both `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` and
+`FIELD_SALES_CANDIDATE_ENABLED=true` are set (both default false). The rep enters
+the Sales department login, submits a display name, photo and branch (optional
+employee or mobile number) under the PDPA purpose notice, and sees only their own
+request. The app keeps a non-exportable P-256 key in the Android Keystore
+(`MobileEnrollmentChannel.kt`), resends an interrupted upload on the same
+request, and after approval signs a challenge for a short session that opens the
+existing Field Sales workspace (`SalesController.openEnrolled`). Leaving or
+losing the session checks the request again; a revoked phone returns to
+enrollment. Shared code: `packages/jentra_platform/lib/mobile_enrollment.dart`.
+The backend candidate is not installed, and the device pilot cases still need
+real Android phones.
+
 From the workspace root, resolve the existing workspace and then:
 
 ```powershell
 cd apps/jentra_sales
 flutter test --no-pub --concurrency=1
-flutter run -d chrome
+flutter run -d chrome --dart-define-from-file=config/development.json
 ```
 
+The app has **no default project**. `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` must be passed as dart-defines; without them (or with
+a malformed URL, a non-public key or a key for another project) the build runs
+the unconfigured preview and company sign-in reports `CONFIG_UNAVAILABLE`.
+`config/development.json` holds only the development project's public URL and
+publishable key. Never use it for a production build: pass the production
+project's values instead (see `docs/release/first-release-runbook.md`, B2).
+
 Release tooling and Firebase policy are in `tools/sales-release` and
-`tools/sales-web`. The Android development identity is `com.jentra.sales.dev`,
-with a local development signature. Store signing and physical-device/company
-acceptance remain separate release work.
+`tools/sales-web`. Android release builds name their identity:
+`--android-project-arg=jentraDevelopmentRelease=true` builds the development
+identity `com.jentra.sales.dev` with the local debug key (debug and profile
+builds always use it); `jentraProductionSigning=true` builds `com.jentra.sales`
+with the owner's upload key from `JENTRA_SALES_KEYSTORE`, `JENTRA_SALES_KEY_ALIAS`
+and `JENTRA_SALES_SIGNING_PASSWORD`. A release build with neither, or with a
+missing value or the debug key, stops; it never falls back to the debug key.
+Store builds use `scripts/sales/build_production_release.ps1` (runbook, Sales
+Android signing). Physical-device/company acceptance remains separate release work.

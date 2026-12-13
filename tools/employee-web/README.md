@@ -16,8 +16,10 @@ From the repository root:
 
 ```powershell
 node --test tools/employee-web/prepare.test.mjs
-node tools/employee-web/prepare.mjs stage apps/jentra_employee/build/web
+node tools/employee-web/prepare.mjs stage apps/jentra_employee/build/web --environment development
 ```
+
+The target is always named. A production build (built with `.env.employee-production.json`) is staged with `--environment production --project-ref <production ref>`, as in [runbook step 9.5](../../docs/release/first-release-runbook.md#9-app-builds-for-the-production-project); the development ref is refused for production. `firebase.template.json` is rendered into the staged `firebase.json` with that project's `https://` and `wss://` origins as the only CSP `connect-src` entries besides `'self'`, and the compiled app must use that project and no other. The manifest records the environment and ref, and `verify` re-renders the config from them.
 
 The stage command prints a new immutable `releaseDirectory` under the ignored `.staging` folder. It validates the local rendering engine/bootstrap, expected Supabase origin, complete app bundle and absence of recognized server credentials/debug files. Public HTML, JavaScript (including modules), JSON, CSS and text filenames are checked regardless of extension case. Each file is limited to 128 MiB before allocation and during reading, including a file that grows after its size check. It records every public file's size and SHA-256. Inspection is a bounded credential check, not a substitute for source review. No previous build is removed.
 

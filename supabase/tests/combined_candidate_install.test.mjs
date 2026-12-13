@@ -9,6 +9,7 @@ import { testOrganizationCreationControl } from "./organization_creation_control
 import { testManagedEmployeeSelfService } from "./managed_employee_self_service.assertions.mjs";
 import { testPeopleAccessHardening } from "./people_access_hardening.assertions.mjs";
 import { testPeopleLeaveRange } from "./people_leave_range.assertions.mjs";
+import { testDepartmentBranchScope } from "./department_branch_scope.assertions.mjs";
 import { testPlatformOrganizationControl } from "./platform_organization_control.assertions.mjs";
 import { testSubscriptionCheckout } from "./subscription_checkout.assertions.mjs";
 import { testSubscriptionHandover } from "./subscription_handover.assertions.mjs";
@@ -17,6 +18,7 @@ import { testSystemSerials } from "./system_serials.assertions.mjs";
 import { exercise as fieldSalesGovernance } from "../candidates/tests/field_sales_governance.test.mjs";
 import { exercise as fieldSalesReps } from "../candidates/tests/field_sales_reps.test.mjs";
 import { exercise as fieldSalesVisits } from "../candidates/tests/field_sales_visits.test.mjs";
+import { exercise as mobileEnrollment } from "../candidates/tests/mobile_enrollment.test.mjs";
 
 const { migrations, candidates, tracked, pending, copies, installed } = await pendingInstall();
 const db = await openIsolatedDatabase();
@@ -26,6 +28,8 @@ try {
     "Every organization control candidate is installed or pending.");
   assert.deepEqual(tracked.filter(name => copies.has(name)).map(name => copies.get(name)), installed,
     "The installed copies keep the candidates' order.");
+  // Phase 2 branch-scoped managers and action queue: a candidate, not installed.
+  assert.ok(pending.includes("20261202090000_department_branch_scope.sql"), "The branch scope candidate is pending.");
   await applySqlFiles(db, [
     ...tracked.map(name => [name, migrations]),
     ...pending.map(name => [name, candidates]),
@@ -48,6 +52,7 @@ try {
   await testManagedEmployeeSelfService(db);
   await testPeopleAccessHardening(db);
   await testPeopleLeaveRange(db);
+  await testDepartmentBranchScope(db);
 
   // Field Sales governance still holds below organization control, including
   // a restricted companion account's own Employee self-service access, which
@@ -77,6 +82,13 @@ try {
   try { await fieldSalesVisits(db, visitChecks); }
   finally { await db.exec("rollback"); }
   assert.ok(visitChecks.length >= 49, "Field Sales visit checks ran.");
+
+  // Mobile enrollment installs last: it replaces the membership guard and patches people.require_access.
+  const enrollmentChecks = [];
+  await db.exec("begin");
+  try { await mobileEnrollment(db, enrollmentChecks); }
+  finally { await db.exec("rollback"); }
+  assert.ok(enrollmentChecks.length >= 80, "Mobile enrollment checks ran.");
 
   const owner = randomUUID(), rep = randomUUID(), outsider = randomUUID(), tenant = randomUUID();
   const field = "sales.field.customers.view", office = "core.members.invite";
@@ -123,7 +135,8 @@ try {
   console.log("Combined candidate install verified: " + installed.length + " installed and " + pending.length +
     " pending candidates apply in order, organization control passes above " +
     "company administration, Field Sales governance passes below it (" + governanceChecks.length +
-    " checks), the rep list (" + repChecks.length + " checks) and visits (" + visitChecks.length + " checks) pass above it, and ordinary memberships remain guarded.");
+    " checks), the rep list (" + repChecks.length + " checks) and visits (" + visitChecks.length + " checks) pass above it, mobile enrollment (" + enrollmentChecks.length +
+    " checks) passes on top, and ordinary memberships remain guarded.");
 } finally {
   await db.close();
 }

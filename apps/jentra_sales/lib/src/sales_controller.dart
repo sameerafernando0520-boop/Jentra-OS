@@ -274,6 +274,28 @@ final class SalesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens the Field Sales workspace on a session that phone enrollment has
+  /// already placed on the client. Throws when the workspace cannot open.
+  Future<void> openEnrolled() async {
+    final field = this.field;
+    if (field == null) {
+      throw const SalesFailure(
+        'FIELD_SALES_ROLLOUT_PENDING',
+        'Field Sales is not enabled in this build.',
+      );
+    }
+    notice = null;
+    try {
+      await field.open();
+    } on Object {
+      field.clear();
+      await account?.signOut().catchError((Object _) {});
+      rethrow;
+    } finally {
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<void> leave() async {
     if (_disposed) return;
     ++_epoch;

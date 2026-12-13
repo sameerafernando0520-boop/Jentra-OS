@@ -1,10 +1,22 @@
 import { readFile, readdir, mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { renderHostingFile, resolveProjectRef, supabaseOrigin } from '../web-hosting/hosting-config.mjs';
+// The target is always named: --environment development, or --environment
+// production --project-ref <ref>. Hosting allows only that project's origins.
+const { values, positionals: args } = parseArgs({ allowPositionals: true, options: { environment: { type: 'string' }, 'project-ref': { type: 'string' } } });
+const target = { environment: values.environment, projectRef: values['project-ref'] };
+const projectRef = resolveProjectRef(target);
+const hostingConfig = await renderHostingFile('sales', target);
 const root = process.cwd();
-const source = path.resolve(root,process.argv[3] || 'apps/jentra_sales/build/web');
-const out = path.resolve(root,process.argv[2] || 'build/sales-release/hosting');
+const source = path.resolve(root,args[1] || 'apps/jentra_sales/build/web');
+const out = path.resolve(root,args[0] || 'build/sales-release/hosting');
 if (!out.startsWith(path.join(root,'build','sales-release')+path.sep)) throw Error('STAGE_MUST_BE_NEW_RELEASE_DIRECTORY');
+// The compiled app must call the same project the Hosting CSP allows.
+const program=(await readFile(path.join(source,'main.dart.js'))).toString('utf8');
+const origins=new Set([...program.matchAll(/https:\/\/[a-z0-9-]+\.supabase\.co/gi)].map(match=>match[0]));
+if(origins.size!==1||!origins.has(supabaseOrigin(projectRef))) throw Error('BUILD_PROJECT_MISMATCH');
 await mkdir(out, {recursive:false});
 await mkdir(path.join(out,'public'));
 const files = [];
@@ -25,9 +37,9 @@ async function copy(directory='') {
   }
 }
 await copy();
-const downloadRoot = path.resolve(root,process.argv[4] || 'dist/Jentra-Sales-0.1.0-1-Development');
+const downloadRoot = path.resolve(root,args[2] || 'dist/Jentra-Sales-0.1.0-1-Development');
 if(!downloadRoot.startsWith(path.join(root,'dist')+path.sep)) throw Error('EXPECTED_DIST_RELEASE');
-const metadata=process.argv[4]?JSON.parse((await readFile(path.join(downloadRoot,'release.json'),'utf8')).replace(/^\uFEFF/,'')):
+const metadata=args[2]?JSON.parse((await readFile(path.join(downloadRoot,'release.json'),'utf8')).replace(/^\uFEFF/,'')):
  {name:'Jentra Sales',version:'0.1.0+1',channel:'development',mode:'interactive-preview',liveSalesEnabled:false,
  apkFilename:'Jentra-Sales-0.1.0-1-Development.apk',archiveFilename:'Jentra-Sales-0.1.0-1-Development-APK.zip'};
 if(metadata.name!=='Jentra Sales'||!/^\d+\.\d+\.\d+\+\d+$/.test(metadata.version)||metadata.liveSalesEnabled!==false) throw Error('REVIEWED_RELEASE_METADATA_REQUIRED');
@@ -41,12 +53,13 @@ for (const name of [metadata.archiveFilename,'checksums.sha256','READ-ME.txt']) 
   await copyFile(path.join(downloadRoot,name),path.join(out,'public',relative));
   files.push({path:relative,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
 }
-for (const config of ['firebase.json','.firebaserc']) await copyFile(path.join(root,'tools/sales-web',config),path.join(out,config));
+await writeFile(path.join(out,'firebase.json'),hostingConfig,{flag:'wx'});
+await copyFile(path.join(root,'tools/sales-web','.firebaserc'),path.join(out,'.firebaserc'));
 await writeFile(path.join(out,'public','version.json'),JSON.stringify(metadata)+'\n');
 const versionIndex = files.findIndex(file=>file.path==='version.json');
 if(versionIndex>=0) files.splice(versionIndex,1);
 const version=await readFile(path.join(out,'public','version.json'));
 files.push({path:'version.json',size:version.length,sha256:createHash('sha256').update(version).digest('hex')});
 files.sort((a,b)=>a.path.localeCompare(b.path));
-await writeFile(path.join(out,'public-manifest.json'),JSON.stringify({site:'jentra-os-sales',project:'jentra-os',files},null,2)+'\n');
-console.log(JSON.stringify({releaseDirectory:out,files:files.length}));
+await writeFile(path.join(out,'public-manifest.json'),JSON.stringify({site:'jentra-os-sales',project:'jentra-os',environment:target.environment,supabaseProjectRef:projectRef,files},null,2)+'\n');
+console.log(JSON.stringify({releaseDirectory:out,environment:target.environment,projectRef,files:files.length}));

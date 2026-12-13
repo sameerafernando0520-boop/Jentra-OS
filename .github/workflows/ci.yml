@@ -126,12 +126,32 @@ jobs:
           supabase/tests/field_sales_order_to_receipt_slice.test.mjs
           supabase/tests/assurance_analytics_reconciliation.test.mjs
           supabase/tests/first_period_close_rehearsal.test.mjs
+          supabase/tests/wave5_project_url.test.mjs
+
+      - name: Rehearse the first production migration and the backup fixture
+        run: |
+          node --test tools/release-rehearsal/migration-rehearsal.test.mjs tools/release-rehearsal/backup-restore-local.test.mjs
+          node tools/release-rehearsal/migration-rehearsal.mjs --report build/release-rehearsal/migration-report.json
+
+      - name: Upload migration rehearsal report
+        uses: actions/upload-artifact@v7
+        with:
+          name: jentra-migration-rehearsal-report
+          path: build/release-rehearsal/migration-report.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Test employee Hosting preparation
         run: node --test tools/employee-web/prepare.test.mjs
 
       - name: Test Windows release feature preparation
         run: node --test tools/desktop-release/prepare.test.mjs
+
+      - name: Test Sales release configuration (explicit environment)
+        run: node --test tools/sales-release/prepare-config.test.mjs
+
+      - name: Test web Hosting configuration (explicit environment)
+        run: node --test tools/web-hosting/hosting-config.test.mjs tools/sales-web/stage.test.mjs
 
       - name: Verify independent-session evidence identities
         run: >-
@@ -161,6 +181,11 @@ jobs:
         run: >-
           deno check --no-lock --node-modules-dir=none
           supabase/functions/workspace-staff/index.ts
+
+      - name: Check mobile enrollment endpoint
+        run: >-
+          deno check --no-lock --node-modules-dir=none
+          supabase/functions/mobile-enrollment/index.ts
 
   desktop-tests:
     # The approved goldens are rendered on Windows; Linux font rasterisation
@@ -200,6 +225,9 @@ jobs:
 
       - name: Verify immutable employee release provenance with synthetic files
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/tests/release_artifact_provenance_test.ps1
+
+      - name: Verify the employee release build's explicit environment and project checks
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/tests/release_configuration_test.ps1
 
   employee-android:
     name: Employee Android release compilation (development identity)
@@ -245,6 +273,68 @@ jobs:
         with:
           name: jentra-employee-android-development-validation
           path: apps/jentra_employee/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # The path-filtered Sales preview workflow skips pushes and changes outside
+  # its paths (for example packages/jentra_platform), so the release gate
+  # compiles the Sales APK here on every run, as for the Employee app.
+  sales-android:
+    name: Sales Android release compilation (development identity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # The API 37 base platform is published with a minor version.
+          packages: 'platform-tools platforms;android-37.0'
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+
+      - name: Resolve locked dependencies and advisories
+        run: flutter pub get --enforce-lockfile
+
+      # Release builds name their identity. The development identity
+      # com.jentra.sales.dev is signed with the debug key; no store signing
+      # material is used. The app has no default project, so the development
+      # project is named explicitly from the checked-in public defines.
+      - name: Compile Sales ARM64 release with development signing
+        working-directory: apps/jentra_sales
+        run: >-
+          flutter build apk --release --no-pub
+          --target-platform=android-arm64
+          --android-project-arg=jentraDevelopmentRelease=true
+          --dart-define-from-file=config/development.json
+
+      # The production identity com.jentra.sales must stop before compiling when
+      # signing values are missing or name the Android debug key.
+      - name: Check Sales release signing refuses missing values and the debug key
+        shell: pwsh
+        run: >-
+          ./scripts/sales/tests/android_signing_test.ps1
+          -DevelopmentApk apps/jentra_sales/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload development validation APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: jentra-sales-android-development-validation
+          path: apps/jentra_sales/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -361,6 +451,7 @@ jobs:
       - database
       - secret-scan
       - employee-android
+      - sales-android
     runs-on: windows-latest
     timeout-minutes: 40
     steps:

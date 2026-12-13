@@ -39,7 +39,8 @@ try {
       if(record.error==='net::ERR_ABORTED'&&intentionalNavigation.has(r))navigationAborts.push({...record,reason:intentionalNavigation.get(r)});
       else failed.push(record);
     });
-    await page.route('https://xpdoufauvrbdmxgngetv.supabase.co/**', async route=>{
+    // Abort every Supabase project call, so a production build is checked offline too.
+    await page.route(/^https:\/\/[a-z]{20}\.supabase\.co\//, async route=>{
       backend.push({method:route.request().method(),path:new URL(route.request().url()).pathname});
       await route.abort();
     });

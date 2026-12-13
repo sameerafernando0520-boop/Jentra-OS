@@ -8,15 +8,25 @@ From the repository root, `prepare-config.mjs` reads the existing private local
 configuration and writes only an allowlisted public URL/client key under ignored
 `build/sales-release`. The key must be publishable or an anon JWT for the exact
 existing project. No admin key, signing identity or server secret is needed.
+The target is always named: `--environment development` below, or
+`--environment production --project-ref <ref> --input <file>` as in
+[runbook section 9](../../docs/release/first-release-runbook.md#9-app-builds-for-the-production-project).
 
 ```powershell
-node tools/sales-release/prepare-config.mjs
+node tools/sales-release/prepare-config.mjs --environment development
 cd apps/jentra_sales
 $salesWebOutput = Join-Path (Resolve-Path ../..).Path 'build/sales-release/web-new'
 flutter build web --release --no-pub --csp --no-web-resources-cdn --no-wasm-dry-run --optimization-level=1 --output=$salesWebOutput --dart-define-from-file=../../build/sales-release/public-client.json
 cd ../..
-node tools/sales-web/stage.mjs build/sales-release/hosting-new build/sales-release/web-new
+node tools/sales-web/stage.mjs build/sales-release/hosting-new build/sales-release/web-new --environment development
 ```
+
+Staging names the same target as `prepare-config.mjs`: production uses
+`--environment production --project-ref <production ref>` (runbook step 9.6) and
+refuses the development ref. It renders `firebase.template.json` into the staged
+`firebase.json`, whose CSP `connect-src` allows only that project's `https://`
+and `wss://` origins, and refuses a build compiled for any other project.
+`public-manifest.json` records the environment and ref.
 
 Staging refuses an existing release directory and inspects only the compiled
 web tree. It records SHA-256 for public files and never copies `.env` or admin
