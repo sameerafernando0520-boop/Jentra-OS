@@ -9,6 +9,7 @@ import { testOrganizationCreationControl } from "./organization_creation_control
 import { testManagedEmployeeSelfService } from "./managed_employee_self_service.assertions.mjs";
 import { testPeopleAccessHardening } from "./people_access_hardening.assertions.mjs";
 import { testPeopleLeaveRange } from "./people_leave_range.assertions.mjs";
+import { testDepartmentBranchScope } from "./department_branch_scope.assertions.mjs";
 import { testPlatformOrganizationControl } from "./platform_organization_control.assertions.mjs";
 import { testSubscriptionCheckout } from "./subscription_checkout.assertions.mjs";
 import { testSubscriptionHandover } from "./subscription_handover.assertions.mjs";
@@ -26,6 +27,8 @@ try {
     "Every organization control candidate is installed or pending.");
   assert.deepEqual(tracked.filter(name => copies.has(name)).map(name => copies.get(name)), installed,
     "The installed copies keep the candidates' order.");
+  // Phase 2 branch-scoped managers and action queue: a candidate, not installed.
+  assert.ok(pending.includes("20261202090000_department_branch_scope.sql"), "The branch scope candidate is pending.");
   await applySqlFiles(db, [
     ...tracked.map(name => [name, migrations]),
     ...pending.map(name => [name, candidates]),
@@ -48,6 +51,7 @@ try {
   await testManagedEmployeeSelfService(db);
   await testPeopleAccessHardening(db);
   await testPeopleLeaveRange(db);
+  await testDepartmentBranchScope(db);
 
   // Field Sales governance still holds below organization control, including
   // a restricted companion account's own Employee self-service access, which

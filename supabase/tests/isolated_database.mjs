@@ -30,6 +30,7 @@ export const organizationCandidates = [
   "20261121090000_lk_vat_workpaper.sql",
   "20261121100000_lk_sscl_workpaper.sql",
   "20261121110000_lk_wht_schedule.sql",
+  "20261202090000_department_branch_scope.sql",
 ];
 
 // Candidates in the list above that build on Field Sales. Suites that install

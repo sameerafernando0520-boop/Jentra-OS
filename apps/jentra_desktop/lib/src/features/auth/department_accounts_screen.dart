@@ -5,6 +5,7 @@ import 'package:jentra_platform/jentra_platform.dart';
 
 import '../../app_providers.dart';
 import '../platform_control/platform_organization_screen.dart';
+import '../tenant/manager_appointments_panel.dart';
 import 'account_security_screen.dart';
 import 'managed_staff_dialog.dart';
 
@@ -189,6 +190,8 @@ class DepartmentAccountsScreen extends ConsumerWidget {
                       ],
                     ),
             ),
+        const SizedBox(height: 24),
+        ManagerAppointmentsPanel(tenantId: scope.tenantId),
       ],
     );
   }
