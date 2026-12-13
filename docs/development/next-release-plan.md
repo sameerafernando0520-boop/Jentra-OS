@@ -241,6 +241,30 @@ Supplier AP posting once is covered by the procure-to-pay slice. Findings (no ne
 
 ### Phase 6 — Pilot and first release
 
+#### Candidate versions (13 December 2026)
+
+Three pending candidates carried versions older than the newest tracked migration
+(`20261118104021`), so `supabase db push` would refuse them in their own position, and the isolated
+suites rehearsed an order production cannot take. They are renamed, contents byte-identical, after
+every other pending candidate (the newest, `20261212090000_wave5_project_url`, is on PR #52) and in the
+same relative order:
+
+| Was | Now |
+|---|---|
+| `20261104090000_finance_opening_import.sql` | `20261213090000_finance_opening_import.sql` |
+| `20261104150000_finance_opening_reversal.sql` | `20261213091000_finance_opening_reversal.sql` |
+| `20261105100000_sales_legal_entity_business_date.sql` | `20261213092000_sales_legal_entity_business_date.sql` |
+
+The business-date candidate also shared its version with the installed
+`20261105100000_organization_availability`. MCP `apply_migration` records the install time as the
+version whatever the file is called, and `installed_candidates.mjs` matches a copy by the name after
+the version, so neither install path changes. `supabase/tests/candidate_versions.test.mjs` (CI) now
+refuses any pending candidate that is not after the newest tracked migration or that shares a version.
+The reversal candidate's header comment still names the import file by its old version; it stays as
+written because candidate contents do not change in a rename. When PR #51's runbook meets this branch,
+its install-order list (rows 1 to 3, which move to the end with the ⏫ marks and the "older than the
+newest tracked migration" note removed) and blocker B3 take the new names.
+
 - Create the production project from the aligned migrations; rehearse the migration and a backup
   restore that includes private photos and documents.
 - Mobile pilot: two organizations and two branches, two people enrolling through the same HR or
