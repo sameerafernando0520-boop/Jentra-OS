@@ -388,8 +388,11 @@ reset role;
 -- installed by supabase/migrations/20261001110000_wave4_payroll_corrections.sql
 
 reset role;
-select is((select count(*)::integer from pg_class c join pg_namespace n on n.oid=c.relnamespace
- where n.nspname='people_payroll' and c.relkind='r' and c.relrowsecurity and c.relforcerowsecurity),24,'nine correction tables forced RLS');
+-- Later candidates add payroll tables, so a fixed count (24) goes stale; every
+-- table, however many, must have forced RLS (at least the 24 installed here).
+select ok((select count(*)>=24 and bool_and(c.relrowsecurity and c.relforcerowsecurity)
+ from pg_class c join pg_namespace n on n.oid=c.relnamespace
+ where n.nspname='people_payroll' and c.relkind='r'),'nine correction tables forced RLS');
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='people_payroll'
  and c.relkind='r' and has_table_privilege('authenticated',c.oid,'SELECT')),'all correction base-table reads denied');
 select ok(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='people_payroll'

@@ -13,12 +13,11 @@
 // payroll, whose pay and reversal journals are dated after today: the pending
 // sales_legal_entity_business_date candidate exempts installed payroll's own
 // run, correction and correction-settlement journals on the dates payroll
-// enforces, so every fixture runs with the candidate applied. The two payroll
-// fixtures run on a second database that leaves out the uninstalled LK
-// statutory payroll pair: it adds four payroll tables and two trigger guards
-// that those fixtures' own payroll inventory checks do not expect (a separate
-// finding, not a posting-date one). Synthetic data only; no hosted database,
-// credentials or account is touched.
+// enforces, so every fixture runs with the candidate applied, together with the
+// uninstalled LK statutory payroll pair (its trigger guards are revoked from
+// clients and the payroll fixtures check forced RLS on every payroll table, not
+// a fixed count). Synthetic data only; no hosted database, credentials or
+// account is touched.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -94,23 +93,23 @@ select throws_ok($q$select api.assets_command(pg_temp.wid('tenant'),pg_temp.wid(
 select throws_ok($q$set constraints all deferred;select pg_temp.acmd(pg_temp.aopening('slice')||'{"source_reference":"synthetic-a"}',0,'slice.opening')$q$,
  null,'ASSET_SOURCE_ALREADY_OWNED','post once: assets: the source evidence cannot be capitalised twice');
 ${noNewJournal("assets")}` },
-  { file: "wave4_project_billed_payroll_impacts_installed_test.sql", label: "time billing", payroll: true, minimum: 9,
+  { file: "wave4_project_billed_payroll_impacts_installed_test.sql", label: "time billing", minimum: 9,
     extension: billing({ label: "time billing", actor: "reviewer", project: "direct.project", batch: "pb.batch.replacement",
       invoice: "pb.invoice.replacement", kind: "time", product: "pb.product",
       replay: "select pg_temp.pbc(pg_temp.pb_action('billing_post','replacement',3),3,'replacement.post')" }) },
-  { file: "wave4_service_payroll_impacts_installed_test.sql", label: "service billing", payroll: true, minimum: 9,
+  { file: "wave4_service_payroll_impacts_installed_test.sql", label: "service billing", minimum: 9,
     extension: billing({ label: "service billing", actor: "reviewer", project: "sb.project", batch: "sb.batch",
       invoice: "sb.invoice", kind: "service", product: "sb.product",
       replay: "select pg_temp.sbf(pg_temp.sb_action('billing_post',3),3,'sb.post')" }) },
 ];
 
-async function openDatabase(excluded = []) {
+async function openDatabase() {
   const { migrations, candidates, tracked, pending } = await pendingInstall();
   const db = await openIsolatedDatabase();
   // The generated fixtures write more of Auth than the shared stand-ins have.
   await db.exec(`alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column updated_at timestamptz;
     alter table auth.sessions add column updated_at timestamptz;`);
-  await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...pending.filter(name => !excluded.includes(name)).map(name => [name, candidates])]);
+  await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...pending.map(name => [name, candidates])]);
   await allowLegacySelfServiceFixtures(db);
   await db.exec(tapStub);
   return { db, pending };
@@ -130,30 +129,27 @@ async function runFixture(db, file, extension) {
   }
 }
 
-// Still under professional review; they change payroll's own inventory, not its dates.
+// Still under professional review and uninstalled; applied with every other pending candidate.
 const lkStatutoryPayroll = ["20261120090000_lk_statutory_payroll.sql", "20261120100000_lk_statutory_returns.sql"];
 
 test("Phase 5 Projects, Service and Fixed assets post once", async t => {
   const summary = [];
-  for (const payroll of [false, true]) {
-    const excluded = payroll ? lkStatutoryPayroll : [];
-    const { db, pending } = await openDatabase(excluded);
-    try {
-      assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
-      for (const name of excluded) assert.ok(pending.includes(name), name + " is still pending");
-      for (const fixture of fixtures.filter(item => Boolean(item.payroll) === payroll)) {
-        await t.test(fixture.label + (payroll ? " (installed + pending, without LK statutory payroll)" : " (installed + pending)"), async () => {
-          const results = await runFixture(db, fixture.file, fixture.extension);
-          const failed = results.filter(row => !row.ok);
-          const own = results.filter(row => row.description?.startsWith("post once:"));
-          summary.push({ fixture: fixture.label, excluded, checks: results.length, postOnce: own.length, failed: failed.length });
-          assert.deepEqual(failed, [], "every fixture and post-once check passes");
-          assert.ok(own.length >= fixture.minimum, "post-once checks ran: " + own.length);
-        });
-      }
-    } finally {
-      await db.close();
+  const { db, pending } = await openDatabase();
+  try {
+    assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
+    for (const name of lkStatutoryPayroll) assert.ok(pending.includes(name), name + " is applied");
+    for (const fixture of fixtures) {
+      await t.test(fixture.label + " (installed + pending)", async () => {
+        const results = await runFixture(db, fixture.file, fixture.extension);
+        const failed = results.filter(row => !row.ok);
+        const own = results.filter(row => row.description?.startsWith("post once:"));
+        summary.push({ fixture: fixture.label, checks: results.length, postOnce: own.length, failed: failed.length });
+        assert.deepEqual(failed, [], "every fixture and post-once check passes");
+        assert.ok(own.length >= fixture.minimum, "post-once checks ran: " + own.length);
+      });
     }
+  } finally {
+    await db.close();
   }
   console.log(JSON.stringify({ slice: "projects-service-assets-post-once", summary }));
 });
