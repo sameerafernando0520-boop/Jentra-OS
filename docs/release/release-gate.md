@@ -53,6 +53,15 @@ Check: `gh run list --workflow "Jentra OS CI" --commit <release commit>` shows o
 | Staged `firebase.json` CSP `connect-src` is exactly `'self' https://<production ref>.supabase.co wss://<production ref>.supabase.co` | | |
 | Hosted page sends that CSP (Sales: `tools/sales-web/verify-hosting.mjs` checks it) | | |
 
+### Sales Android signing
+
+| Check | Evidence |
+|---|---|
+| Sales store build made with `scripts/sales/build_production_release.ps1`, identity `com.jentra.sales` (runbook, Sales Android signing) | `release-manifest.json` |
+| Upload certificate SHA-256 in the manifest equals the one recorded at key generation and registered in Play App Signing | fingerprint |
+| CI step "Check Sales release signing refuses missing values and the debug key" passed on the release commit | run link |
+| Keystore and password stay outside the repository; `git status` shows nothing new | |
+
 ## 4. Migration rehearsal
 
 | Check | Evidence |

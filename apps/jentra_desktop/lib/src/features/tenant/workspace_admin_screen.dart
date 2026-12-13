@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_workspace_admin.dart';
+import 'package:jentra_platform/jentra_platform.dart'
+    show organizationControlCandidateEnabled;
 
 import '../../app_providers.dart';
 import '../auth/mfa_required_screen.dart';
+import 'manager_appointments_panel.dart';
 import 'workspace_admin_controller.dart';
 import 'staff_account_dialog.dart';
 
@@ -196,6 +199,7 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
       builder: (context, _) {
         final records =
             c.pages[c.resource]?.items ?? const <WorkspaceAdminRecord>[];
+        final tenantId = ref.watch(activeTenantContextProvider)?.tenantId;
         final create = switch (c.resource) {
           WorkspaceAdminResource.entities => WorkspaceAdminAction.createEntity,
           WorkspaceAdminResource.branches => WorkspaceAdminAction.createBranch,
@@ -535,6 +539,10 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
             const Text(
               'Owner transfer, company removal and changes to accounting currency or timezone require a separate controlled workflow.',
             ),
+            if (organizationControlCandidateEnabled && tenantId != null) ...[
+              const SizedBox(height: 24),
+              ManagerAppointmentsPanel(tenantId: tenantId),
+            ],
           ],
         );
       },
