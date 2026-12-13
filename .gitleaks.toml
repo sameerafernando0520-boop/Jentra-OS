@@ -52,3 +52,14 @@ paths = [
 regexes = [
   '''^sb_publishable_[A-Za-z0-9_-]+$''',
 ]
+
+# The Sales app has no default project; its development builds and CI read the
+# development project's public URL and publishable (client-side) key from this
+# one checked-in dart-define file. Limited to that file and the publishable shape.
+[[allowlists]]
+description = "Sales development dart-defines: Supabase publishable (client) key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^apps/jentra_sales/config/development\.json$''']
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']

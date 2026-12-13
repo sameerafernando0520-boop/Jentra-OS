@@ -37,12 +37,14 @@ jobs:
       - name: Test Sales and responsive layouts
         working-directory: apps/jentra_sales
         run: flutter test --no-pub --concurrency=1 -r expanded
-      - name: Build web preview without private configuration
+      # The app has no default project: name the development project explicitly
+      # from the checked-in public development defines.
+      - name: Build web preview against the development project
         working-directory: apps/jentra_sales
-        run: flutter build web --release --no-pub --csp --no-web-resources-cdn --no-wasm-dry-run --optimization-level=1
+        run: flutter build web --release --no-pub --csp --no-web-resources-cdn --no-wasm-dry-run --optimization-level=1 --dart-define-from-file=config/development.json
       - name: Build development ARM64 APK
         working-directory: apps/jentra_sales
-        run: flutter build apk --release --no-pub --target-platform=android-arm64
+        run: flutter build apk --release --no-pub --target-platform=android-arm64 --dart-define-from-file=config/development.json
       - uses: actions/upload-artifact@v4
         with:
           name: jentra-sales-development-preview
