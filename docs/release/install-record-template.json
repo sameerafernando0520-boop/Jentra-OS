@@ -1,0 +1,78 @@
+{
+  "kind": "installation-record",
+  "target": "production project <ref>, region ap-south-1 (created <yyyy-mm-dd> by the owner)",
+  "installedOn": "<yyyy-mm-dd>",
+  "recordedOn": "<yyyy-mm-dd>",
+  "releaseCommit": "<40-character commit of the release worktree>",
+  "method": "supabase db push from the release worktree; md5 of each stored statement compared with supabase/migrations at the release commit; Edge Function list and secret names read with the CLI",
+  "ledger": {
+    "migrationsBefore": 0,
+    "migrationsAfter": 0,
+    "lastTrackedInRepository": "<version_name of the newest file in supabase/migrations>",
+    "ledgerCheck": "output of migration-rehearsal.mjs --candidates none --ledger <export>: externalLedger.ok"
+  },
+  "rehearsals": {
+    "migrationIsolated": "<CI artifact jentra-migration-rehearsal-report or local report path, ok: true>",
+    "migrationLocalStack": "<report path, ok: true>",
+    "backupRestoreLocal": "<report path, ok: true>"
+  },
+  "contentCheck": "<n> of <n> installed statements equal the repository files",
+  "installed": [
+    {
+      "version": "<14 digits>",
+      "name": "<name>",
+      "source": "supabase/migrations/<version>_<name>.sql",
+      "candidate": "<candidate file name, or null for a tracked migration>",
+      "approvedBy": "<owner, or professional reviewer for payroll and tax candidates>",
+      "ledgerMd5": "<md5>"
+    }
+  ],
+  "edgeFunctionsDeployed": [
+    {
+      "slug": "<slug>",
+      "version": 1,
+      "verifyJwt": false,
+      "secretNames": ["<NAME>"]
+    }
+  ],
+  "schedulers": [
+    {
+      "jobname": "jentra-subscription-handover",
+      "schedule": "* * * * *",
+      "active": true,
+      "vaultSecretNames": ["jentra_subscription_handover_secret", "jentra_subscription_handover_url"]
+    },
+    {
+      "jobname": "jentra-enrollment-photo-purge",
+      "schedule": "15 * * * *",
+      "active": true,
+      "vaultSecretNames": ["jentra_enrollment_purge_url", "jentra_enrollment_purge_key"]
+    }
+  ],
+  "storageBuckets": [
+    { "id": "<bucket>", "public": false, "fileSizeLimit": 0, "allowedMimeTypes": [] }
+  ],
+  "auth": {
+    "siteUrl": "<url>",
+    "redirectAllowList": ["<url>"],
+    "signupDisabled": true,
+    "mfaTotp": true,
+    "customSmtp": "<sender address; password not recorded>"
+  },
+  "operator": {
+    "email": "jentra.system1@gmail.com",
+    "flags": { "active": true, "organization_manage": true, "health_read": false, "grant_manage": false },
+    "mfaEnrolled": true,
+    "internalOnly": true
+  },
+  "backupRestore": {
+    "planBackups": "<daily / PITR, retention>",
+    "logicalDumpTakenAt": "<timestamp; location described, not linked>",
+    "storageCopyTakenAt": "<timestamp>",
+    "restoreDrill": "<H1-H8 result: fingerprint differences 0, objects equal per bucket>",
+    "throwawayProjectDeleted": true
+  },
+  "wave5Decision": "<off in production (no edge_authorities row, no Wave 5 cron jobs), or the reviewed URL migration>",
+  "notInstalled": ["<candidate file names not approved for this release>"],
+  "notEstablished": "<what this record does not prove>"
+}

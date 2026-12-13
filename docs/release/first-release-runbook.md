@@ -1,0 +1,166 @@
+# First release runbook: production project
+
+The owner runs every step. Nothing here was run by a development session: no hosted project was
+created or changed while this runbook was written. Each step says what to check before moving on.
+
+Markers:
+
+- **[MONEY]** costs money or starts billing.
+- **[IRREVERSIBLE]** cannot be undone, or can only be undone by deleting the project.
+
+Work from a worktree on the release commit (never local `main`). Record each step in a new install
+record copied from [`install-record-template.json`](install-record-template.json).
+
+## 0. Before you start (blockers found while writing this runbook)
+
+| # | Blocker | What to do |
+|---|---|---|
+| B1 | Two tracked migrations hard-code the development project URL `https://xpdoufauvrbdmxgngetv.supabase.co`: `20261009120000_wave5_supabase_runtime.sql` (receiver subscription URL check) and `20261009123000_wave5_supabase_schedule.sql` (`intelligence_control.edge_schedule_tick` posts to it). Applied to production unchanged, they point Wave 5 traffic at the development project. | Before step 3, decide: leave Wave 5 off in production (no `edge_authorities` row and no Wave 5 cron jobs, so neither function does anything), or add a reviewed migration that reads the URL from Vault. Never edit the applied migrations. The [release gate](release-gate.md) records the decision. |
+| B2 | The Sales app's default `SUPABASE_URL` is the development project (`apps/jentra_sales/lib/src/sales_configuration.dart`). | Build production APKs with an explicit `--dart-define=SUPABASE_URL=...` and `SUPABASE_PUBLISHABLE_KEY`, and check the built APK points at production. |
+| B3 | `20261105100000_sales_legal_entity_business_date` refuses journals dated after the business date, which conflicts with payroll journals dated up to 14 days ahead (PR #50, finding 1). | Do not approve it until the owner decides the payroll rule. |
+| B4 | The Sales app has only the development identity `com.jentra.sales.dev`, signed with the debug key. | A production Sales identity and upload key are needed before a store release. A sideloaded pilot APK can use the development identity. |
+| B5 | Employee self-service writes (for example leave) need an AAL2 session; enrolled phones sign in at AAL1 (PR #48 note). | Decide before the pilot: an MFA step in the Employee app, or read-only Employee use in the pilot. |
+| B6 | PR #45 shows `20261201120000_identity_tables_force_rls.sql` as deleted only because it branched before the candidate was added. It is not a decision to drop it. | Keep it in the candidate list below. |
+
+## 1. Project settings and region
+
+| Step | Action | Check |
+|---|---|---|
+| 1.1 **[MONEY]** | In the Supabase organization, create the project `jentra-production`. Choose the paid plan the backups need (daily backups; point-in-time recovery is a paid add-on). | The new project ref is different from `xpdoufauvrbdmxgngetv`. Write it in the install record. |
+| 1.2 **[IRREVERSIBLE]** | Region: Asia Pacific (Mumbai, `ap-south-1`), the closest to Sri Lanka. The region cannot change later. | Settings → General shows the region. |
+| 1.3 | Generate the database password in a password manager. Never paste it into a file in the repo, a chat or a ticket. | Stored in the password manager only. |
+| 1.4 | Settings → Database: enable SSL enforcement. Add network restrictions if the admin machines have fixed addresses. | Dashboard shows both. |
+| 1.5 | API settings: exposed schemas `api, graphql_public`; extra search path `api, extensions`; max rows 1000 (same as `supabase/config.toml`). | Dashboard shows the same values. |
+| 1.6 | Database → Extensions: enable `pg_cron` and `pg_net` (needed by `20261009123000_wave5_supabase_schedule.sql` and the schedulers in step 6). | `select extname from pg_extension where extname in ('pg_cron','pg_net');` returns both. |
+
+## 2. Auth settings, including MFA
+
+| Step | Action | Check |
+|---|---|---|
+| 2.1 | Site URL: the production web address of the Admin app. Redirect allow list: only the production web origins and the desktop and mobile callback URLs. No `127.0.0.1` or development hosts. | `node tools/auth-readiness/read-current.mjs` (read-only, needs `SUPABASE_ACCESS_TOKEN` for the production project) shows them. |
+| 2.2 | Email sign-in on; anonymous sign-ins off; manual linking off; phone sign-in off. | Same command. |
+| 2.3 | Minimum password length 10, required characters lower, upper and digits (as `config.toml`). Secure password change on. Leaked-password protection on, if the plan offers it. | Same command. |
+| 2.4 | JWT expiry 3600 s; refresh token rotation on; reuse interval 10 s. | Dashboard. |
+| 2.5 | **MFA:** TOTP enrollment and verification on; phone MFA off. The schema requires AAL2 for the owner and administrator roles, J Panel operators and Finance and sensitive HR decisions (`session_mfa_policy`). | Sign in as a test owner without MFA and confirm the app asks for enrollment. |
+| 2.6 **[MONEY]** if the provider charges | Custom SMTP with the production sender (see `tools/auth-readiness/README.md`; the App Password goes only into the dashboard). Use the email templates from `docs/development/email-confirmation-setup.md`. | Send one real confirmation to a controlled mailbox. |
+| 2.7 | Rate limits: keep the defaults or the `config.toml` values; email sending at least 30 per hour once custom SMTP is set. | Dashboard. |
+| 2.8 | Disable new sign-ups if the release keeps self-service organizations off (checkout enforcement on). Staff accounts are created by the Edge functions, not by sign-up. | `read-current.mjs` shows `signupDisabled`. |
+
+## 3. Database: tracked migrations, then approved candidates only
+
+Production's migration ledger must end up equal to `supabase/migrations/` at the release commit,
+with no unknown versions.
+
+| Step | Action | Check |
+|---|---|---|
+| 3.1 | Rehearse first: `node tools/release-rehearsal/migration-rehearsal.mjs --candidates-file approved-candidates.txt` (PGlite) and the same with `--local-stack` on `supabase start`. | Both reports `ok: true`. Attach them. |
+| 3.2 | `supabase link --project-ref <production ref>` in the release worktree. **Check the ref twice**: it must not be `xpdoufauvrbdmxgngetv`. | `supabase projects list` marks the linked project. |
+| 3.3 | `supabase db push --dry-run`. | It lists every file in `supabase/migrations/` (161 at the time of writing, including the scheduler migration) and nothing else. |
+| 3.4 **[IRREVERSIBLE]** | `supabase db push`. | `supabase migration list` shows local and remote equal. Export the ledger (`select version, name from supabase_migrations.schema_migrations order by version`) as JSON and run `node tools/release-rehearsal/migration-rehearsal.mjs --candidates none --ledger ledger.json`: `externalLedger.ok` must be true. |
+| 3.5 | For each approved candidate, in the order below: install it on the **development** project first, copy it into `supabase/migrations/` under the version the development ledger gave it (as the 18 November install did; `supabase/candidates/installed_candidates.mjs` then checks the copy), merge that change into the release branch, then `supabase db push` to production. | Both ledgers hold the same version for the candidate. Rerun 3.4's ledger check with the candidate listed. |
+| 3.6 | Never install a candidate that is not on the approved list. Never run `supabase db push` from local `main`. | — |
+
+### Pending candidates on the open PRs, in install order
+
+The rehearsal applies them in this order. Three (marked ⏫) are older than the newest tracked
+migration, so they must be installed under a new version (step 3.5); the CLI would refuse them in
+their own position.
+
+| # | Candidate | From | Status and condition |
+|---|---|---|---|
+| 1 | `20261104090000_finance_opening_import.sql` ⏫ | base (#44) | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
+| 2 | `20261104150000_finance_opening_reversal.sql` ⏫ | base (#44) | Install with #1. |
+| 3 | `20261105100000_sales_legal_entity_business_date.sql` ⏫ | base (#44) | Blocked by B3. |
+| 4 | `20261120090000_lk_statutory_payroll.sql` | base (#44) | After professional payroll review (EPF, ETF, APIT). |
+| 5 | `20261120100000_lk_statutory_returns.sql` | base (#44) | With #4. |
+| 6 | `20261121090000_lk_vat_workpaper.sql` | base (#44) | After professional tax review. |
+| 7 | `20261121100000_lk_sscl_workpaper.sql` | base (#44) | After professional tax review. |
+| 8 | `20261121110000_lk_wht_schedule.sql` | base (#44) | After professional tax review. |
+| 9 | `20261201120000_identity_tables_force_rls.sql` | base (#44) | No behaviour change; recommended. See B6. |
+| 10 | `20261202090000_department_branch_scope.sql` | #47 | Needed for the two-branch pilot. |
+| 11 | `20261211090000_mobile_enrollment.sql` | #48 (and #49, stacked) | Needed for the mobile pilot. Overlaps #10 on `workspace_admin_membership_insert_guard` and `people.require_access`: install it after #10, or merge the two edits. |
+
+PRs #45, #46 and #50 add no candidates.
+
+## 4. Storage buckets and policies
+
+The migrations create the buckets and their policies. Do not create them by hand.
+
+| Bucket | Created by | Public | Holds |
+|---|---|---|---|
+| `jentra-hr-private` | Wave 4 private HR migration | no | HR documents |
+| `jentra-project-expense-private` | expense evidence migration | no | expense and reimbursement evidence |
+| `jentra-assurance-evidence` | assurance migration | no | audit and assurance evidence |
+| `jentra-organization-archives` | organization lifecycle | no | encrypted organization archives |
+| `jentra-enrollment-photos` | candidate #11 | no | enrollment photos (2 MiB, JPEG only) |
+
+| Step | Action | Check |
+|---|---|---|
+| 4.1 | After step 3, list buckets. | `select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id;` shows the table above, every bucket `public = false`. |
+| 4.2 | Check the policies are the repository's. | `node tools/release-rehearsal/fingerprint.mjs > fingerprint.sql`, run it on production with psql, compare `policySha` with the `--local-stack` rehearsal's fingerprint of the same commit and candidates (`--compare`). |
+| 4.3 | Project file size limit: 50 MiB (as `config.toml`). | Dashboard → Storage settings. |
+
+## 5. Edge functions
+
+Deploy from the release worktree: `supabase functions deploy <slug> --project-ref <production ref>`.
+`verifyJwt` comes from `supabase/config.toml`; check it after each deploy in the dashboard or with
+`supabase functions list`. Secret **names** only below; set values with
+`supabase secrets set --project-ref <ref> NAME=...` from a terminal, never from a file in the repo.
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform.
+
+| Function | verifyJwt | Secrets it reads | Deploy for the first release? |
+|---|---|---|---|
+| `org-identity` | false | `JENTRA_IDENTITY_CODE_SECRET`, `JENTRA_IDENTITY_MAIL_FROM`, `JENTRA_IDENTITY_RESEND_API_KEY`, `JENTRA_STAFF_VERIFY_URL`, `JENTRA_SYSTEM_OWNER_VERIFY_URL` | yes |
+| `platform-organization-lifecycle` | false | `JENTRA_ORGANIZATION_ARCHIVE_KEY` (Base64 of 32 random bytes; escrow it), `JENTRA_ORGANIZATION_PURGE_ENABLED` (leave **unset** in production) | yes |
+| `subscription-handover` | false | `JENTRA_SUBSCRIPTION_HANDOVER_KEY`, `JENTRA_SUBSCRIPTION_HANDOVER_SECRET` (32–256 characters), `JENTRA_IDENTITY_MAIL_FROM`, `JENTRA_IDENTITY_RESEND_API_KEY` | yes |
+| `workspace-staff` | false | platform values only | yes |
+| `field-sales-mail` | false | `FIELD_SALES_MAIL_ENABLED`, `FIELD_SALES_MAIL_PROVIDER_KEYS`, `FIELD_SALES_MAIL_SECRET_KEYS`, `FIELD_SALES_MAIL_SCHEDULER_SECRET`, `FIELD_SALES_MAIL_DATABASE_KEY_NAME`, `FIELD_SALES_MAIL_TENANT_IDS`, `SUPABASE_SECRET_KEYS` | yes, if customer confirmation email is in the pilot |
+| `employee-push-dispatch` | false | `EMPLOYEE_PUSH_DISPATCH_SECRET`, `EMPLOYEE_PUSH_FIREBASE_PROJECT_ID`, `EMPLOYEE_PUSH_GOOGLE_CLIENT_EMAIL`, `EMPLOYEE_PUSH_GOOGLE_PRIVATE_KEY` | yes, if push is in the pilot |
+| `people-private-documents` | true | platform values only | yes |
+| `people-private-purge` | false | `JENTRA_HR_WORKER_ARTIFACT_SHA256` | yes |
+| `expense-private-documents` | true | platform values only | yes |
+| `expense-private-purge` | false | `JENTRA_EXPENSE_WORKER_ARTIFACT_SHA256` | yes |
+| `assurance-evidence-verify` | false (checks the session inside) | platform values only | yes |
+| `assurance-evidence-download` | false (checks the session inside) | platform values only | yes |
+| `mobile-enrollment` | false | platform values only | only with candidate #11 |
+| `wave5-runtime`, `wave5-receiver` | — | — | **no**, see B1 |
+
+Check after deploying: `supabase functions list --project-ref <ref>` shows each slug with the
+verifyJwt above; `supabase secrets list --project-ref <ref>` shows the names above (values are not
+shown). Record slug, version and verifyJwt in the install record.
+
+## 6. Schedulers
+
+| Step | Action | Check |
+|---|---|---|
+| 6.1 | **`subscription-handover`.** Add the Vault entries `jentra_subscription_handover_secret` (same value as the Edge secret) and `jentra_subscription_handover_url` (`https://<production ref>.supabase.co/functions/v1/subscription-handover`), then run the `cron.schedule('jentra-subscription-handover', '* * * * *', ...)` from [`docs/development/subscription-handover.md`](../development/subscription-handover.md). | `select jobname, schedule, active from cron.job;` shows it active. `select name from vault.secrets where name like 'jentra_subscription_handover%';` shows both names. A test order's handover job reaches `sent` (Phase 1 walkthrough step 12). |
+| 6.2 | **Enrollment photo purge** (with candidate #11). Add Vault entries `jentra_enrollment_purge_url` (`https://<production ref>.supabase.co/functions/v1/mobile-enrollment`) and `jentra_enrollment_purge_key` (the service role key), then schedule an hourly call (each call deletes at most 50 photos): `select cron.schedule('jentra-enrollment-photo-purge', '15 * * * *', $job$ select net.http_post(url := (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_url'), headers := jsonb_build_object('content-type', 'application/json', 'authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_key')), body := '{"operation":"purge"}'::jsonb, timeout_milliseconds := 60000); $job$);` | `cron.job` shows it active. After an hour, `select status_code from net._http_response order by created desc limit 5;` shows 200. A returned test request older than 30 days has no photo left. |
+| 6.3 | Mail and push workers, if deployed: schedule as their candidate notes describe (`field-sales-rollout-candidate-20261103.md`, `employee-push-candidate.md`). | `cron.job` lists only the jobs you meant to add. |
+| 6.4 | Turn checkout on only when bank details and a priced plan exist: `update billing.subscription_checkout_settings set enabled = true where singleton;` | Phase 1 walkthrough step S3 query. |
+
+## 7. J Panel operator account (internal only)
+
+J Panel is the internal operator control panel. It is never shown to customers. The operator is
+`jentra.system1@gmail.com`.
+
+| Step | Action | Check |
+|---|---|---|
+| 7.1 | Authentication → Users → Add user: `jentra.system1@gmail.com`, with a strong password from the password manager; confirm the email. | The user exists once. |
+| 7.2 **[IRREVERSIBLE in effect: grants platform control]** | In the SQL editor: `insert into intelligence_control.operators (actor_id, active, organization_manage) select id, true, true from auth.users where email = 'jentra.system1@gmail.com';` Add `health_read` or `grant_manage` only if the release needs them. Nothing else grants operator rights, and no organization owner can. | `select actor_id, active, organization_manage, health_read, grant_manage from intelligence_control.operators;` shows exactly one row. |
+| 7.3 | Sign in to the J Panel build (`tools/admin-release/build.ps1`, production configuration) and enroll TOTP. Store the recovery in the password manager. | J Panel opens only after the second step. |
+| 7.4 | Set a recovery address in J Panel's operator profile. | `api.platform_operator_identity_profile` shows it verified. |
+| 7.5 | Do not distribute the J Panel build outside the operator's machine. | — |
+
+## 8. Install record and backup
+
+| Step | Action | Check |
+|---|---|---|
+| 8.1 | Fill `install-record-template.json` as `docs/verification/prod-install-<yyyymmdd>/installation-record.json`: ledger before and after, md5 of each installed statement (`select version, name, md5(array_to_string(statements, ';')) from supabase_migrations.schema_migrations`), Edge functions with version and verifyJwt, secret names, cron jobs, buckets, operator row and what was not established. | The record is committed on a branch and reviewed. |
+| 8.2 **[MONEY]** for the throwaway project | Run the hosted backup and restore drill in [backup-restore-rehearsal.md](backup-restore-rehearsal.md#hosted-equivalent-owner-on-production) before the first pilot user. | Zero differences. |
+| 8.3 | Run the [release gate](release-gate.md). | Every box ticked. |
+
+## Rollback
+
+Before the first pilot user, the cleanest rollback is to delete the production project and start again
+**[IRREVERSIBLE]**. After pilot data exists, restore from the latest backup to a new project (step 8.2
+procedure) and point the apps at it; do not delete data by hand.
