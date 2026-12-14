@@ -136,7 +136,7 @@ test("Phase 5 Projects, Service and Fixed assets post once", async t => {
   const summary = [];
   const { db, pending } = await openDatabase();
   try {
-    assert.ok(pending.includes("20261105100000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
+    assert.ok(pending.includes("20261213092000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
     for (const name of lkStatutoryPayroll) assert.ok(pending.includes(name), name + " is applied");
     for (const fixture of fixtures) {
       await t.test(fixture.label + " (installed + pending)", async () => {

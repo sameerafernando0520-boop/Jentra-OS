@@ -15,9 +15,9 @@ record copied from [`install-record-template.json`](install-record-template.json
 
 | # | Blocker | What to do |
 |---|---|---|
-| B1 | Resolved by candidate #12, `20261212090000_wave5_project_url.sql`: `api.wave5_edge_control` and `intelligence_control.edge_schedule_tick` no longer use the development URL that `20261009120000_wave5_supabase_runtime.sql` and `20261009123000_wave5_supabase_schedule.sql` wrote into them. They read each project's own base URL from the Vault secret `jentra_project_url` and stop with `PROJECT_URL_UNAVAILABLE` when it is missing or malformed. | Install candidate #12 with the secret set first (step 3.7). Until it is installed on production, keep Wave 5 off there: no `edge_authorities` row and no Wave 5 cron jobs. The [release gate](release-gate.md) records which. |
+| B1 | Resolved by candidate #9, `20261212090000_wave5_project_url.sql`: `api.wave5_edge_control` and `intelligence_control.edge_schedule_tick` no longer use the development URL that `20261009120000_wave5_supabase_runtime.sql` and `20261009123000_wave5_supabase_schedule.sql` wrote into them. They read each project's own base URL from the Vault secret `jentra_project_url` and stop with `PROJECT_URL_UNAVAILABLE` when it is missing or malformed. | Install candidate #9 with the secret set first (step 3.7). Until it is installed on production, keep Wave 5 off there: no `edge_authorities` row and no Wave 5 cron jobs. The [release gate](release-gate.md) records which. |
 | B2 | Resolved: the Sales app no longer defaults `SUPABASE_URL` to the development project (`apps/jentra_sales/lib/src/sales_configuration.dart`). Like the Employee app, a build without `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, or with a key for another project, runs the unconfigured preview and connects to no project. Development builds use `apps/jentra_sales/config/development.json`. | Build production Sales apps with the production project's dart-defines (names only): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Sales feature flags stay off unless the release decides otherwise: `FIELD_SALES_CANDIDATE_ENABLED`, `FIELD_SALES_EMAIL_CONFIRMATION_ENABLED`, `FIELD_SALES_DELIVERY_CONFIRMATION_ENABLED`. Never pass `config/development.json` to a production build. Check the built app points at production. |
-| B3 | `20261105100000_sales_legal_entity_business_date` refuses journals dated after the business date, which conflicts with payroll journals dated up to 14 days ahead (PR #50, finding 1). | Do not approve it until the owner decides the payroll rule. |
+| B3 | `20261213092000_sales_legal_entity_business_date` refuses journals dated after the business date, which conflicts with payroll journals dated up to 14 days ahead (PR #50, finding 1). | Do not approve it until the owner decides the payroll rule. |
 | B4 | Resolved: the Sales app has the production identity `com.jentra.sales`, signed only with the owner's upload key (`apps/jentra_sales/android/app/build.gradle.kts`). Development builds stay `com.jentra.sales.dev` with the debug key. A release build that names no identity, misses a signing value or names the debug key stops; CI checks this. | Create the upload key and build as in [Sales Android signing](#sales-android-signing). A sideloaded pilot APK can still use the development identity. |
 | B5 | Employee self-service writes (for example leave) need an AAL2 session; enrolled phones sign in at AAL1 (PR #48 note). | Decide before the pilot: an MFA step in the Employee app, or read-only Employee use in the pilot. |
 | B6 | PR #45 shows `20261201120000_identity_tables_force_rls.sql` as deleted only because it branched before the candidate was added. It is not a decision to drop it. | Keep it in the candidate list below. |
@@ -60,28 +60,29 @@ with no unknown versions.
 | 3.4 **[IRREVERSIBLE]** | `supabase db push`. | `supabase migration list` shows local and remote equal. Export the ledger (`select version, name from supabase_migrations.schema_migrations order by version`) as JSON and run `node tools/release-rehearsal/migration-rehearsal.mjs --candidates none --ledger ledger.json`: `externalLedger.ok` must be true. |
 | 3.5 | For each approved candidate, in the order below: install it on the **development** project first, copy it into `supabase/migrations/` under the version the development ledger gave it (as the 18 November install did; `supabase/candidates/installed_candidates.mjs` then checks the copy), merge that change into the release branch, then `supabase db push` to production. | Both ledgers hold the same version for the candidate. Rerun 3.4's ledger check with the candidate listed. |
 | 3.6 | Never install a candidate that is not on the approved list. Never run `supabase db push` from local `main`. | — |
-| 3.7 | Before candidate #12 (`20261212090000_wave5_project_url.sql`) installs on a project, the development project included, create that project's Vault secret **`jentra_project_url`** in the SQL editor: `select vault.create_secret('https://<this project ref>.supabase.co', 'jentra_project_url', 'Wave 5 base URL');` (no path, no trailing slash). On the development project the value is its own URL, so Wave 5 behaves as before. Without the secret the candidate still installs, but Wave 5 delivery checks and schedule ticks stop with `PROJECT_URL_UNAVAILABLE`. | After the install: `select intelligence_control.wave5_project_url();` returns this project's URL, and on production it does not contain `xpdoufauvrbdmxgngetv`. |
+| 3.7 | Before candidate #9 (`20261212090000_wave5_project_url.sql`) installs on a project, the development project included, create that project's Vault secret **`jentra_project_url`** in the SQL editor: `select vault.create_secret('https://<this project ref>.supabase.co', 'jentra_project_url', 'Wave 5 base URL');` (no path, no trailing slash). On the development project the value is its own URL, so Wave 5 behaves as before. Without the secret the candidate still installs, but Wave 5 delivery checks and schedule ticks stop with `PROJECT_URL_UNAVAILABLE`. | After the install: `select intelligence_control.wave5_project_url();` returns this project's URL, and on production it does not contain `xpdoufauvrbdmxgngetv`. |
 
 ### Pending candidates on the open PRs, in install order
 
-The rehearsal applies them in this order. Three (marked ⏫) are older than the newest tracked
-migration, so they must be installed under a new version (step 3.5); the CLI would refuse them in
-their own position.
+The rehearsal applies them in this order, which is version order. Every candidate is newer than the
+newest tracked migration (#59 renumbered the three that were not), so the CLI accepts each in its
+own position.
 
 | # | Candidate | From | Status and condition |
 |---|---|---|---|
-| 1 | `20261104090000_finance_opening_import.sql` ⏫ | base (#44) | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
-| 2 | `20261104150000_finance_opening_reversal.sql` ⏫ | base (#44) | Install with #1. |
-| 3 | `20261105100000_sales_legal_entity_business_date.sql` ⏫ | base (#44) | Blocked by B3. |
-| 4 | `20261120090000_lk_statutory_payroll.sql` | base (#44) | After professional payroll review (EPF, ETF, APIT). |
-| 5 | `20261120100000_lk_statutory_returns.sql` | base (#44) | With #4. |
-| 6 | `20261121090000_lk_vat_workpaper.sql` | base (#44) | After professional tax review. |
-| 7 | `20261121100000_lk_sscl_workpaper.sql` | base (#44) | After professional tax review. |
-| 8 | `20261121110000_lk_wht_schedule.sql` | base (#44) | After professional tax review. |
-| 9 | `20261201120000_identity_tables_force_rls.sql` | base (#44) | No behaviour change; recommended. See B6. |
-| 10 | `20261202090000_department_branch_scope.sql` | #47 | Needed for the two-branch pilot. |
-| 11 | `20261211090000_mobile_enrollment.sql` | #48 (and #49, stacked) | Needed for the mobile pilot. Overlaps #10 on `workspace_admin_membership_insert_guard` and `people.require_access`: install it after #10, or merge the two edits. |
-| 12 | `20261212090000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
+| 1 | `20261120090000_lk_statutory_payroll.sql` | base (#44) | After professional payroll review (EPF, ETF, APIT). |
+| 2 | `20261120100000_lk_statutory_returns.sql` | base (#44) | With #1. |
+| 3 | `20261121090000_lk_vat_workpaper.sql` | base (#44) | After professional tax review. |
+| 4 | `20261121100000_lk_sscl_workpaper.sql` | base (#44) | After professional tax review. |
+| 5 | `20261121110000_lk_wht_schedule.sql` | base (#44) | After professional tax review. |
+| 6 | `20261201120000_identity_tables_force_rls.sql` | base (#44) | No behaviour change; recommended. See B6. |
+| 7 | `20261202090000_department_branch_scope.sql` | #47 | Needed for the two-branch pilot. |
+| 8 | `20261211090000_mobile_enrollment.sql` | #48 (and #49, stacked) | Needed for the mobile pilot. Overlaps #7 on `workspace_admin_membership_insert_guard` and `people.require_access`: install it after #7, or merge the two edits. |
+| 9 | `20261212090000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
+| 10 | `20261213090000_finance_opening_import.sql` | base (#44), renumbered in #59 | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
+| 11 | `20261213091000_finance_opening_reversal.sql` | base (#44), renumbered in #59 | Install with #10. |
+| 12 | `20261213092000_sales_legal_entity_business_date.sql` | base (#44), renumbered in #59 | Blocked by B3. |
+| 13 | `20261214090000_field_mail_order_current_qualifier.sql` | #60 | Fixes order-confirmation mail claims broken by the 18 November install; install with the next development install. |
 
 PRs #45, #46 and #50 add no candidates.
 
@@ -95,7 +96,7 @@ The migrations create the buckets and their policies. Do not create them by hand
 | `jentra-project-expense-private` | expense evidence migration | no | expense and reimbursement evidence |
 | `jentra-assurance-evidence` | assurance migration | no | audit and assurance evidence |
 | `jentra-organization-archives` | organization lifecycle | no | encrypted organization archives |
-| `jentra-enrollment-photos` | candidate #11 | no | enrollment photos (2 MiB, JPEG only) |
+| `jentra-enrollment-photos` | candidate #8 | no | enrollment photos (2 MiB, JPEG only) |
 
 | Step | Action | Check |
 |---|---|---|
@@ -125,8 +126,8 @@ Deploy from the release worktree: `supabase functions deploy <slug> --project-re
 | `expense-private-purge` | false | `JENTRA_EXPENSE_WORKER_ARTIFACT_SHA256` | yes |
 | `assurance-evidence-verify` | false (checks the session inside) | platform values only | yes |
 | `assurance-evidence-download` | false (checks the session inside) | platform values only | yes |
-| `mobile-enrollment` | false | platform values only | only with candidate #11 |
-| `wave5-runtime`, `wave5-receiver` | — | — | **no** for the first release; only after candidate #12 and step 3.7 (B1) |
+| `mobile-enrollment` | false | platform values only | only with candidate #8 |
+| `wave5-runtime`, `wave5-receiver` | — | — | **no** for the first release; only after candidate #9 and step 3.7 (B1) |
 
 Check after deploying: `supabase functions list --project-ref <ref>` shows each slug with the
 verifyJwt above; `supabase secrets list --project-ref <ref>` shows the names above (values are not
@@ -137,7 +138,7 @@ shown). Record slug, version and verifyJwt in the install record.
 | Step | Action | Check |
 |---|---|---|
 | 6.1 | **`subscription-handover`.** Add the Vault entries `jentra_subscription_handover_secret` (same value as the Edge secret) and `jentra_subscription_handover_url` (`https://<production ref>.supabase.co/functions/v1/subscription-handover`), then run the `cron.schedule('jentra-subscription-handover', '* * * * *', ...)` from [`docs/development/subscription-handover.md`](../development/subscription-handover.md). | `select jobname, schedule, active from cron.job;` shows it active. `select name from vault.secrets where name like 'jentra_subscription_handover%';` shows both names. A test order's handover job reaches `sent` (Phase 1 walkthrough step 12). |
-| 6.2 | **Enrollment photo purge** (with candidate #11). Add Vault entries `jentra_enrollment_purge_url` (`https://<production ref>.supabase.co/functions/v1/mobile-enrollment`) and `jentra_enrollment_purge_key` (the service role key), then schedule an hourly call (each call deletes at most 50 photos): `select cron.schedule('jentra-enrollment-photo-purge', '15 * * * *', $job$ select net.http_post(url := (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_url'), headers := jsonb_build_object('content-type', 'application/json', 'authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_key')), body := '{"operation":"purge"}'::jsonb, timeout_milliseconds := 60000); $job$);` | `cron.job` shows it active. After an hour, `select status_code from net._http_response order by created desc limit 5;` shows 200. A returned test request older than 30 days has no photo left. |
+| 6.2 | **Enrollment photo purge** (with candidate #8). Add Vault entries `jentra_enrollment_purge_url` (`https://<production ref>.supabase.co/functions/v1/mobile-enrollment`) and `jentra_enrollment_purge_key` (the service role key), then schedule an hourly call (each call deletes at most 50 photos): `select cron.schedule('jentra-enrollment-photo-purge', '15 * * * *', $job$ select net.http_post(url := (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_url'), headers := jsonb_build_object('content-type', 'application/json', 'authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'jentra_enrollment_purge_key')), body := '{"operation":"purge"}'::jsonb, timeout_milliseconds := 60000); $job$);` | `cron.job` shows it active. After an hour, `select status_code from net._http_response order by created desc limit 5;` shows 200. A returned test request older than 30 days has no photo left. |
 | 6.3 | Mail and push workers, if deployed: schedule as their candidate notes describe (`field-sales-rollout-candidate-20261103.md`, `employee-push-candidate.md`). | `cron.job` lists only the jobs you meant to add. |
 | 6.4 | Turn checkout on only when bank details and a priced plan exist: `update billing.subscription_checkout_settings set enabled = true where singleton;` | Phase 1 walkthrough step S3 query. |
 

@@ -284,7 +284,7 @@ suite adds post-once checks after each posting:
 Supplier AP posting once is covered by the procure-to-pay slice. Findings (no new candidate):
 
 - **Pending candidate conflicted with installed payroll: resolved, pending owner review.**
-  `20261105100000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
+  `20261213092000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
   journal dated after the entity business date, and installed payroll posts run, correction and
   correction-settlement journals ahead of today (the fixtures go up to 25 days). Installed payroll has
   no forward limit of its own: it only orders its dates (a correction on or after the run period end;
@@ -479,6 +479,40 @@ stand-in.
    owner-gated until professional review.
 
 ### Phase 6 — Pilot and first release
+
+#### Candidate versions (13 December 2026)
+
+Three pending candidates carried versions older than the newest tracked migration
+(`20261118104021`), so `supabase db push` would refuse them in their own position, and the isolated
+suites rehearsed an order production cannot take. They are renamed (byte-identical apart from the fix below) after
+every other pending candidate (the newest, `20261212090000_wave5_project_url`, is on PR #52) and in the
+same relative order:
+
+| Was | Now |
+|---|---|
+| `20261104090000_finance_opening_import.sql` | `20261213090000_finance_opening_import.sql` |
+| `20261104150000_finance_opening_reversal.sql` | `20261213091000_finance_opening_reversal.sql` |
+| `20261105100000_sales_legal_entity_business_date.sql` | `20261213092000_sales_legal_entity_business_date.sql` |
+
+The business-date candidate also shared its version with the installed
+`20261105100000_organization_availability`. MCP `apply_migration` records the install time as the
+version whatever the file is called, and `installed_candidates.mjs` matches a copy by the name after
+the version, so neither install path changes. `supabase/tests/candidate_versions.test.mjs` (CI) now
+refuses any pending candidate that is not after the newest tracked migration or that shares a version.
+The reversal candidate's header comment still names the import file by its old version; it stays as
+written.
+
+The new order exposed a defect the old versions hid: the two finance opening candidates created
+`finance.opening_batches`, `opening_lines`, `opening_reversals` and `opening_reversal_lines` without
+the organization write lock, and only the LK candidates' later `install_write_guards()` call covered
+them. Installed first, as the runbook orders, every organization freeze or purge would have refused
+with `ORGANIZATION_INVENTORY_NOT_READY`. Both candidates now end with the same guarded
+`install_write_guards()` block the LK candidates use (the only content change, approved as an
+exception to renames-only), and `supabase/tests/finance_opening_write_guards.test.mjs` (CI) checks
+the lock on every `finance.opening_*` table with no LK candidate applied. The runbook install order is
+safe again. When PR #51's runbook meets this branch,
+its install-order list (rows 1 to 3, which move to the end with the ⏫ marks and the "older than the
+newest tracked migration" note removed) and blocker B3 take the new names.
 
 - Create the production project from the aligned migrations; rehearse the migration and a backup
   restore that includes private photos and documents.

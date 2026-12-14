@@ -12,7 +12,7 @@ const original = await readFile(runner, 'utf8');
 const sha256 = input => createHash('sha256').update(input).digest('hex');
 const gitBlob = source => createHash('sha1')
   .update('blob ' + Buffer.byteLength(source) + '\0').update(source).digest('hex');
-assert.equal(gitBlob(original.replaceAll('\r\n', '\n')), 'dbb0aa3dba85122be23c3dd680e234e121828d5c',
+assert.equal(gitBlob(original.replaceAll('\r\n', '\n')), '3766777bde1518a0c7e86491ed9041fdae0f7c3d',
   'Opening runner changed; review the rehearsal fixture boundary before rerunning.');
 
 const preflightPath = new URL('../../docs/development/accounting-cutover-restore-check.sql', import.meta.url);
