@@ -29,12 +29,17 @@ class EmployeeApp extends StatefulWidget {
     this.push,
     this.mfaPanel,
     this.accountActions,
+    this.enrollment,
     super.key,
   });
   final EmployeeController controller;
   final EmployeePushCoordinator? push;
   final Widget? mfaPanel;
   final EmployeeAccountActions? accountActions;
+
+  /// Phone enrollment (JENTRA_MOBILE_ENROLLMENT_CANDIDATE): replaces the
+  /// password sign-in screen while no session is open.
+  final Widget? enrollment;
   final ThemeMode initialThemeMode;
   final Locale initialLocale;
   final bool observeLifecycle;
@@ -287,6 +292,8 @@ class _EmployeeAppState extends State<EmployeeApp> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+              EmployeePhase.signedOut when widget.enrollment != null =>
+                widget.enrollment!,
               EmployeePhase.unconfigured || EmployeePhase.signedOut => Stack(
                 children: [
                   EmployeeSignInScreen(

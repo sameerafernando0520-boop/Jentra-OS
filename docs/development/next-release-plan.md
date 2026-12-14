@@ -84,17 +84,72 @@ versions.
 - Repeat the hosted Employee and Sales checks against the installed backend.
 - Build only the gaps the walkthrough shows.
 
+- [x] Readiness check of the hosted project, gap table and owner walkthrough:
+  [README](../verification/phase1-handover-20261201/README.md),
+  [evidence](../verification/phase1-handover-20261201/readiness-20261201.json). Finding: checkout is off, no bank
+  or priced plan, and no scheduler for `subscription-handover`; the project holds no tenants.
+- [ ] Owner: privileged setup (secrets, scheduler, `enabled = true`), then walkthrough steps 1–16.
+- [ ] Owner: Employee and Field Sales checks E1–E6 and F1–F5.
+- [ ] Decide the mismatch hold (G8) and operator requeue (G14); build only what the walkthrough shows.
+
 Done when each walkthrough has an evidence record.
 
 ### Phase 2 — Organization Admin panel
 
-- Company & access: appoint managers by department, company, branch and role; department roles
-  get an optional branch scope.
-- Action queues: assignee, due date and status, with profile reviews, overdue work and approvals in
-  one place.
-- Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Company & access: appoint managers by department, company, branch and role; department roles
+  get an optional branch scope (candidate `20261202090000_department_branch_scope.sql`).
+- [x] Action queues: assignee, due date and status, with profile reviews, overdue work and approvals
+  in one place (`api.organization_action_queue`; Phase 3 opens profile reviews through
+  `core.organization_open_work_item`).
+- [x] Finance and sensitive HR decisions keep their existing independent approvals.
+- [x] Desktop: Managers section (Company & access, Department accounts) and Assigned work panel
+  (command centre), behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
+- [ ] Owner: install the candidate on the development project and copy it into
+  `supabase/migrations/` (installing is a separate decision).
 
 Done when a test shows that an HR manager of branch A cannot see or decide branch B work.
+`supabase/tests/department_branch_scope.test.mjs` shows it (72 assertions, also run by the
+combined install test).
+
+**Design note (1 December 2026).** Findings in the installed SQL:
+
+- `core.has_permission(tenant, permission, company, branch)` already honours the company and
+  branch on `core.role_assignments`: a scoped assignment matches only a check for that company and
+  branch, never a tenant-wide check.
+- People commands (`people.require_access` → `core.wave3_require_scope`) and the Sales, Inventory
+  and Procurement documents pass the record's company and branch, so they already open only inside
+  a scoped assignment. A command that checks tenant-wide refuses a branch-scoped manager.
+- `api.organization_register_department_staff` gives a department account `department.<code>`
+  (every permission of the module) tenant-wide. Company & access cannot place that role (privileged
+  permissions without MFA), and named HR Manager identities are held to whole companies by
+  `people_private.protect_managed_staff_roles`.
+- `core.list_capabilities` ignores scope, so menus may show a screen whose rows the server filters.
+
+Candidate `20261202090000_department_branch_scope.sql`:
+
+1. **Appointment.** `core.organization_manager_appointments` records member, department, role,
+   company, optional branch, status and version, and owns exactly one scoped
+   `core.role_assignments` row. The role is the department role or a custom role whose permissions
+   all belong to the department's module. Organization administrators create, change and revoke;
+   each writes `audit.events` with the before and after scope.
+2. **One source of a module's access.** Appointing removes the member's other roles of that module
+   (for example the department account's tenant-wide `department.hr`); a role that mixes modules
+   must be removed first. While the appointment is active, triggers refuse any other grant of that
+   module's permissions to the member and keep the appointment's role inside the module.
+3. **Action queue.** `core.organization_work_items` holds department, company, branch, kind (task,
+   profile review, approval), assignee, due date, status and version. `api.organization_action_queue`
+   shows the caller's work items, submitted leave requests (`people.leave.approve` at that branch)
+   and workflow approvals (assigned to the caller, or `workflow.approvals.decide` at that scope);
+   overdue means past due and still open. A new `<module>.queue.work` permission per department
+   module, added to department and owner roles, opens work items at their scope.
+4. **Independent approvals stay.** The queue decides only its own tasks. Profile reviews (Phase 3)
+   and approvals close through their source commands, so Finance and sensitive HR decisions keep
+   their own approval, MFA and segregation checks.
+5. **Out of scope.** Named HR Manager identities stay company-wide; `core.list_capabilities` is
+   unchanged.
+
+Desktop: Company & access gets a Managers section and the command centre an Assigned work panel,
+both behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
 
 ### Phase 3 — Mobile enrollment backend (candidate and tests)
 
@@ -108,12 +163,37 @@ Done when the isolated database suite covers a wrong password and lockout, dupli
 interrupted submissions, a wrong request secret, approve/return/reject, one approved phone per
 person per app, branch scope, phone change and exit, and the combined installer stays green.
 
+**Status (11 December 2026): built, not installed.** Candidate
+`supabase/candidates/20261211090000_mobile_enrollment.sql`, edge function
+`supabase/functions/mobile-enrollment/`, PGlite suite
+`supabase/candidates/tests/mobile_enrollment.test.mjs` (90 checks, also run inside
+`combined_candidate_install.test.mjs`) and function tests
+`supabase/functions/tests/mobile_enrollment.test.mjs`. Every case above is covered and the
+combined installer is green locally. Notes for Phase 4: Employee self-service changes still
+need an aal2 session, so the app needs an MFA step or a decision before it can submit leave;
+an approved Sales phone gets the new system role `field_sales.rep`.
+
 ### Phase 4 — Employee and Sales app enrollment
 
 - Shared login → name and photo → own request status only → approved → phone sign-in, with the
   Keystore key, resubmission after return and retry after an interrupted upload.
 
 Done when the original mobile pilot cases pass on Android devices.
+
+**Status (11 December 2026): built behind a flag, not on devices.** Both apps show enrollment in
+place of password sign-in when built with `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` on Android
+(the Sales app also needs `FIELD_SALES_CANDIDATE_ENABLED=true`); with the flag off, or on the web,
+sign-in is unchanged. Shared code: `packages/jentra_platform/lib/mobile_enrollment.dart` (client
+for the `mobile-enrollment` function, controller, screens). Each app has a Kotlin channel
+(`MobileEnrollmentChannel.kt`) that keeps a non-exportable P-256 key in the Android Keystore
+(StrongBox when available) and returns a re-encoded JPEG without metadata; no new package. The
+approved session is placed on the app's existing Supabase client (`auth.setSession`), so the
+existing Employee and Field Sales APIs are used unchanged. Tests with fakes cover the shared
+login error and lockout, submission, the four status screens, resubmission, interrupted-upload
+retry (same submission id, also after a restart), sign-in and a revoked device
+(`packages/jentra_platform/test/mobile_enrollment_test.dart` and one gate test per app).
+Open: the original mobile pilot cases on real Android phones (owner); an MFA step or decision
+for Employee self-service changes (aal2); Sinhala and Tamil text for the enrollment screens.
 
 ### Phase 5 — Remaining modules
 
@@ -218,26 +298,185 @@ Supplier AP posting once is covered by the procure-to-pay slice. Findings (no ne
   period stays the outer bound. The candidate's runner covers the exemption and its refusals, and the
   suite now runs every fixture with the candidate applied. Owner to confirm the rule, including
   whether to add a forward limit (payroll has none to reuse), before the candidate is installed.
-- **LK statutory payroll candidates trip the Wave 4 payroll inventory checks.** With
-  `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures' own checks
-  fail: four more forced-RLS payroll tables than the fixtures count, and two trigger guards
-  (`statutory_rule_guard`, `statutory_set_guard`) executable by `authenticated` through the default
-  grant. The suite runs those two fixtures without the LK statutory payroll pair; those candidates stay
-  uninstalled until professional review, and the fixtures or the guards' grants need settling then.
+- **LK statutory payroll candidates tripped the Wave 4 payroll inventory checks: resolved.** With
+  `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures failed three
+  checks. `nine correction tables forced RLS` counted exactly 24 forced-RLS payroll tables (the LK
+  candidate adds four, so 28): the fixture was too strict, and now checks that every `people_payroll`
+  table forces RLS, with at least the installed 24. `trusted payroll helpers are denied to clients` and
+  `all trusted correction helpers denied` found the trigger guards `statutory_rule_guard` and
+  `statutory_set_guard` executable by `authenticated` through the default grant: a real hardening gap,
+  fixed in the candidate by revoking both from `public`, `anon` and `authenticated` (a grants-only
+  change; the statutory rules, tables and calculations are unchanged and still await professional
+  review). The suite now runs all seven fixtures with every pending candidate, the LK pair included.
 - **Goods-to-asset has no receipt or bill link.** Assets are capitalised through `assets_command`
   `opening` with an offset account and a free source reference; ownership of that reference is enforced
   once, but nothing ties it to a posted goods receipt or supplier bill. A capitalisation command that
   takes a receipt or bill line would need a new candidate.
 
+#### HR and Payroll join (14 December 2026)
+
+[`supabase/tests/hr_payroll_join_slice.test.mjs`](../../supabase/tests/hr_payroll_join_slice.test.mjs)
+runs twice on the installed state with every pending candidate: once without the LK statutory pair and
+once with it. Both pass: 268 checks per baseline, made up of the 55 join checks, the installed payroll
+fixture (72) and the corrections fixture with post-once checks (141). EPF, ETF and APIT figures are not
+judged. The join drives each step through its client command as an AAL2 user:
+
+| Step | Commands | Checked |
+|---|---|---|
+| Account link | `people_hr_command` (`link_initiate`, `link_accept`) | The employee's own account is linked |
+| Leave | `people_leave_policy_command`, `people_leave_grant_command`, `people_leave_request_command` | Self-decision refused; an independent approval against the balance version; one `leave` notification to the employee |
+| Attendance | `people_attendance_command` | Self-approval refused; independent approval; one `attendance` notification |
+| Payroll run and payslip | `people_payroll_configure`, `people_payroll_command` | The run's sources are the approved attendance and leave; self-approval refused; posts once (retry replays, a new key is refused); one `payroll` journal, two input seals, obligations 1030 equal the journal credits; one `pay` notification; the employee reads their own payslip (net 900) and not the run |
+| Branch scope | runs, payslips | Branch manager refused on the other branch; outsider refused |
+| Settlement | `people_payroll_settlement` | Overpayment refused; 900 recorded once with transfer evidence; net obligation clears to 0 |
+| Bank reconciliation | `bank_reconciliation_command` | A separate treasury user imports the statement (replay, duplicate refused) and matches the transfer exactly (rematch refused); every journal balances and the bank ledger equals the statement closing balance |
+
+Finding (no candidate): **there is no payroll bank-result file import.** The transfer is shown by
+an ordinary statement import and match. A bank result file (success or failure per employee, returned
+payments) would need a new command.
+
+#### Field Sales: order to delivery acknowledgement, invoice and receipt (14 December 2026)
+
+[`supabase/tests/field_sales_order_to_receipt_slice.test.mjs`](../../supabase/tests/field_sales_order_to_receipt_slice.test.mjs)
+runs on the installed state with every pending candidate and `enableFieldSalesModule`. It passes with
+55 checks. A field representative orders for an assigned customer through the mobile commands:
+- the price comes from the governed policy, and an arbitrary price, a discount above the ceiling or an
+  unassigned customer is refused;
+- a second representative sees neither the customer nor the request.
+
+The rest of the flow:
+1. The company approves the discount independently (the representative cannot) and gets a draft
+   canonical order.
+2. The customer accepts by email link and a separately sent code, through the real mail worker with a
+   stub provider. The order stays in draft.
+3. The company confirms only with a current credit review digest (a changed exposure needs a fresh
+   review), and the representative cannot confirm.
+4. The order is delivered in full and posts once.
+5. The customer acknowledges the delivery through its own link and code. A delivery token cannot open
+   the order response, and the acknowledgement creates no invoice or receipt.
+6. The order is invoiced and receipted through the order-to-cash commands. Each posts once; the
+   receivable equals the approved discounted total; allocation settles both items and clears the
+   credit exposure; every journal balances.
+
+The Field Sales exercises under `supabase/candidates/tests` each run right after their own candidate,
+so `combined_field_sales_staged` stays the per-candidate check, and this suite checks the final
+installed state.
+
+Finding, **new candidate** `20261214090000_field_mail_order_current_qualifier.sql`:
+- **Order confirmation mail cannot be claimed since the delivery acknowledgement install.**
+  `20261118103952_field_sales_delivery_acknowledgement` renamed `field_sales.mail_current` to
+  `mail_current_before_delivery`, but the renamed body still qualifies its parameter as
+  `mail_current.id`. PL/pgSQL resolves that qualifier against the function's current name.
+- So every `order_link` and `order_code` claim now fails with "missing FROM-clause entry for table
+  mail_current", and no order confirmation link or code can be sent on the development project.
+  Delivery messages still work.
+- The staged suite missed it because it runs the mail exercise before the delivery candidate.
+- The candidate replaces only that body; signature, security and grants are unchanged. It is not
+  installed. Owner: install it with the next development install.
+
+#### Assurance and Analytics reconciliation (14 December 2026)
+
+[`supabase/tests/assurance_analytics_reconciliation.test.mjs`](../../supabase/tests/assurance_analytics_reconciliation.test.mjs)
+runs on the installed state with every pending candidate. It passes:
+
+- **Analytics** (194 checks). The installed receivables fixture (182 checks) posts:
+  - invoices, receipts, returns and allocations;
+  - a USD settlement with an exchange gain;
+  - a receivable control mapping change.
+
+  Then, as the fixture's AAL2 user, `api.wave3_dashboard` is reconciled:
+  - AR aging totals per currency (287.66 LKR, 20 USD) equal the open-item residuals recomputed from
+    the raw allocations, with matching item counts and credit bucket;
+  - base residuals (5,987.66) equal the ledger balance of both receivable control accounts, the
+    foreign-currency gain included;
+  - base-currency cash controls show their account's ledger balance;
+  - controls whose basis is ambiguous (several bank records on one GL account, or a foreign currency
+    on a base-currency account) are flagged with their differences, not shown as reconciled.
+
+  The only ledger lines left out are the fixture's own deliberate `synthetic_control_gap`.
+- **Assurance** (436 checks). The installed fixture runs unchanged, covering:
+  - private evidence upload and the storage guards (39);
+  - independent review (26);
+  - the evidence cutoff digest (13);
+  - legal holds, placed and released by someone else (5);
+  - the A11 metrics against seeded rows (24).
+
+  CI ran it only through `supabase test db`, on the migrations alone.
+
+The isolated `storage.objects` stand-in had no unique `(bucket_id, name)` key, which Supabase storage
+has. The suite adds it, and the fixture's overwrite check then passes. **Hosted delivery evidence waits
+for Phase 6:** evidence bytes on a real project, signed download URLs and delivered reminder or digest
+mail.
+
+#### Finance and tax: first period close rehearsal (14 December 2026)
+
+[`supabase/tests/first_period_close_rehearsal.test.mjs`](../../supabase/tests/first_period_close_rehearsal.test.mjs)
+runs on the installed state with every pending candidate, on synthetic data only, and passes with 1,034
+checks. The installed read-plans fixture (1,005 checks) runs unchanged and covers:
+- soft lock;
+- a closing-rate FX revaluation, a replacement run and a linked reversal;
+- a blocked hard close that requires a current FX run;
+- a clean hard close;
+- a reopen that needs recent MFA and an independent approver;
+- trial balance, P&L and balance sheet snapshots that later postings cannot rewrite.
+
+The rehearsal (29 checks) then takes the fixture's report entity, with posted July and August activity
+and no closed period yet, through its first close:
+
+1. July soft locks, and an ordinary July posting is refused.
+2. The first hard close attempt is **blocked** and lists the real open work: no bank statement
+   coverage, four unmatched bank journals and a July-only account with no cash-flow classification.
+   July stays soft locked.
+3. Each item is resolved through its command: a dated cash-flow mapping, a July statement import and
+   one match per movement. Then July hard closes with no exceptions, and an ordinary posting is
+   refused.
+4. A July trial balance snapshot equals the July ledger and balances; a retry returns the same
+   snapshot.
+5. A reopen request is refused to its requester and approved by a second user. A late non-cash
+   adjustment posts, and July closes again; both closes stay in the history.
+6. The frozen snapshot and its evidence are unchanged, and a new snapshot differs by exactly the
+   adjustment.
+
+Close-order note for the first real close (no candidate):
+- the period moves only open → soft locked → hard locked, and back to open through an independent
+  reopen, so a soft lock cannot be undone directly;
+- bank matches carry a posting date that must fall in an open period, so a soft-locked month's
+  statements are best matched before the soft lock;
+- otherwise date the match in the next open month, which the close accepts.
+
+Owner-gated, **not installed and not rehearsed here**:
+- the opening AR/AP import reconciled with real company data and the approved trial balance;
+- the VAT, SSCL and WHT candidates (`20261121090000`–`20261121110000`);
+- the LK statutory payroll pair (`20261120090000`, `20261120100000`).
+
+All of these wait for professional review. The suites above apply them only inside the isolated
+database, as every slice does.
+
+Finding (no candidate): **receipt allocation dates against UTC.** `api.allocate_customer_receipt` refuses
+a posting date after the UTC date. The pending business-date candidate
+`20261105100000_sales_legal_entity_business_date` dates documents by the entity's business day
+(Colombo).
+- Between 00:00 and 05:30 Colombo time, a receipt dated "today" cannot be allocated on its own date.
+  The order-to-cash slice fails at its allocation step in that window (seen at 00:14 on 14 December).
+- Owner to decide whether the allocation check should follow the entity business date with the
+  candidate.
+
+The isolated suites need the pinned PGlite runtime in `build/launch-validation-runtime`, installed by
+the same `npm install` CI runs. They do not need the pgTAP download: the generated fixtures run on the
+stand-in.
+
 #### Proposed order for the remaining areas
 
 1. ~~Procurement and Inventory slice~~ (done, 11 December).
 2. ~~Projects, Service and Fixed assets "post once" suite~~ (done, 11 December; two findings above).
-3. HR and Payroll join suite on the installed Wave 4 tables, without the LK candidates.
-4. Field Sales order through delivery acknowledgement, invoice and receipt.
-5. Assurance and Analytics reconciliation suite, then hosted delivery evidence after Phase 6 creates production.
-6. Finance and tax last: opening reconciliation and first close need real company data; LK payroll and
-   tax candidates install only after professional review.
+3. ~~HR and Payroll join suite~~ (done, 14 December; with and without the LK pair).
+4. ~~Field Sales order through delivery acknowledgement, invoice and receipt~~ (done, 14 December;
+   new candidate `20261214090000_field_mail_order_current_qualifier.sql`).
+5. ~~Assurance and Analytics reconciliation suite~~ (done, 14 December); hosted delivery evidence
+   after Phase 6 creates production.
+6. Finance and tax: ~~first close rehearsal on synthetic data~~ (done, 14 December). The opening
+   reconciliation with real company data, and the LK payroll and VAT, SSCL and WHT installs, stay
+   owner-gated until professional review.
 
 ### Phase 6 — Pilot and first release
 
@@ -285,3 +524,30 @@ newest tracked migration" note removed) and blocker B3 take the new names.
   mobile order through delivery and invoice.
 - Release Admin and manager work on Windows and web, Employee and Sales on Android, to one pilot
   organization first. iPhone follows in the next phase.
+
+Prepared on 11 December 2026 (no hosted project was created or changed):
+
+- [x] Production runbook with every irreversible and paid step marked, the pending candidates of PRs
+  #44–#50 in install order, Edge functions with `verifyJwt` and secret names, schedulers for
+  `subscription-handover` and the enrollment photo purge, and the J Panel operator account:
+  [first-release-runbook.md](../release/first-release-runbook.md),
+  [install record template](../release/install-record-template.json).
+- [x] Migration rehearsal (`tools/release-rehearsal/migration-rehearsal.mjs`): tracked migrations and
+  the selected candidates on an empty PGlite database (or `--local-stack`), ledger checked for unknown,
+  missing and duplicate versions, RLS probe, JSON report. In CI with its test; 169 ledger rows with
+  the 9 pending candidates on this branch.
+- [x] Backup and restore rehearsal for a local stack (`tools/release-rehearsal/backup-restore-local.mjs`)
+  covering private bucket objects, plus the hosted procedure:
+  [backup-restore-rehearsal.md](../release/backup-restore-rehearsal.md). The two-stack run needs
+  Docker and has not been run yet.
+- [x] Pilot plan and cases with evidence slots: [pilot](../release/pilot/pilot-plan.md).
+- [x] Department acceptance checklists: [acceptance](../release/acceptance/README.md).
+- [x] Release gate: [release-gate.md](../release/release-gate.md); CI now compiles the Sales Android
+  release and the Windows build waits for it.
+- [x] Runbook B1: candidate `20261212090000_wave5_project_url.sql` reads the Wave 5 base URL from
+  each project's Vault secret `jentra_project_url` and fails closed without it; runbook step 3.7 and
+  candidate #12. Not installed; the development project needs the secret before or with it.
+- [ ] Owner: resolve runbook blockers B2–B5 (the Sales default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
+  writes).
+- [ ] Owner: run the local backup and restore rehearsal, then the runbook, the pilot, acceptance and
+  the gate.

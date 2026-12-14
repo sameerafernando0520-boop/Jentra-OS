@@ -95,7 +95,10 @@ test("Phase 5 order-to-cash slice on the installed state", async t => {
         'Head Office','HQ','Asia/Colombo','LKR',$1)`, [randomUUID()]);
       ({ tenant_id: tenant, legal_entity_id: entity, branch_id: branch } = scope);
       await system();
-      today = await value("select core.legal_entity_business_date($1,$2)::text", [tenant, entity]);
+      // The Colombo business date runs up to 5h30 ahead of UTC. Receipt allocation
+      // and supplier payments still refuse dates after the UTC date (owner decision in
+      // the Phase 5 plan), so date the slice on the earlier of the two.
+      today = await value("select least(core.legal_entity_business_date($1,$2),(clock_timestamp() at time zone 'UTC')::date)::text", [tenant, entity]);
       const by = ids.seller;
       await db.query("insert into core.memberships(id,tenant_id,user_id,status) values($1,$2,$3,'active')",
         [ids.approverMembership, tenant, ids.approver]);

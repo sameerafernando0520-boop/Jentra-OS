@@ -33,7 +33,9 @@ do $setup$ declare schedule_key text;v1 text;v2 text;schedule_id uuid;v1_id uuid
  insert into intelligence_control.edge_authorities(runtime_id,enabled,expires_at,schedule_secret_id,schedule_secret_hash,publishable_key)
   values(runtime,true,statement_timestamp()+interval '24 hours',schedule_id,encode(extensions.digest(schedule_key,'sha256'),'hex'),public_key);
  insert into intelligence_control.edge_key_refs values(runtime,'w5/runtime/20261008/delivery/v1',v1_id),(runtime,'w5/runtime/20261008/delivery/v2',v2_id);
- insert into intelligence_control.integration_hosts(hostname) values('xpdoufauvrbdmxgngetv.supabase.co') on conflict do nothing;
+ -- The receiver host is this project's own, from the Vault secret jentra_project_url.
+ insert into intelligence_control.integration_hosts(hostname)
+  values(split_part(intelligence_control.wave5_project_url(),'/',3)) on conflict do nothing;
  -- Register subscriptions through the authenticated MFA API afterwards. The
  -- worker discovers only committed events created after each registration.
  scheduled_ids:=array[
@@ -49,6 +51,16 @@ select is((select cardinality(job_ids) from intelligence_control.edge_authoritie
 select is((select count(*) from intelligence_control.edge_key_refs where runtime_id='778237e3-3d4e-4871-8cc9-e08b07b989c7'),2::bigint,'Only v1/v2 HMAC references are registered');
 select ok((select expires_at=issued_at+interval '24 hours' from intelligence_control.edge_authorities where runtime_id='778237e3-3d4e-4871-8cc9-e08b07b989c7'),'New authority is bounded to exactly 24 hours');
 select is((select count(*) from intelligence_control.integration_subscriptions where tenant_id='babe6c86-a764-4d3a-80a3-952a7c096c2c'),0::bigint,'Setup cannot register a human integration or send an event');
+-- The schedule request goes to the configured project only, and nowhere without it.
+create temporary table edge_schedule_request as select intelligence_control.edge_schedule_tick('health') id;
+select is((select url from net.http_request_queue where id=(select id from edge_schedule_request)),
+ (select decrypted_secret from vault.decrypted_secrets where name='jentra_project_url')||'/functions/v1/wave5-runtime/schedule',
+ 'Schedule request targets the configured project URL');
+delete from vault.secrets where name='jentra_project_url';
+select throws_ok($$select intelligence_control.edge_schedule_tick('health')$$,'55000','PROJECT_URL_UNAVAILABLE',
+ 'Without a configured project URL the scheduler queues nothing');
+select is((select count(*) from net.http_request_queue where url like '%/functions/v1/wave5-runtime/schedule'),1::bigint,
+ 'Only the configured schedule request was queued');
 select cron.schedule('w5-rollback-only-protected-job','* * * * *','select 1');
 -- Reviewed stop: disables only this authority and its three recorded jobs.
 
