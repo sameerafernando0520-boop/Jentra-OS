@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jentra_employee/src/data/employee_gateway.dart';
 import 'package:jentra_employee/src/data/employee_self_service.dart';
 import 'package:jentra_employee/src/employee_self_service_controller.dart';
 import 'package:jentra_employee/src/l10n/employee_strings.dart';
@@ -210,6 +211,60 @@ void leaveRangeUiTests() {
     expect(payload['start_date'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
     expect(payload['end_date'], payload['start_date']);
     selfUuid(gateway.sent!['p_request_id']);
+    expect(c.confirmed, isTrue);
+  });
+
+  // Runbook B5: an enrolled phone signs in at AAL1, so the first leave request
+  // is refused until the authenticator step. The request stays filled in and a
+  // retry after verification is sent.
+  testWidgets('a leave request refused for MFA keeps the form and retries', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gateway = SelfGateway()
+      ..onCommand = (_, _, _) async => throw const EmployeeFailure(
+        'MFA_REQUIRED',
+        'Verify your authenticator to use this employee service.',
+      );
+    final c = controller(gateway);
+    await c.load(EmployeeService.leavePolicies);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: employeeTheme(Brightness.light),
+        supportedLocales: const [Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: EmployeeLeaveRequestScreen(controller: c),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('employee-leave-range')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('employee-leave-range')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Family travel');
+    final send = find.text(const EmployeeStrings('en')('requestSend'));
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(gateway.sends, 1);
+    expect(c.actionError?.code, 'MFA_REQUIRED');
+    expect(c.confirmed, isFalse);
+    expect(find.text('Family travel'), findsOneWidget);
+
+    // After the authenticator step the saved request is sent again with the
+    // same IDs, so it cannot be applied twice.
+    final firstRequestId = gateway.sent!['p_request_id'];
+    gateway.onCommand = null;
+    final check = find.text(const EmployeeStrings('en')('serviceCheck'));
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(gateway.sends, 2);
+    expect(gateway.sent!['p_request_id'], firstRequestId);
+    expect(c.actionError, isNull);
+    expect(c.pending, isNull);
     expect(c.confirmed, isTrue);
   });
 

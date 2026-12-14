@@ -547,7 +547,8 @@ Prepared on 11 December 2026 (no hosted project was created or changed):
 - [x] Runbook B1: candidate `20261212090000_wave5_project_url.sql` reads the Wave 5 base URL from
   each project's Vault secret `jentra_project_url` and fails closed without it; runbook step 3.7 and
   candidate #12. Not installed; the development project needs the secret before or with it.
-- [ ] Owner: resolve runbook blockers B2–B5 (the Sales default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
-  writes).
+- [x] Owner: resolve runbook blockers B2–B5 (the Sales default URL, the business-date rule against payroll, a production Sales identity, AAL2 for Employee
+  writes). B3 and B5 were decided on 2026-12-14: candidate 12 approved as built, and Employee writes use the
+  app's authenticator step.
 - [ ] Owner: run the local backup and restore rehearsal, then the runbook, the pilot, acceptance and
   the gate.

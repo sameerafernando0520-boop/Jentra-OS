@@ -234,6 +234,12 @@ export async function exercise(db,checks){
  const subject=async(user,session,permission='people.self.view')=>{await claims(user,'aal1',session);
   return scalar('select employee_self.require_subject($1,$2,$3,$4)',[t,e,A,permission]);};
  check('the existing Employee self-service API resolves the enrolled person',(await subject(id1.user,id1.session))===ids.e1);
+ // Runbook B5: an enrolled phone signs in at AAL1. Self-service changes need the app's
+ // authenticator step, which upgrades the same Auth session to AAL2.
+ const change=async(aal)=>{await claims(id1.user,aal,id1.session);
+  return scalar('select employee_self.require_subject($1,$2,$3,$4,true)',[t,e,A,'people.leave.self.manage']);};
+ await reject('an enrolled phone needs the authenticator step before a leave request','42501',()=>change('aal1'),'EMPLOYEE_MFA_REQUIRED');
+ check('after the authenticator step the same phone session can request leave',(await change('aal2'))===ids.e1);
  await reject('the identity cannot use another branch','42501',async()=>{await claims(id1.user,'aal1',id1.session);await scalar('select people.require_access($1,$2,$3,$4)',[t,e,B,'people.self.view']);},'EMPLOYEE_SELF_SCOPE_DENIED');
  await reject('the identity cannot use staff People permissions','42501',async()=>{await claims(id1.user,'aal1',id1.session);await scalar('select people.require_access($1,$2,$3,$4)',[t,e,A,'people.employees.view']);},'EMPLOYEE_SELF_SCOPE_DENIED');
  await reject('the identity cannot review enrollment','42501',()=>queue(id1.user),'ENROLLMENT_SESSION_REQUIRED');
