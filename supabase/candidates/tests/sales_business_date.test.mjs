@@ -96,6 +96,7 @@ export async function exerciseBusinessDate(db, checks, context, zone, postingDat
    request_id,command_id,correlation_id,created_by) values($1,$2,$3,$4,'sales_invoice',$5,$6,$7,$7,1,1,1,$8,$9,$10,$11,$12,$11,$13)`,
    [...scope, order.customer_id, randomUUID(), reference, order.currency_code, past, dueDate, journal, journalRequest, journalCommand, ownerId]);
  }
+ await exercisePayrollDates({db, check, deny, value, scope, ownerId, document, journalLines, postingDate, future});
  await db.query('select finance.flow_refresh_credit($1)', [document]);
  check('credit refresh classifies yesterday as overdue and local today as due', await value(`select due_exposure=2 and overdue_exposure=1
   from sales.customer_credit_exposures where tenant_id=$1 and legal_entity_id=$2 and branch_id=$3 and customer_id=$4`, [...scope, order.customer_id]));
@@ -157,4 +158,84 @@ export async function exerciseBusinessDate(db, checks, context, zone, postingDat
   and exists(select 1 from finance.journal_entries where source_id=$4 and source_type='delivery.stock' and posting_date=$5::date)
   and not exists(select 1 from inventory.stock_movements where source_id=$6)`,
   [stockBalance, expiredLot, localTodayLot, todayDelivery.id, postingDate, expiredDelivery.id]));
+}
+
+// Installed payroll dates its run, correction and correction-settlement journals
+// ahead of today. Only those source types, naming the payroll record they post
+// from on the dates payroll enforces, pass the business-date rule.
+async function exercisePayrollDates({db, check, deny, value, scope, ownerId, document, journalLines, postingDate, future}) {
+ const [tenantId, entityId, branchId] = scope;
+ const post = (type, source, date, lines = journalLines) => value('select finance.flow_post_journal($1,$2,$3,$4,$5,$6)',
+  [{...document, document_date:date}, JSON.stringify(lines), type, source, randomUUID(), randomUUID()]);
+ const refuse = (label, type, source, date, lines) => deny(label, '22023', 'FUTURE_POSTING_DATE', () => post(type, source, date, lines));
+ const day = offset => value('select ($1::date+$2::integer)::text', [postingDate, offset]);
+ await db.exec('reset role');
+ if (!await value("select to_regclass('people_payroll.runs') is not null")) {
+  await refuse('a payroll source type is refused ahead of the business date on a baseline without payroll', 'payroll', randomUUID(), future);
+  return;
+ }
+ const later = await day(2), farAhead = await day(4000);
+ await db.exec('set local session_replication_role=replica');
+ const run = async (date, status) => {
+  const id = randomUUID();
+  await db.query(`insert into people_payroll.runs(id,tenant_id,legal_entity_id,branch_id,name,start_date,end_date_exclusive,posting_date,
+   currency_code,status,created_by) values($1,$2,$3,$4,'Synthetic dated run',$5::date-30,$5::date,$5,$6,$7,$8)`,
+   [id, ...scope, date, document.currency_code, status, ownerId]);
+  return id;
+ };
+ const correction = async (date, status) => {
+  const id = randomUUID();
+  await db.query(`insert into people_payroll.corrections(id,tenant_id,legal_entity_id,branch_id,original_calculation_id,employee_id,
+   original_run_id,chain_version,posting_date,currency_code,status,digest,before_calculation,after_calculation,difference,prepared_by,reason)
+   values($1,$2,$3,$4,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),1,$5,$6,$7,repeat('a',64),'{}','{}','{}',$8,'Synthetic correction')`,
+   [id, ...scope, date, document.currency_code, status, ownerId]);
+  return id;
+ };
+ const approvedRun = await run(future, 'approved'), postedRun = await run(future, 'posted'), draftRun = await run(future, 'draft');
+ const distantRun = await run(farAhead, 'approved');
+ const approvedCorrection = await correction(future, 'approved'), postedCorrection = await correction(future, 'posted');
+ const laterCorrection = await correction(later, 'posted');
+ const balance = randomUUID(), foreignBalance = randomUUID(), settlement = randomUUID();
+ for (const [id, owner] of [[balance, postedCorrection], [foreignBalance, laterCorrection]]) {
+  await db.query(`insert into people_payroll.correction_balances(id,tenant_id,legal_entity_id,branch_id,correction_id,employee_id,kind,
+   account_id,currency_code,amount) values($1,$2,$3,$4,$5,gen_random_uuid(),'net',$6,$7,2)`,
+   [id, ...scope, owner, journalLines[0].account_id, document.currency_code]);
+ }
+ await db.query(`insert into people_payroll.correction_settlements(id,tenant_id,legal_entity_id,branch_id,correction_id,bank_id,bank_account_id,
+  bank_version,currency_code,posting_date,direction,evidence_reference,reason,journal_id,recorded_by)
+  values($1,$2,$3,$4,$5,gen_random_uuid(),$6,1,$7,$8,'pay','DATE-SETTLEMENT','Synthetic settlement',gen_random_uuid(),$9)`,
+  [settlement, ...scope, laterCorrection, journalLines[1].account_id, document.currency_code, later, ownerId]);
+ await db.exec('set local session_replication_role=origin');
+ const settlementLines = (source, line) => [{...journalLines[0], source_line_id:line}, {...journalLines[1], source_line_id:source}];
+ const posted = async (label, type, source, date, lines) => {
+  const id = await post(type, source, date, lines);
+  check(label, await value(`select status='posted' and posting_date=$2::date and source_type=$3
+   from finance.journal_entries where id=$1`, [id, date, type]));
+ };
+ await posted('payroll run journal posts ahead of the business date on its approved pay date', 'payroll', approvedRun, future);
+ await posted('payroll run reversal posts ahead of the business date on the posted run date', 'payroll_reverse', postedRun, future);
+ await posted('payroll correction posts ahead of the business date on its approved date', 'payroll_correction', approvedCorrection, future);
+ await posted('payroll correction reversal posts ahead of the business date no earlier than the correction', 'payroll_correction_reverse', postedCorrection, future);
+ const newSettlement = randomUUID();
+ await posted('payroll correction settlement posts ahead of the business date against that correction\'s balances',
+  'payroll_correction_settlement', newSettlement, future, settlementLines(newSettlement, balance));
+ await posted('payroll correction settlement reversal posts ahead of the business date no earlier than the settlement',
+  'payroll_correction_settlement_reverse', settlement, later);
+ await refuse('payroll run journal dated past its approved pay date is refused', 'payroll', approvedRun, later);
+ await refuse('payroll run journal naming no payroll run is refused', 'payroll', randomUUID(), future);
+ await refuse('payroll run journal for a run not yet approved is refused', 'payroll', draftRun, future);
+ await refuse('payroll run reversal for a run not yet posted is refused', 'payroll_reverse', approvedRun, future);
+ await refuse('payroll correction reversal dated before the correction is refused', 'payroll_correction_reverse', laterCorrection, future);
+ await refuse('payroll correction settlement before the correction date is refused', 'payroll_correction_settlement',
+  newSettlement, future, settlementLines(newSettlement, foreignBalance));
+ const mixed = randomUUID();
+ await refuse('payroll correction settlement with a line outside that correction is refused', 'payroll_correction_settlement',
+  mixed, later, [...settlementLines(mixed, foreignBalance), {...journalLines[0], amount:'0', base_amount:'0', source_line_id:balance}]);
+ await refuse('payroll correction settlement reusing a recorded settlement id is refused', 'payroll_correction_settlement',
+  settlement, later, settlementLines(settlement, foreignBalance));
+ await refuse('payroll correction settlement reversal dated before the settlement is refused', 'payroll_correction_settlement_reverse', settlement, future);
+ await refuse('payroll run cash settlement keeps the business-date rule', 'payroll_settlement', approvedRun, future);
+ await refuse('a non-payroll source naming a payroll run keeps the business-date rule', 'sales_invoice', approvedRun, future);
+ await deny('payroll run journal on an approved pay date outside every open period is refused', '55000', 'PERIOD_CLOSED',
+  () => post('payroll', distantRun, farAhead));
 }

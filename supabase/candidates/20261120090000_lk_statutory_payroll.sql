@@ -529,7 +529,8 @@ do $$declare f text;begin
  foreach f in array array[
   'people_payroll.statutory_kind_valid(text,text)','people_payroll.statutory_bands_valid(jsonb)',
   'people_payroll.statutory_blocked(text)','people_payroll.statutory_line(jsonb,numeric,numeric,numeric)',
-  'people_payroll.statutory_set_payload(people_payroll.statutory_rule_sets)'] loop
+  'people_payroll.statutory_set_payload(people_payroll.statutory_rule_sets)',
+  'people_payroll.statutory_rule_guard()','people_payroll.statutory_set_guard()'] loop
   execute format('revoke all on function %s from public,anon,authenticated',f);
  end loop;
 end $$;

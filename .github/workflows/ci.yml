@@ -119,6 +119,13 @@ jobs:
           supabase/tests/combined_candidate_install.test.mjs
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
+          supabase/tests/order_to_cash_slice.test.mjs
+          supabase/tests/procure_to_pay_slice.test.mjs
+          supabase/tests/projects_service_assets_post_once.test.mjs
+          supabase/tests/hr_payroll_join_slice.test.mjs
+          supabase/tests/field_sales_order_to_receipt_slice.test.mjs
+          supabase/tests/assurance_analytics_reconciliation.test.mjs
+          supabase/tests/first_period_close_rehearsal.test.mjs
           supabase/tests/wave5_project_url.test.mjs
 
       - name: Rehearse the first production migration and the backup fixture
