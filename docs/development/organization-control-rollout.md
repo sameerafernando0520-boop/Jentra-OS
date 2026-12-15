@@ -120,7 +120,8 @@ node supabase/tests/combined_candidate_pgtap.test.mjs
 node supabase/tests/department_branch_scope.test.mjs
 ```
 
-`20261202090000_department_branch_scope.sql` (Phase 2, not installed) adds
+`20261202090000_department_branch_scope.sql` (Phase 2, installed on the development
+project on 15 December 2026 as `20261214233629`) adds
 branch-scoped manager appointments and the action queue. Its desktop screens,
 the Managers section in Company & access and Department accounts and the
 Assigned work panel in the command centre, appear only with the candidate flag.

@@ -69,9 +69,10 @@ assigned work opens.
 - [x] Merge `346ce29d` (opening AR/AP import, accounting cutover rehearsal).
 - [x] Correct stale "not installed" notes (Employee README, `supabase/config.toml` expense functions).
 - [ ] Owner: retire local `main` (`db3983c0`) and never run database commands from it.
-- [ ] Owner: install `20261201120000_identity_tables_force_rls.sql` on the development project (no
-  behaviour change; the tables' owner bypasses RLS), copy it into `supabase/migrations/`, then drop
-  the four-table exceptions in the wave 4 and wave 5 security suites.
+- [x] Owner: install `20261201120000_identity_tables_force_rls.sql` on the development project (no
+  behaviour change; the tables' owner bypasses RLS) and copy it into `supabase/migrations/`
+  (installed 15 December 2026 as `20261214233353`).
+- [ ] Drop the four-table exceptions in the wave 4 and wave 5 security suites.
 
 Done when CI is green and `supabase migration list` against the hosted project shows no unknown
 versions.
@@ -104,8 +105,8 @@ Done when each walkthrough has an evidence record.
 - [x] Finance and sensitive HR decisions keep their existing independent approvals.
 - [x] Desktop: Managers section (Company & access, Department accounts) and Assigned work panel
   (command centre), behind `JENTRA_ORGANIZATION_CONTROL_CANDIDATE`.
-- [ ] Owner: install the candidate on the development project and copy it into
-  `supabase/migrations/` (installing is a separate decision).
+- [x] Owner: install the candidate on the development project and copy it into
+  `supabase/migrations/` (installed 15 December 2026 as `20261214233629`).
 
 Done when a test shows that an HR manager of branch A cannot see or decide branch B work.
 `supabase/tests/department_branch_scope.test.mjs` shows it (72 assertions, also run by the
@@ -163,7 +164,9 @@ Done when the isolated database suite covers a wrong password and lockout, dupli
 interrupted submissions, a wrong request secret, approve/return/reject, one approved phone per
 person per app, branch scope, phone change and exit, and the combined installer stays green.
 
-**Status (11 December 2026): built, not installed.** Candidate
+**Status (15 December 2026): candidate installed on the development project as
+`20261214234100`; the `mobile-enrollment` edge function and the photo purge scheduler are not
+deployed yet.** Candidate
 `supabase/candidates/20261211090000_mobile_enrollment.sql`, edge function
 `supabase/functions/mobile-enrollment/`, PGlite suite
 `supabase/candidates/tests/mobile_enrollment.test.mjs` (90 checks, also run inside
@@ -217,7 +220,7 @@ Prefixes: `M` = [`supabase/migrations/`](../../supabase/migrations/) (installed)
 | Area | Exists | Still needed for acceptance | Blocked on |
 |---|---|---|---|
 | HR and Payroll | M `wave4_calendar_*`, `wave4_attendance_intervals`, `wave4_leave_ledger`, `wave4_synthetic_payroll`, `wave4_payroll_corrections`, `employee_*`, `people_*`; C `lk_statutory_payroll`, `lk_statutory_returns`; F `employee-push-dispatch`, `people-private-documents`, `people-private-purge`; D `people/`; Employee app (leave, attendance, payslips, notifications); T `wave4_{leave,attendance,payroll,payroll_corrections,private_hr}_installed_test.sql`, `people_leave_range.test.mjs`, `C/tests/lk_statutory_*_test.sql` | One isolated suite joining leave → attendance → payroll run → payslip → Employee notification on the installed state; bank result import tested with a real bank file layout | EPF, ETF, APIT, corrections and filing exports: professional review, then the LK candidates install |
-| CRM, Sales and Field Sales | M wave 3 CRM, quotation, order/credit/reservation, `complete_delivery_receivables`, `inventory_reservation_release`, `field_*`; C `sales_legal_entity_business_date`; F `field-sales-mail`; D `crm/`, `sales/`, `reservations/`, `receivables/`, gateway [`supabase_lead_to_cash_gateway.dart`](../../packages/jentra_platform/lib/src/supabase_lead_to_cash_gateway.dart); Sales app; T `wave3_lead_to_cash_foundation_test.sql`, `wave3_finance_receivables_installed_test.sql`, `C/tests/field_*.test.mjs`, `combined_field_sales_staged.test.mjs`, [`order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) | Office order to cash: done (slice below). Mobile: assigned customers, price policies, discount ceilings and credit review are tested per command (`field_sales_governance`, `field_progression`); still one suite from a Field Sales order through delivery acknowledgement, invoice and receipt | Nothing |
+| CRM, Sales and Field Sales | M wave 3 CRM, quotation, order/credit/reservation, `complete_delivery_receivables`, `inventory_reservation_release`, `field_*`; M `sales_legal_entity_business_date` (installed 15 December 2026); F `field-sales-mail`; D `crm/`, `sales/`, `reservations/`, `receivables/`, gateway [`supabase_lead_to_cash_gateway.dart`](../../packages/jentra_platform/lib/src/supabase_lead_to_cash_gateway.dart); Sales app; T `wave3_lead_to_cash_foundation_test.sql`, `wave3_finance_receivables_installed_test.sql`, `C/tests/field_*.test.mjs`, `combined_field_sales_staged.test.mjs`, [`order_to_cash_slice.test.mjs`](../../supabase/tests/order_to_cash_slice.test.mjs) | Office order to cash: done (slice below). Mobile: assigned customers, price policies, discount ceilings and credit review are tested per command (`field_sales_governance`, `field_progression`); still one suite from a Field Sales order through delivery acknowledgement, invoice and receipt | Nothing |
 | Procurement and Inventory | M `procurement_*` (requisition → sourcing → PO → goods receipt → supplier bill → settlement → purchase return), `payable_allocation_corrections`, `inventory_transfers`, `inventory_stock_counts`, `wave3_count_partitions`, `inventory_landed_value`, `wave3_landed_extensions`, `inventory_valuation_reports`, `wave3_negative_stock_policy`, `wave3_grni_control_reconciliation`; D `procurement/`, `inventory_transfer/`, `stock_count/`, `inventory_valuation/`, `landed_value/`, `negative_stock/`; T `wave3_{procurement,goods_receipts,inventory_transfers,inventory_valuation,landed_*,count_partitions,control_procurement}_test.sql` | Done: [procure-to-pay slice](#second-slice-procure-to-pay-and-inventory-11-december-2026) | Nothing |
 | Finance and tax | M `manual_journals`, `ar_ap_control_reconciliation`, `bank_reconciliation`, `wave3_period_governance`, `wave3_financial_statements`, `wave3_budgets`, `wave3_tax_control_reconciliation`, `wave3_close_control_review`, `wave3_governed_report_exports`; C `finance_opening_import`, `finance_opening_reversal`, `lk_vat_workpaper`, `lk_sscl_workpaper`, `lk_wht_schedule`; D `finance/`, `finance_opening/`, `close_review/`, `period_fx/`, `financial_statements/`, `report_export/`, `bank_reconciliation/`; T `wave3_{period,close_review,financial_statements,bank,tax_*,report_exports}_test.sql`, `C/tests/finance_opening_*.test.mjs`, [`tools/accounting-cutover/rehearse.mjs`](../../tools/accounting-cutover/rehearse.mjs) | Opening AR/AP reconciled with an approved trial balance, ageing, bank, stock and assets; snapshot totals with paged drill-through above report limits | First close, FX, tax and reports at real volume need real company data; VAT, SSCL and WHT need professional approval |
 | Projects, Service and Fixed assets | M `wave4_projects_time`, `wave4_project_expenses_billing`, `project_milestones`, `wave4_project_expense_evidence`, `wave4_service`, `service_asset_equipment`, `wave4_fixed_assets`, `wave4_*_payroll_impacts`; F `expense-private-documents`, `expense-private-purge`; D `projects/`, `service/`, `assets/`; T `wave4_{projects,project_finance,milestones,service,assets,asset_equipment,expense_evidence}_installed_test.sql` | Done: [post-once suite](#projects-service-and-fixed-assets-post-once-11-december-2026); still open: a receipt or bill linked capitalisation; payroll pay dates against the business-date candidate resolved in the candidate, pending owner review | Owner review of the payroll business-date exemption |
@@ -362,7 +365,8 @@ The Field Sales exercises under `supabase/candidates/tests` each run right after
 so `combined_field_sales_staged` stays the per-candidate check, and this suite checks the final
 installed state.
 
-Finding, **new candidate** `20261214090000_field_mail_order_current_qualifier.sql`:
+Finding, **new candidate** `20261214090000_field_mail_order_current_qualifier.sql` (installed on the
+development project on 15 December 2026 as `20261215032432`):
 - **Order confirmation mail cannot be claimed since the delivery acknowledgement install.**
   `20261118103952_field_sales_delivery_acknowledgement` renamed `field_sales.mail_current` to
   `mail_current_before_delivery`, but the renamed body still qualifies its parameter as
