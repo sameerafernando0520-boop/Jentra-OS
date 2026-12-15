@@ -72,7 +72,7 @@ assigned work opens.
 - [x] Owner: install `20261201120000_identity_tables_force_rls.sql` on the development project (no
   behaviour change; the tables' owner bypasses RLS) and copy it into `supabase/migrations/`
   (installed 15 December 2026 as `20261214233353`).
-- [ ] Drop the four-table exceptions in the wave 4 and wave 5 security suites.
+- [x] Drop the four-table exceptions in the wave 4 and wave 5 security suites (16 December 2026).
 
 Done when CI is green and `supabase migration list` against the hosted project shows no unknown
 versions.
