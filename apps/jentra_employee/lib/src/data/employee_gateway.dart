@@ -170,7 +170,7 @@ EmployeeFailure employeeFailure(Object error) {
     'SELF_LINK_REQUIRED' =>
       'HR must propose an exact account link before self service is available.',
     'PERMISSION_DENIED' => 'HR access is missing or has changed. Ask HR to check your existing account permissions.',
-    'MFA_REQUIRED' => 'Your organization requires verified MFA. Complete it through your supported Jentra sign-in flow.',
+    'MFA_REQUIRED' => 'This needs a code from your authenticator app. Complete the authenticator step at the top of the screen to continue.',
     'AUTHENTICATION_REQUIRED' || 'SESSION_CHANGED' =>
       'Your session changed. Sign in and select your workspace again.',
     'FEATURE_NOT_ENTITLED' =>

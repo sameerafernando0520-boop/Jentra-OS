@@ -252,6 +252,11 @@ void leaveRangeUiTests() {
     expect(c.actionError?.code, 'MFA_REQUIRED');
     expect(c.confirmed, isFalse);
     expect(find.text('Family travel'), findsOneWidget);
+    // The refusal points to the authenticator step shown on this screen, not
+    // to some other sign-in flow.
+    final mfaText = const EmployeeStrings('en')('failureMfa');
+    expect(mfaText, contains('authenticator step'));
+    expect(find.text(mfaText), findsOneWidget);
 
     // After the authenticator step the saved request is sent again with the
     // same IDs, so it cannot be applied twice.

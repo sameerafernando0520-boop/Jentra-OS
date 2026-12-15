@@ -106,7 +106,7 @@ class EmployeeStrings {
     'failureLogout': 'Protected session removal could not be verified. Keep the app locked and retry sign-out.',
     'failureStorage': 'Protected account storage is unavailable. Unlock your device and retry.',
     'failureLease': 'Private access expired or the device clock changed. Reconnect to verify your employee access.',
-    'failureMfa': 'Your organization requires verified MFA. Complete your supported Jentra sign-in flow.',
+    'failureMfa': 'This needs a code from your authenticator app. Complete the authenticator step at the top of the screen to continue.',
     'failureChanged':
         'This record changed or expired. Refresh before trying again.',
     'failureValidation':
@@ -264,7 +264,7 @@ class EmployeeStrings {
     'failureStorage':
         'ආරක්ෂිත ගිණුම් ගබඩාව ලබාගත නොහැක. උපාංගය අගුළු හැර නැවත උත්සාහ කරන්න.',
     'failureLease': 'පුද්ගලික ප්‍රවේශ කාලය අවසන් හෝ උපාංග වේලාව වෙනස් වී ඇත. සේවක ප්‍රවේශය තහවුරු කිරීමට නැවත සම්බන්ධ වන්න.',
-    'failureMfa': 'ඔබගේ ආයතනය MFA තහවුරු කිරීම ඉල්ලයි. සහාය දක්වන Jentra පිවිසුම් ක්‍රියාවලිය සම්පූර්ණ කරන්න.',
+    'failureMfa': 'මේ සඳහා ඔබේ සත්‍යාපක යෙදුමෙන් කේතයක් අවශ්‍යයි. ඉදිරියට යාමට තිරයේ ඉහළ ඇති සත්‍යාපක පියවර සම්පූර්ණ කරන්න.',
     'failureChanged': 'මෙම වාර්තාව වෙනස් වී ඇත හෝ කල් ඉකුත් වී ඇත. නැවත උත්සාහ කිරීමට පෙර යාවත්කාලීන කරන්න.',
     'failureValidation':
         'ක්ෂේත්‍ර සීමා, සේවා ස්ථානය සහ වාර්තාවේ තත්ත්වය පරීක්ෂා කරන්න.',
@@ -419,7 +419,7 @@ class EmployeeStrings {
     'failureLogout': 'பாதுகாக்கப்பட்ட அமர்வு நீக்கத்தை உறுதிசெய்ய முடியவில்லை. செயலியைப் பூட்டி வைத்து வெளியேற மீண்டும் முயலவும்.',
     'failureStorage': 'பாதுகாக்கப்பட்ட கணக்கு சேமிப்பு கிடைக்கவில்லை. சாதனத்தைத் திறந்து மீண்டும் முயலவும்.',
     'failureLease': 'தனிப்பட்ட அணுகல் காலாவதியானது அல்லது சாதன நேரம் மாறியது. பணியாளர் அணுகலை உறுதிசெய்ய மீண்டும் இணைக்கவும்.',
-    'failureMfa': 'உங்கள் நிறுவனம் MFA சரிபார்ப்பைக் கோருகிறது. ஆதரிக்கப்படும் Jentra உள்நுழைவை முடிக்கவும்.',
+    'failureMfa': 'இதற்கு உங்கள் அங்கீகாரச் செயலியிலிருந்து ஒரு குறியீடு தேவை. தொடர, திரையின் மேலே உள்ள அங்கீகாரப் படியை முடிக்கவும்.',
     'failureChanged': 'இந்தப் பதிவு மாறியது அல்லது காலாவதியானது. மீண்டும் முயல்வதற்கு முன் புதுப்பிக்கவும்.',
     'failureValidation': 'புல வரம்புகள், பணியிடம் மற்றும் தற்போதைய பதிவின் நிலையைச் சரிபார்க்கவும்.',
     'failureService': 'இந்தப் பணியாளர் சேவை கிடைக்கவில்லை. இணைப்பைச் சரிபார்த்து புதுப்பிக்கவும்.',
