@@ -5,8 +5,8 @@ begin;
 set local lock_timeout='3s';
 set local statement_timeout='90s';
 -- The local-only runner inlines these candidates before staging the suite.
-\ir ../20261121090000_lk_vat_workpaper.sql
-\ir ../20261121110000_lk_wht_schedule.sql
+\ir ../20261215092000_lk_vat_workpaper.sql
+\ir ../20261215094000_lk_wht_schedule.sql
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public,pg_catalog;
 select no_plan();

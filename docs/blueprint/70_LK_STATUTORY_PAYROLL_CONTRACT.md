@@ -1,7 +1,7 @@
 # 70 — Sri Lanka statutory payroll (EPF, ETF, APIT Table 01)
 
 2026-11-20. Candidate contract, part A of the statutory payroll slice.
-Candidate: `supabase/candidates/20261120090000_lk_statutory_payroll.sql` (not installed
+Candidate: `supabase/candidates/20261215090000_lk_statutory_payroll.sql` (not installed
 anywhere). Builds on the payroll engine in
 [53_WAVE4_SYNTHETIC_PAYROLL_CONTRACT.md](53_WAVE4_SYNTHETIC_PAYROLL_CONTRACT.md).
 
@@ -119,7 +119,7 @@ after insert; the only state changes are pending → approved → retired.
   state error.
 
 ## Part C — monthly returns
-- Candidate `supabase/candidates/20261120100000_lk_statutory_returns.sql` adds
+- Candidate `supabase/candidates/20261215091000_lk_statutory_returns.sql` adds
   `api.people_payroll_statutory_return(month, kind)` for `epf`, `etf` or `apit`.
   - It sums the posted, approved revisions of runs that start in the calendar month.
     Reversed and cancelled runs are left out.

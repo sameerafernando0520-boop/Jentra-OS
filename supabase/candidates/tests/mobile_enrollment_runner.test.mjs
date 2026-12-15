@@ -1,4 +1,4 @@
-// Applies the tracked migrations and every pending candidate in order, then
+// Applies the tracked migrations (the installed mobile enrollment copy among them) and every pending candidate in order, then
 // runs the mobile enrollment exercise in a rolled-back transaction.
 // No hosted database, credentials or account is touched.
 import test from 'node:test';
@@ -7,8 +7,8 @@ import {allowLegacySelfServiceFixtures,applySqlFiles,openIsolatedDatabase,pendin
 import {exercise} from './mobile_enrollment.test.mjs';
 
 test('mobile enrollment: shared login, submissions, review, branch scope, sign-in and revocation',async()=>{
- const {migrations,candidates,tracked,pending}=await pendingInstall();
- assert.ok(pending.includes('20261211090000_mobile_enrollment.sql'),'The mobile enrollment candidate is pending.');
+ const {migrations,candidates,tracked,pending,installed}=await pendingInstall();
+ assert.ok(installed.includes('20261211090000_mobile_enrollment.sql'),'The mobile enrollment candidate is installed.');
  const db=await openIsolatedDatabase();
  try{
   await applySqlFiles(db,[...tracked.map(name=>[name,migrations]),...pending.map(name=>[name,candidates])]);

@@ -20,7 +20,7 @@ import test from "node:test";
 import { allowLegacySelfServiceFixtures, applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
 import { tapStub } from "./wave4_tap_stub.mjs";
 
-const lkStatutoryPayroll = ["20261120090000_lk_statutory_payroll.sql", "20261120100000_lk_statutory_returns.sql"];
+const lkStatutoryPayroll = ["20261215090000_lk_statutory_payroll.sql", "20261215091000_lk_statutory_returns.sql"];
 
 const ids = "pg_temp.wid('tenant'),pg_temp.wid('entity'),pg_temp.wid('branch')";
 const key = k => `pg_temp.wid('${k}'),pg_temp.wid('${k}'),now()`;

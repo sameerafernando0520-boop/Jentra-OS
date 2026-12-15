@@ -94,6 +94,6 @@ test("a ledger export is checked against every tracked migration, the scheduler 
   assert.equal((await checkLedgerExport(rows)).ok, true);
   const stray = await checkLedgerExport([...rows, { version: "20991231000000", name: "unknown" }]);
   assert.deepEqual(stray.unknown, ["20991231000000_unknown"]);
-  const short = await checkLedgerExport(rows, ["20261201120000_identity_tables_force_rls.sql"]);
-  assert.deepEqual(short.missing, ["20261201120000_identity_tables_force_rls.sql"]);
+  const short = await checkLedgerExport(rows, ["20261215090000_lk_statutory_payroll.sql"]);
+  assert.deepEqual(short.missing, ["20261215090000_lk_statutory_payroll.sql"]);
 });

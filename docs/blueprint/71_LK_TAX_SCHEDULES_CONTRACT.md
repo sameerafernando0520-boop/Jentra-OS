@@ -1,9 +1,9 @@
 # 71 — Sri Lanka tax schedules (VAT, SSCL, WHT)
 
 2026-11-21. Candidate contract. Part A (VAT return workpaper) is in
-`supabase/candidates/20261121090000_lk_vat_workpaper.sql`, which is not installed
-anywhere. Part B (SSCL) is in `20261121100000_lk_sscl_workpaper.sql` and Part C
-(WHT) in `20261121110000_lk_wht_schedule.sql`. Every output is a **non-certified
+`supabase/candidates/20261215092000_lk_vat_workpaper.sql`, which is not installed
+anywhere. Part B (SSCL) is in `20261215093000_lk_sscl_workpaper.sql` and Part C
+(WHT) in `20261215094000_lk_wht_schedule.sql`. Every output is a **non-certified
 workpaper** that an accountant reviews before filing. It builds on the posted tax
 evidence in [38_WAVE3_TAX_SUMMARY_CONTRACT.md](38_WAVE3_TAX_SUMMARY_CONTRACT.md).
 
@@ -57,7 +57,7 @@ business's own decision and are not enforced.
   run as a spreadsheet formula is neutralized, and negative amounts stay numeric.
 
 ## Part B — SSCL quarterly workpaper
-- Candidate `supabase/candidates/20261121100000_lk_sscl_workpaper.sql` (requires part A).
+- Candidate `supabase/candidates/20261215093000_lk_sscl_workpaper.sql` (requires part A).
 - `finance.lk_sscl_settings` holds dated settings per entity:
   - the rate (2.5% at the 2026-11-21 check);
   - the liable portion of turnover for the entity's activity (for example a

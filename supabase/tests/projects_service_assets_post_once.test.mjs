@@ -10,8 +10,8 @@
 //
 // The database applies the tracked migrations and then every pending candidate,
 // as the next hosted install would. The time and service billing fixtures post
-// payroll, whose pay and reversal journals are dated after today: the pending
-// sales_legal_entity_business_date candidate exempts installed payroll's own
+// payroll, whose pay and reversal journals are dated after today: the
+// sales_legal_entity_business_date candidate (installed on dev 15 December 2026) exempts installed payroll's own
 // run, correction and correction-settlement journals on the dates payroll
 // enforces, so every fixture runs with the candidate applied, together with the
 // uninstalled LK statutory payroll pair (its trigger guards are revoked from
@@ -104,7 +104,7 @@ ${noNewJournal("assets")}` },
 ];
 
 async function openDatabase() {
-  const { migrations, candidates, tracked, pending } = await pendingInstall();
+  const { migrations, candidates, tracked, pending, installed } = await pendingInstall();
   const db = await openIsolatedDatabase();
   // The generated fixtures write more of Auth than the shared stand-ins have.
   await db.exec(`alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column updated_at timestamptz;
@@ -112,7 +112,7 @@ async function openDatabase() {
   await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...pending.map(name => [name, candidates])]);
   await allowLegacySelfServiceFixtures(db);
   await db.exec(tapStub);
-  return { db, pending };
+  return { db, pending, installed };
 }
 
 // Runs a fixture and the extension in one transaction, then rolls back; returns the TAP results.
@@ -130,13 +130,13 @@ async function runFixture(db, file, extension) {
 }
 
 // Still under professional review and uninstalled; applied with every other pending candidate.
-const lkStatutoryPayroll = ["20261120090000_lk_statutory_payroll.sql", "20261120100000_lk_statutory_returns.sql"];
+const lkStatutoryPayroll = ["20261215090000_lk_statutory_payroll.sql", "20261215091000_lk_statutory_returns.sql"];
 
 test("Phase 5 Projects, Service and Fixed assets post once", async t => {
   const summary = [];
-  const { db, pending } = await openDatabase();
+  const { db, pending, installed } = await openDatabase();
   try {
-    assert.ok(pending.includes("20261213092000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
+    assert.ok([...installed, ...pending].includes("20261213092000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
     for (const name of lkStatutoryPayroll) assert.ok(pending.includes(name), name + " is applied");
     for (const fixture of fixtures) {
       await t.test(fixture.label + " (installed + pending)", async () => {

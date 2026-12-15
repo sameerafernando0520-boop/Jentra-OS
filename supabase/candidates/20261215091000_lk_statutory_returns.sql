@@ -1,6 +1,6 @@
 -- Candidate only. Not installed on any hosted database.
 -- Monthly EPF, ETF and APIT schedules from posted Sri Lanka statutory payroll
--- runs. Requires 20261120090000_lk_statutory_payroll.sql. Contract:
+-- runs. Requires 20261215090000_lk_statutory_payroll.sql. Contract:
 -- docs/blueprint/70_LK_STATUTORY_PAYROLL_CONTRACT.md (part C).
 --
 -- A schedule lists the posted, approved revisions of runs that start in the

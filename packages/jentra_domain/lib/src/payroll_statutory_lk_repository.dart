@@ -334,8 +334,8 @@ String _cell(String value) {
 }
 
 /// Server API for the Sri Lanka statutory payroll candidates
-/// (supabase/candidates/20261120090000_lk_statutory_payroll.sql and
-/// 20261120100000_lk_statutory_returns.sql).
+/// (supabase/candidates/20261215090000_lk_statutory_payroll.sql and
+/// 20261215091000_lk_statutory_returns.sql).
 abstract interface class LkStatutoryPayrollRepository {
   /// Needs payroll export across the entity and MFA; returns identifiers.
   Future<LkStatutoryReturn> statutoryReturn(

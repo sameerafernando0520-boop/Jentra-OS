@@ -28,13 +28,13 @@ try {
     "Every organization control candidate is installed or pending.");
   assert.deepEqual(tracked.filter(name => copies.has(name)).map(name => copies.get(name)), installed,
     "The installed copies keep the candidates' order.");
-  // Phase 2 branch-scoped managers and action queue: a candidate, not installed.
-  assert.ok(pending.includes("20261202090000_department_branch_scope.sql"), "The branch scope candidate is pending.");
+  // Phase 2 branch-scoped managers and action queue: installed on dev 15 December 2026.
+  assert.ok(installed.includes("20261202090000_department_branch_scope.sql"), "The branch scope candidate is installed.");
   await applySqlFiles(db, [
     ...tracked.map(name => [name, migrations]),
     ...pending.map(name => [name, candidates]),
   ]);
-  // The pending hardening forces RLS on the four identity tables the 18 November install left unforced.
+  // The installed hardening forces RLS on the four identity tables the 18 November install left unforced.
   const unforced = (await db.query(`select n.nspname || '.' || c.relname as name from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname in ('people_private', 'intelligence_control') and c.relkind = 'r' and not c.relforcerowsecurity`)).rows;

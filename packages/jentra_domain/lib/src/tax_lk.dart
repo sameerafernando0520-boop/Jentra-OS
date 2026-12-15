@@ -650,7 +650,7 @@ String lkTaxCsv(List<List<String>> rows) {
 }
 
 /// Server API for the Sri Lanka tax schedule candidates
-/// (supabase/candidates/20261121090000_lk_vat_workpaper.sql).
+/// (supabase/candidates/20261215092000_lk_vat_workpaper.sql).
 abstract interface class LkTaxRepository {
   Future<List<LkVatMappingRow>> vatMappings(TenantContext scope);
   Future<LkVatMapping> proposeVatMapping(

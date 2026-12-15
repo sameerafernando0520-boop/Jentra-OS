@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const include = /^\\ir \.\.\/20261120090000_lk_statutory_payroll\.sql[\t ]*\r?$/m;
-const includeReturns = /^\\ir \.\.\/20261120100000_lk_statutory_returns\.sql[\t ]*\r?$/m;
+const include = /^\\ir \.\.\/20261215090000_lk_statutory_payroll\.sql[\t ]*\r?$/m;
+const includeReturns = /^\\ir \.\.\/20261215091000_lk_statutory_returns\.sql[\t ]*\r?$/m;
 const casesMarker = /^-- LK_STATUTORY_CASES[\t ]*\r?$/m;
 
 export function buildSuite(candidate, returns, harness, cases) {
@@ -61,8 +61,8 @@ export async function main(args) {
     throw new Error("Use exactly --check or --run-local; hosted/linked targets are forbidden.");
   }
   const [candidate, returns, harness, cases] = await Promise.all([
-    readFile(new URL("20261120090000_lk_statutory_payroll.sql", import.meta.url), "utf8"),
-    readFile(new URL("20261120100000_lk_statutory_returns.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215090000_lk_statutory_payroll.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215091000_lk_statutory_returns.sql", import.meta.url), "utf8"),
     readFile(new URL("tests/lk_statutory_payroll_test.sql", import.meta.url), "utf8"),
     readFile(join(root, "packages", "jentra_domain", "test", "fixtures", "lk_statutory_payroll_cases.json"), "utf8"),
   ]);
