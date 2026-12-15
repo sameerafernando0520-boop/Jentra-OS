@@ -300,8 +300,9 @@ Supplier AP posting once is covered by the procure-to-pay slice. Findings (no ne
   when the source id is that payroll record, in the same tenant, entity and branch and in the state
   that step posts from, on the dates payroll enforces. Run cash settlements keep the rule; the open
   period stays the outer bound. The candidate's runner covers the exemption and its refusals, and the
-  suite now runs every fixture with the candidate applied. Owner to confirm the rule, including
-  whether to add a forward limit (payroll has none to reuse), before the candidate is installed.
+  suite now runs every fixture with the candidate applied. The owner approved the rule as built
+  (B3, 14 December). A forward limit for payroll journals (payroll has none to reuse) is an open
+  follow-up for a later candidate, not a condition on this one.
 - **LK statutory payroll candidates tripped the Wave 4 payroll inventory checks: resolved.** With
   `20261120090000_lk_statutory_payroll` applied, the time and service billing fixtures failed three
   checks. `nine correction tables forced RLS` counted exactly 24 forced-RLS payroll tables (the LK
