@@ -2,7 +2,7 @@ import 'money.dart';
 import 'payroll_calculation.dart';
 
 /// Client mirror of the statutory step in the server candidate
-/// `people_payroll.calculate` (supabase/candidates/20261120090000_lk_statutory_payroll.sql).
+/// `people_payroll.calculate` (supabase/candidates/20261215090000_lk_statutory_payroll.sql).
 /// The server result is authoritative; this mirror explains and previews it.
 /// Blockers are checked in the same order as the server.
 abstract final class LkStatutoryBlocker {

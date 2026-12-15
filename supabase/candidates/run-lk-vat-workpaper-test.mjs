@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const include = /^\\ir \.\.\/20261121090000_lk_vat_workpaper\.sql[\t ]*\r?$/m;
+const include = /^\\ir \.\.\/20261215092000_lk_vat_workpaper\.sql[\t ]*\r?$/m;
 
 export function buildSuite(candidate, harness) {
   if (!/^begin;/m.test(harness) || !/rollback;\s*$/i.test(harness)) {
@@ -50,7 +50,7 @@ export async function main(args) {
     throw new Error("Use exactly --check or --run-local; hosted/linked targets are forbidden.");
   }
   const [candidate, harness] = await Promise.all([
-    readFile(new URL("20261121090000_lk_vat_workpaper.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215092000_lk_vat_workpaper.sql", import.meta.url), "utf8"),
     readFile(new URL("tests/lk_vat_workpaper_test.sql", import.meta.url), "utf8"),
   ]);
   const suite = buildSuite(candidate, harness);

@@ -1,6 +1,6 @@
 -- Candidate only. Not installed on any hosted database.
 -- Sri Lanka Social Security Contribution Levy (SSCL) quarterly workpaper.
--- Requires 20261121090000_lk_vat_workpaper.sql. Contract:
+-- Requires 20261215092000_lk_vat_workpaper.sql. Contract:
 -- docs/blueprint/71_LK_TAX_SCHEDULES_CONTRACT.md (part B).
 --
 -- SSCL is due on turnover, including sales without any tax code. Turnover comes

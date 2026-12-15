@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
 
-const importCandidate = "20261213090000_finance_opening_import.sql";
-const reversalCandidate = "20261213091000_finance_opening_reversal.sql";
+const importCandidate = "20261215100000_finance_opening_import.sql";
+const reversalCandidate = "20261215101000_finance_opening_reversal.sql";
 
 async function unguarded(db) {
   return (await db.query(`select c.oid::regclass::text as name from pg_class c

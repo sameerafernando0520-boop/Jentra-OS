@@ -1,7 +1,7 @@
 -- Candidate only. Not installed on any hosted database.
 -- Sri Lanka WHT monthly schedule and supplier certificate data. Contract:
 -- docs/blueprint/71_LK_TAX_SCHEDULES_CONTRACT.md (part C).
--- Requires 20261121090000_lk_vat_workpaper.sql (finance.lk_tax_require_mfa).
+-- Requires 20261215092000_lk_vat_workpaper.sql (finance.lk_tax_require_mfa).
 --
 -- Withholding is posted on manual journal tax lines. A register links each posted
 -- WHT line to a supplier, an IRD payment type and the gross amount paid. The

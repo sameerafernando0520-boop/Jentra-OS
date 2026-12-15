@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const includeVat = /^\\ir \.\.\/20261121090000_lk_vat_workpaper\.sql[\t ]*\r?$/m;
-const includeSscl = /^\\ir \.\.\/20261121100000_lk_sscl_workpaper\.sql[\t ]*\r?$/m;
+const includeVat = /^\\ir \.\.\/20261215092000_lk_vat_workpaper\.sql[\t ]*\r?$/m;
+const includeSscl = /^\\ir \.\.\/20261215093000_lk_sscl_workpaper\.sql[\t ]*\r?$/m;
 
 export function buildSuite(vat, sscl, harness) {
   if (!/^begin;/m.test(harness) || !/rollback;\s*$/i.test(harness)) {
@@ -54,8 +54,8 @@ export async function main(args) {
     throw new Error("Use exactly --check or --run-local; hosted/linked targets are forbidden.");
   }
   const [vat, sscl, harness] = await Promise.all([
-    readFile(new URL("20261121090000_lk_vat_workpaper.sql", import.meta.url), "utf8"),
-    readFile(new URL("20261121100000_lk_sscl_workpaper.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215092000_lk_vat_workpaper.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215093000_lk_sscl_workpaper.sql", import.meta.url), "utf8"),
     readFile(new URL("tests/lk_sscl_workpaper_test.sql", import.meta.url), "utf8"),
   ]);
   const suite = buildSuite(vat, sscl, harness);

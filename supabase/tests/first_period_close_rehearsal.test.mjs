@@ -217,8 +217,8 @@ test("Phase 5 first period close rehearsal (installed + pending)", async t => {
   const db = await openIsolatedDatabase();
   await db.exec(`alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column updated_at timestamptz;
     alter table auth.sessions add column updated_at timestamptz;`);
-  const owner = ["20261120090000_lk_statutory_payroll.sql", "20261120100000_lk_statutory_returns.sql",
-    "20261121090000_lk_vat_workpaper.sql", "20261121100000_lk_sscl_workpaper.sql", "20261121110000_lk_wht_schedule.sql"];
+  const owner = ["20261215090000_lk_statutory_payroll.sql", "20261215091000_lk_statutory_returns.sql",
+    "20261215092000_lk_vat_workpaper.sql", "20261215093000_lk_sscl_workpaper.sql", "20261215094000_lk_wht_schedule.sql"];
   // Owner-gated candidates are listed, not judged; the rehearsal runs on the same state as every other slice.
   const applied = pending;
   await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...applied.map(name => [name, candidates])]);

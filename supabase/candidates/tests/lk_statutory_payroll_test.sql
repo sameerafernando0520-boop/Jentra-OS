@@ -5,8 +5,8 @@ begin;
 set local lock_timeout='3s';
 set local statement_timeout='90s';
 -- The local-only runner inlines this candidate before staging the suite.
-\ir ../20261120090000_lk_statutory_payroll.sql
-\ir ../20261120100000_lk_statutory_returns.sql
+\ir ../20261215090000_lk_statutory_payroll.sql
+\ir ../20261215091000_lk_statutory_returns.sql
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public,pg_catalog;
 -- The runner replaces the next line with the shared worked cases
