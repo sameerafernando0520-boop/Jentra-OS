@@ -165,8 +165,8 @@ interrupted submissions, a wrong request secret, approve/return/reject, one appr
 person per app, branch scope, phone change and exit, and the combined installer stays green.
 
 **Status (15 December 2026): candidate installed on the development project as
-`20261214234100`; the `mobile-enrollment` edge function and the photo purge scheduler are not
-deployed yet.** Candidate
+`20261214234100`; the `mobile-enrollment` edge function (v1) and the photo purge job were deployed
+the same day.** Candidate
 `supabase/candidates/20261211090000_mobile_enrollment.sql`, edge function
 `supabase/functions/mobile-enrollment/`, PGlite suite
 `supabase/candidates/tests/mobile_enrollment.test.mjs` (90 checks, also run inside

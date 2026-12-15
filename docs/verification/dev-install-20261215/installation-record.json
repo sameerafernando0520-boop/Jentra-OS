@@ -67,7 +67,25 @@
     "20261215100000_finance_opening_import.sql",
     "20261215101000_finance_opening_reversal.sql"
   ],
-  "notDone": "the mobile-enrollment Edge Function and the enrollment photo purge scheduler (runbook steps 5 and 6) are not deployed, so mobile enrollment is not usable yet; no authenticated walkthrough was run",
+  "edgeFunctionsDeployed20261215": [
+    {
+      "slug": "mobile-enrollment",
+      "version": 1,
+      "verifyJwt": false,
+      "ezbrSha256": "b79fc122062783a07b9ac88764d402af21be671e69efde2cd6f6602dec03f8a2",
+      "source": "supabase/functions/mobile-enrollment at 5b66bf15",
+      "smokeTest": "purge without the service key -> 401 ENROLLMENT_FORBIDDEN; verify with an unknown login -> 401 INVALID_CREDENTIALS (the service RPC answered); unknown operation -> 400; GET -> 405"
+    }
+  ],
+  "schedulers": [
+    {
+      "job": "jentra-enrollment-photo-purge",
+      "schedule": "15 * * * *",
+      "runbookStep": "6.2",
+      "vault": "jentra_enrollment_purge_url created; jentra_enrollment_purge_key (service role key) is added by the owner in the SQL editor, so the job is refused until then"
+    }
+  ],
+  "notDone": "no authenticated walkthrough of enrollment was run; the purge job has not yet been seen returning 200",
   "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
   "repositoryCopies": "supabase/migrations/<dev version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs recognises all five"
 }

@@ -72,7 +72,7 @@ into `supabase/migrations` under the version the dev ledger gave it, with identi
 |---|---|---|---|
 | 6 | `20261201120000_identity_tables_force_rls.sql` | `20261214233353` | No behaviour change. See B6. |
 | 7 | `20261202090000_department_branch_scope.sql` | `20261214233629` | Two-branch pilot. |
-| 8 | `20261211090000_mobile_enrollment.sql` | `20261214234100` | Mobile pilot. Patches `workspace_admin_membership_insert_guard` and `people.require_access` itself, after #7. Still needs the `mobile-enrollment` edge function and the photo purge scheduler (steps 5 and 6). |
+| 8 | `20261211090000_mobile_enrollment.sql` | `20261214234100` | Mobile pilot. Patches `workspace_admin_membership_insert_guard` and `people.require_access` itself, after #7. Its `mobile-enrollment` edge function (v1) and the photo purge job (step 6.2) were deployed on dev the same day; the Vault entry `jentra_enrollment_purge_key` is added by the owner. |
 | 12 | `20261213092000_sales_legal_entity_business_date.sql` | `20261215032424` | Approved as built (B3). |
 | 13 | `20261214090000_field_mail_order_current_qualifier.sql` | `20261215032432` | Fixes order-confirmation mail claims broken by the 18 November install. |
 
