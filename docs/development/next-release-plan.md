@@ -286,14 +286,15 @@ suite adds post-once checks after each posting:
 
 Supplier AP posting once is covered by the procure-to-pay slice. Findings (no new candidate):
 
-- **Pending candidate conflicted with installed payroll: resolved, pending owner review.**
+- **Candidate conflicted with installed payroll: resolved, approved (B3) and installed on the
+  development project on 15 December 2026 (`20261215032424`).**
   `20261213092000_sales_legal_entity_business_date` made `finance.flow_post_journal` refuse any
   journal dated after the entity business date, and installed payroll posts run, correction and
   correction-settlement journals ahead of today (the fixtures go up to 25 days). Installed payroll has
   no forward limit of its own: it only orders its dates (a correction on or after the run period end;
   correction reversals and settlements no earlier than the correction; settlement reversals no earlier
-  than the settlement) and locks an open fiscal period. The candidate, edited in place because it is
-  not installed and nothing pins its text, now keeps the rule for every source except those six payroll
+  than the settlement) and locks an open fiscal period. The candidate, edited in place because it was
+  not installed then and nothing pinned its text, now keeps the rule for every source except those six payroll
   source types (`payroll`, `payroll_reverse`, `payroll_correction`, `payroll_correction_reverse`,
   `payroll_correction_settlement`, `payroll_correction_settlement_reverse`), and lets them through only
   when the source id is that payroll record, in the same tenant, entity and branch and in the state
@@ -371,12 +372,12 @@ development project on 15 December 2026 as `20261215032432`):
   `20261118103952_field_sales_delivery_acknowledgement` renamed `field_sales.mail_current` to
   `mail_current_before_delivery`, but the renamed body still qualifies its parameter as
   `mail_current.id`. PL/pgSQL resolves that qualifier against the function's current name.
-- So every `order_link` and `order_code` claim now fails with "missing FROM-clause entry for table
-  mail_current", and no order confirmation link or code can be sent on the development project.
-  Delivery messages still work.
+- So every `order_link` and `order_code` claim failed with "missing FROM-clause entry for table
+  mail_current", and no order confirmation link or code could be sent on the development project
+  until the fix was installed on 15 December 2026. Delivery messages kept working.
 - The staged suite missed it because it runs the mail exercise before the delivery candidate.
-- The candidate replaces only that body; signature, security and grants are unchanged. It is not
-  installed. Owner: install it with the next development install.
+- The candidate replaces only that body; signature, security and grants are unchanged. Installed on
+  the development project on 15 December 2026 (`20261215032432`).
 
 #### Assurance and Analytics reconciliation (14 December 2026)
 
@@ -450,15 +451,16 @@ Close-order note for the first real close (no candidate):
 
 Owner-gated, **not installed and not rehearsed here**:
 - the opening AR/AP import reconciled with real company data and the approved trial balance;
-- the VAT, SSCL and WHT candidates (`20261121090000`–`20261121110000`);
-- the LK statutory payroll pair (`20261120090000`, `20261120100000`).
+- the VAT, SSCL and WHT candidates (`20261215092000`–`20261215094000`);
+- the LK statutory payroll pair (`20261215090000`, `20261215091000`).
 
 All of these wait for professional review. The suites above apply them only inside the isolated
 database, as every slice does.
 
 Finding (no candidate): **receipt allocation dates against UTC.** `api.allocate_customer_receipt` refuses
-a posting date after the UTC date. The pending business-date candidate
-`20261105100000_sales_legal_entity_business_date` dates documents by the entity's business day
+a posting date after the UTC date. The business-date candidate
+`20261213092000_sales_legal_entity_business_date` (installed on the development project on 15 December
+2026) dates documents by the entity's business day
 (Colombo).
 - Between 00:00 and 05:30 Colombo time, a receipt dated "today" cannot be allocated on its own date.
   The order-to-cash slice fails at its allocation step in that window (seen at 00:14 on 14 December).
