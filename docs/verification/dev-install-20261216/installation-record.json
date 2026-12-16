@@ -59,15 +59,16 @@
   },
   "professionalReview": "installed on dev at the owner's request ahead of the professional payroll and tax reviews; production still waits for those reviews",
   "notInstalled": [
-    "20261217095000_wave5_project_url.sql (stopped: Vault secret jentra_project_url missing on dev; runbook step 3.7)",
-    "20261217100000_finance_opening_import.sql",
-    "20261217101000_finance_opening_reversal.sql"
+    "20261215094500_lk_tax_guard_public_execute.sql (added after this install; see postInstallFinding)",
+    "20261215095000_wave5_project_url.sql (stopped: Vault secret jentra_project_url missing on dev; runbook step 3.7)",
+    "20261215100000_finance_opening_import.sql",
+    "20261215101000_finance_opening_reversal.sql"
   ],
-  "renumbered": "the three pending candidates moved from 20261215095000, 20261215100000 and 20261215101000 to 20261217095000, 20261217100000 and 20261217101000 so they sort after the newest tracked migration",
   "vaultSecretsCheckedByName": {
     "jentra_project_url": "missing",
     "jentra_enrollment_purge_key": "missing; the hourly jentra-enrollment-photo-purge job is refused until the owner adds it"
   },
   "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
-  "repositoryCopies": "supabase/migrations/<dev version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs recognises all five, and the four LK runners skip a candidate that is installed through supabase/migrations"
+  "repositoryCopies": "none yet: the five stay in supabase/candidates and are not copied into supabase/migrations until the professional payroll and tax reviews approve them for production, so supabase db push to production cannot apply them. The dev ledger therefore holds five versions the repository does not track, in addition to the known Wave 5 difference.",
+  "postInstallFinding": "finance.lk_vat_mapping_guard(), finance.lk_sscl_settings_guard() and finance.lk_wht_register_guard() keep the default PUBLIC execute grant (trigger functions, not SECURITY DEFINER, not callable directly). The Wave 2 security suite forbids any PUBLIC-executable routine in finance; candidate 20261215094500_lk_tax_guard_public_execute.sql revokes it."
 }

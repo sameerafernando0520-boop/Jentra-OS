@@ -7,8 +7,8 @@ import { exercise } from './tests/finance_opening_import.test.mjs';
 import { exerciseReversal } from './tests/finance_opening_reversal.test.mjs';
 
 const runtime = '../../build/launch-validation-runtime/node_modules/@electric-sql/pglite/dist/';
-const candidate = '20261217100000_finance_opening_import.sql';
-const reversalCandidate = '20261217101000_finance_opening_reversal.sql';
+const candidate = '20261215100000_finance_opening_import.sql';
+const reversalCandidate = '20261215101000_finance_opening_reversal.sql';
 // PGlite has no pg_cron or pg_net. That migration adds a worker schedule helper,
 // and it has no dependency in the finance or access path exercised here.
 const excludedMigrations = ['20261009123000_wave5_supabase_schedule.sql'];

@@ -129,7 +129,7 @@ async function runFixture(db, file, extension) {
   }
 }
 
-// Installed on dev on 16 December 2026 (tracked copies); applied either way.
+// Still under professional review and uninstalled; applied with every other pending candidate.
 const lkStatutoryPayroll = ["20261215090000_lk_statutory_payroll.sql", "20261215091000_lk_statutory_returns.sql"];
 
 test("Phase 5 Projects, Service and Fixed assets post once", async t => {
@@ -137,7 +137,7 @@ test("Phase 5 Projects, Service and Fixed assets post once", async t => {
   const { db, pending, installed } = await openDatabase();
   try {
     assert.ok([...installed, ...pending].includes("20261213092000_sales_legal_entity_business_date.sql"), "the business-date candidate is applied");
-    for (const name of lkStatutoryPayroll) assert.ok([...installed, ...pending].includes(name), name + " is applied");
+    for (const name of lkStatutoryPayroll) assert.ok(pending.includes(name), name + " is applied");
     for (const fixture of fixtures) {
       await t.test(fixture.label + " (installed + pending)", async () => {
         const results = await runFixture(db, fixture.file, fixture.extension);

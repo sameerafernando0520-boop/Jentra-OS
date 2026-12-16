@@ -4,7 +4,7 @@ Use this runbook for each legal entity, with each branch covered by its own open
 
 ## Release and activation prerequisites
 
-1. Rehearse the [additive SQL candidate](../../supabase/candidates/20261217100000_finance_opening_import.sql) on the isolated restore. Apply the reviewed candidate only to the approved target with the matching migration baseline and recovery plan.
+1. Rehearse the [additive SQL candidate](../../supabase/candidates/20261215100000_finance_opening_import.sql) on the isolated restore. Apply the reviewed candidate only to the approved target with the matching migration baseline and recovery plan.
 2. Compile the matching desktop client with `--dart-define=FINANCE_OPENING_IMPORT_ENABLED=true`, or use the [governed Windows build](../../tools/desktop-release/README.md) with `-EnableFinanceOpeningImport`. The governed build records the feature configuration in its source identity and release manifest. Deploy and test that build against the candidate APIs and the selected entity and branch before posting any company records.
 3. Assign scoped `finance.openings.view`, `finance.openings.prepare`, `finance.openings.approve` and `finance.openings.post` according to each role's duties. Confirm the preparer cannot approve their own submission, revoked access is denied and only the designated poster can post an approved batch. Confirm successful MFA with the actual actors.
 

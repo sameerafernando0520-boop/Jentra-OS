@@ -3,7 +3,6 @@ import { readFile, mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { unlessInstalled } from "./installed_candidates.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const includeVat = /^\\ir \.\.\/20261215092000_lk_vat_workpaper\.sql[\t ]*\r?$/m;
@@ -55,8 +54,8 @@ export async function main(args) {
     throw new Error("Use exactly --check or --run-local; hosted/linked targets are forbidden.");
   }
   const [vat, wht, harness] = await Promise.all([
-    readFile(new URL("20261215092000_lk_vat_workpaper.sql", import.meta.url), "utf8").then(sql => unlessInstalled("20261215092000_lk_vat_workpaper.sql", sql)),
-    readFile(new URL("20261215094000_lk_wht_schedule.sql", import.meta.url), "utf8").then(sql => unlessInstalled("20261215094000_lk_wht_schedule.sql", sql)),
+    readFile(new URL("20261215092000_lk_vat_workpaper.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215094000_lk_wht_schedule.sql", import.meta.url), "utf8"),
     readFile(new URL("tests/lk_wht_schedule_test.sql", import.meta.url), "utf8"),
   ]);
   const suite = buildSuite(vat, wht, harness);
