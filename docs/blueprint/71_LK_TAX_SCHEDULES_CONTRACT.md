@@ -1,8 +1,8 @@
 # 71 — Sri Lanka tax schedules (VAT, SSCL, WHT)
 
 2026-11-21. Candidate contract. Part A (VAT return workpaper) is in
-`supabase/candidates/20261215092000_lk_vat_workpaper.sql`, which is not installed
-anywhere. Part B (SSCL) is in `20261215093000_lk_sscl_workpaper.sql` and Part C
+`supabase/candidates/20261215092000_lk_vat_workpaper.sql`. Parts A–C were installed on the
+development project on 16 December 2026 (`20261216181449`–`20261216182014`); not on production. Part B (SSCL) is in `20261215093000_lk_sscl_workpaper.sql` and Part C
 (WHT) in `20261215094000_lk_wht_schedule.sql`. Every output is a **non-certified
 workpaper** that an accountant reviews before filing. It builds on the posted tax
 evidence in [38_WAVE3_TAX_SUMMARY_CONTRACT.md](38_WAVE3_TAX_SUMMARY_CONTRACT.md).
