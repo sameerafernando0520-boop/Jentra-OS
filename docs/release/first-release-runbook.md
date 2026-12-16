@@ -83,8 +83,10 @@ owner, ahead of the professional payroll and tax reviews
 (`docs/verification/dev-install-20261216/installation-record.json`). Unlike the 15 December
 candidates they are **not** copied into `supabase/migrations`: step 3.4's `supabase db push` applies
 every tracked migration, so the copies are made only when those reviews approve them for production
-(step 3.5). Until then they stay in `supabase/candidates`, and the dev ledger holds five versions the
-repository does not track. Install #14 with them.
+(step 3.5). Until then they stay in `supabase/candidates`, and the dev ledger holds versions the
+repository does not track. #14 and #9 followed the same evening, once the owner had added the Vault
+secrets `jentra_project_url` and `jentra_enrollment_purge_key`; they are not copied either. All seven
+stay in the pending list below for production.
 
 | # | Candidate | Dev version | Note |
 |---|---|---|---|
@@ -93,6 +95,8 @@ repository does not track. Install #14 with them.
 | 3 | `20261215092000_lk_vat_workpaper.sql` | `20261216181449` | Production after professional tax review. |
 | 4 | `20261215093000_lk_sscl_workpaper.sql` | `20261216181806` | Production after professional tax review. |
 | 5 | `20261215094000_lk_wht_schedule.sql` | `20261216182014` | Production after professional tax review. |
+| 14 | `20261215094500_lk_tax_guard_public_execute.sql` | `20261216184749` | With #3–#5. |
+| 9 | `20261215095000_wave5_project_url.sql` | `20261216184938` | Dev keeps its own URL in Vault; Wave 5 there behaves as before. |
 
 ### Pending candidates, in install order
 
@@ -101,8 +105,13 @@ than the newest tracked migration, so the CLI accepts each in its own position.
 
 | # | Candidate | From | Status and condition |
 |---|---|---|---|
-| 14 | `20261215094500_lk_tax_guard_public_execute.sql` | PR #68 | Removes PUBLIC execute from the three LK tax guard trigger functions of #3–#5 (Wave 2 security suite). Install right after #5, on dev and with #3–#5 on production. |
-| 9 | `20261215095000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
+| 1 | `20261215090000_lk_statutory_payroll.sql` | base (#44) | On dev since 16 December. Production after professional payroll review (EPF, ETF, APIT). |
+| 2 | `20261215091000_lk_statutory_returns.sql` | base (#44) | On dev since 16 December. With #1. |
+| 3 | `20261215092000_lk_vat_workpaper.sql` | base (#44) | On dev since 16 December. Production after professional tax review. |
+| 4 | `20261215093000_lk_sscl_workpaper.sql` | base (#44) | On dev since 16 December. Production after professional tax review. |
+| 5 | `20261215094000_lk_wht_schedule.sql` | base (#44) | On dev since 16 December. Production after professional tax review. |
+| 14 | `20261215094500_lk_tax_guard_public_execute.sql` | PR #68 | On dev since 16 December. Removes PUBLIC execute from the three LK tax guard trigger functions of #3–#5 (Wave 2 security suite). Install right after #5. |
+| 9 | `20261215095000_wave5_project_url.sql` | Wave 5 project URL PR | On dev since 16 December. Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
 | 10 | `20261215100000_finance_opening_import.sql` | base (#44) | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
 | 11 | `20261215101000_finance_opening_reversal.sql` | base (#44) | Install with #10. |
 
