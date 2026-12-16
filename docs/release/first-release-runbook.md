@@ -15,7 +15,7 @@ record copied from [`install-record-template.json`](install-record-template.json
 
 | # | Blocker | What to do |
 |---|---|---|
-| B1 | Resolved by candidate #9, `20261215095000_wave5_project_url.sql`: `api.wave5_edge_control` and `intelligence_control.edge_schedule_tick` no longer use the development URL that `20261009120000_wave5_supabase_runtime.sql` and `20261009123000_wave5_supabase_schedule.sql` wrote into them. They read each project's own base URL from the Vault secret `jentra_project_url` and stop with `PROJECT_URL_UNAVAILABLE` when it is missing or malformed. | Install candidate #9 with the secret set first (step 3.7). Until it is installed on production, keep Wave 5 off there: no `edge_authorities` row and no Wave 5 cron jobs. The [release gate](release-gate.md) records which. |
+| B1 | Resolved by candidate #9, `20261217095000_wave5_project_url.sql`: `api.wave5_edge_control` and `intelligence_control.edge_schedule_tick` no longer use the development URL that `20261009120000_wave5_supabase_runtime.sql` and `20261009123000_wave5_supabase_schedule.sql` wrote into them. They read each project's own base URL from the Vault secret `jentra_project_url` and stop with `PROJECT_URL_UNAVAILABLE` when it is missing or malformed. | Install candidate #9 with the secret set first (step 3.7). Until it is installed on production, keep Wave 5 off there: no `edge_authorities` row and no Wave 5 cron jobs. The [release gate](release-gate.md) records which. |
 | B2 | Resolved: the Sales app no longer defaults `SUPABASE_URL` to the development project (`apps/jentra_sales/lib/src/sales_configuration.dart`). Like the Employee app, a build without `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, or with a key for another project, runs the unconfigured preview and connects to no project. Development builds use `apps/jentra_sales/config/development.json`. | Build production Sales apps with the production project's dart-defines (names only): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Sales feature flags stay off unless the release decides otherwise: `FIELD_SALES_CANDIDATE_ENABLED`, `FIELD_SALES_EMAIL_CONFIRMATION_ENABLED`, `FIELD_SALES_DELIVERY_CONFIRMATION_ENABLED`. Never pass `config/development.json` to a production build. Check the built app points at production. |
 | B3 | Resolved (owner decision, 2026-12-14): `20261213092000_sales_legal_entity_business_date` is approved as built. "Today" is the entity's own date (Asia/Colombo), not UTC. Payroll run, correction and correction-settlement journals and their reversals are exempt from the future-date check and stay within the open fiscal period; payroll cash settlements cannot be dated ahead. This answers PR #50, finding 1. | Installed on dev on 15 December 2026 as candidate 12 (dev version `20261215032424`). |
 | B4 | Resolved: the Sales app has the production identity `com.jentra.sales`, signed only with the owner's upload key (`apps/jentra_sales/android/app/build.gradle.kts`). Development builds stay `com.jentra.sales.dev` with the debug key. A release build that names no identity, misses a signing value or names the debug key stops; CI checks this. | Create the upload key and build as in [Sales Android signing](#sales-android-signing). A sideloaded pilot APK can still use the development identity. |
@@ -60,7 +60,7 @@ with no unknown versions.
 | 3.4 **[IRREVERSIBLE]** | `supabase db push`. | `supabase migration list` shows local and remote equal. Export the ledger (`select version, name from supabase_migrations.schema_migrations order by version`) as JSON and run `node tools/release-rehearsal/migration-rehearsal.mjs --candidates none --ledger ledger.json`: `externalLedger.ok` must be true. |
 | 3.5 | For each approved candidate, in the order below: install it on the **development** project first, copy it into `supabase/migrations/` under the version the development ledger gave it (as the 18 November install did; `supabase/candidates/installed_candidates.mjs` then checks the copy), merge that change into the release branch, then `supabase db push` to production. | Both ledgers hold the same version for the candidate. Rerun 3.4's ledger check with the candidate listed. |
 | 3.6 | Never install a candidate that is not on the approved list. Never run `supabase db push` from local `main`. | — |
-| 3.7 | Before candidate #9 (`20261215095000_wave5_project_url.sql`) installs on a project, the development project included, create that project's Vault secret **`jentra_project_url`** in the SQL editor: `select vault.create_secret('https://<this project ref>.supabase.co', 'jentra_project_url', 'Wave 5 base URL');` (no path, no trailing slash). On the development project the value is its own URL, so Wave 5 behaves as before. Without the secret the candidate still installs, but Wave 5 delivery checks and schedule ticks stop with `PROJECT_URL_UNAVAILABLE`. | After the install: `select intelligence_control.wave5_project_url();` returns this project's URL, and on production it does not contain `xpdoufauvrbdmxgngetv`. |
+| 3.7 | Before candidate #9 (`20261217095000_wave5_project_url.sql`) installs on a project, the development project included, create that project's Vault secret **`jentra_project_url`** in the SQL editor: `select vault.create_secret('https://<this project ref>.supabase.co', 'jentra_project_url', 'Wave 5 base URL');` (no path, no trailing slash). On the development project the value is its own URL, so Wave 5 behaves as before. Without the secret the candidate still installs, but Wave 5 delivery checks and schedule ticks stop with `PROJECT_URL_UNAVAILABLE`. | After the install: `select intelligence_control.wave5_project_url();` returns this project's URL, and on production it does not contain `xpdoufauvrbdmxgngetv`. |
 
 ### Candidates installed on dev on 15 December 2026
 
@@ -76,6 +76,21 @@ into `supabase/migrations` under the version the dev ledger gave it, with identi
 | 12 | `20261213092000_sales_legal_entity_business_date.sql` | `20261215032424` | Approved as built (B3). |
 | 13 | `20261214090000_field_mail_order_current_qualifier.sql` | `20261215032432` | Fixes order-confirmation mail claims broken by the 18 November install. |
 
+### Candidates installed on dev on 16 December 2026
+
+Installed on the development project through the Supabase connector, each approved by name by the
+owner, ahead of the professional payroll and tax reviews. Copied into `supabase/migrations` under the
+dev version with identical content (`docs/verification/dev-install-20261216/installation-record.json`).
+Production still waits for those reviews.
+
+| # | Candidate | Dev version | Note |
+|---|---|---|---|
+| 1 | `20261215090000_lk_statutory_payroll.sql` | `20261216180540` | Production after professional payroll review (EPF, ETF, APIT). |
+| 2 | `20261215091000_lk_statutory_returns.sql` | `20261216181314` | With #1. |
+| 3 | `20261215092000_lk_vat_workpaper.sql` | `20261216181449` | Production after professional tax review. |
+| 4 | `20261215093000_lk_sscl_workpaper.sql` | `20261216181806` | Production after professional tax review. |
+| 5 | `20261215094000_lk_wht_schedule.sql` | `20261216182014` | Production after professional tax review. |
+
 ### Pending candidates, in install order
 
 The rehearsal applies them in this order, which is version order. Every pending candidate is newer
@@ -83,14 +98,9 @@ than the newest tracked migration, so the CLI accepts each in its own position.
 
 | # | Candidate | From | Status and condition |
 |---|---|---|---|
-| 1 | `20261215090000_lk_statutory_payroll.sql` | base (#44) | After professional payroll review (EPF, ETF, APIT). |
-| 2 | `20261215091000_lk_statutory_returns.sql` | base (#44) | With #1. |
-| 3 | `20261215092000_lk_vat_workpaper.sql` | base (#44) | After professional tax review. |
-| 4 | `20261215093000_lk_sscl_workpaper.sql` | base (#44) | After professional tax review. |
-| 5 | `20261215094000_lk_wht_schedule.sql` | base (#44) | After professional tax review. |
-| 9 | `20261215095000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
-| 10 | `20261215100000_finance_opening_import.sql` | base (#44) | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
-| 11 | `20261215101000_finance_opening_reversal.sql` | base (#44) | Install with #10. |
+| 9 | `20261217095000_wave5_project_url.sql` | Wave 5 project URL PR | Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
+| 10 | `20261217100000_finance_opening_import.sql` | base (#44) | Needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
+| 11 | `20261217101000_finance_opening_reversal.sql` | base (#44) | Install with #10. |
 
 PRs #45, #46 and #50 add no candidates.
 

@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
 
-const importCandidate = "20261215100000_finance_opening_import.sql";
-const reversalCandidate = "20261215101000_finance_opening_reversal.sql";
+const importCandidate = "20261217100000_finance_opening_import.sql";
+const reversalCandidate = "20261217101000_finance_opening_reversal.sql";
 
 async function unguarded(db) {
   return (await db.query(`select c.oid::regclass::text as name from pg_class c
@@ -31,7 +31,8 @@ test("finance opening candidates lock their own tables without any LK candidate"
   assert.ok(tracked.some(name => name.endsWith("_organization_lifecycle.sql")), "organization lifecycle is tracked");
   const db = await openIsolatedDatabase();
   try {
-    await applySqlFiles(db, tracked.map(name => [name, migrations]));
+    // The LK candidates are installed (tracked copies) and also call install_write_guards(); leave them out.
+    await applySqlFiles(db, tracked.filter(name => !/^\d{14}_lk_[a-z_]+\.sql$/.test(name)).map(name => [name, migrations]));
     assert.deepEqual(await openingTables(db), [], "no finance opening table before the candidates");
 
     await applySqlFiles(db, [[importCandidate, candidates]]);

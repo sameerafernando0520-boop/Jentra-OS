@@ -138,7 +138,7 @@ CANDIDATES = ROOT / 'supabase' / 'candidates'
 # candidate is installed (copied into supabase/migrations under its own name),
 # the suite applies it first inside its rollback, with its functions' own
 # statement_timestamp() kept per statement.
-PROJECT_URL_CANDIDATE = '20261215095000_wave5_project_url.sql'
+PROJECT_URL_CANDIDATE = '20261217095000_wave5_project_url.sql'
 
 
 def pending_candidate(name):

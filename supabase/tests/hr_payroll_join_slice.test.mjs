@@ -231,14 +231,18 @@ select ok((select count(*) from finance.journal_entries where tenant_id=pg_temp.
  'post once: corrections posted journals');`;
 
 async function openDatabase(withLk) {
-  const { migrations, candidates, tracked, pending } = await pendingInstall();
-  const applied = withLk ? pending : pending.filter(name => !lkStatutoryPayroll.includes(name));
+  const { migrations, candidates, tracked, pending, copies } = await pendingInstall();
+  // The LK pair is either pending or installed (a tracked copy); leave it out in both forms.
+  const lk = name => lkStatutoryPayroll.includes(copies.get(name) ?? name);
+  const trackedApplied = withLk ? tracked : tracked.filter(name => !lk(name));
+  const pendingApplied = withLk ? pending : pending.filter(name => !lk(name));
   const db = await openIsolatedDatabase();
   await db.exec(`alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column updated_at timestamptz;
     alter table auth.sessions add column updated_at timestamptz;`);
-  await applySqlFiles(db, [...tracked.map(name => [name, migrations]), ...applied.map(name => [name, candidates])]);
+  await applySqlFiles(db, [...trackedApplied.map(name => [name, migrations]), ...pendingApplied.map(name => [name, candidates])]);
   await allowLegacySelfServiceFixtures(db);
   await db.exec(tapStub);
+  const applied = [...trackedApplied.filter(name => copies.has(name)).map(name => copies.get(name)), ...pendingApplied];
   return { db, applied };
 }
 

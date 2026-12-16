@@ -1,0 +1,73 @@
+{
+  "kind": "installation-record",
+  "target": "development project xpdoufauvrbdmxgngetv, the only Jentra project in the Supabase organization (no separate production project exists)",
+  "installedOn": "2026-12-16",
+  "recordedOn": "2026-12-16",
+  "method": "Supabase connector apply_migration, one candidate at a time, each the exact candidate text at 60e2ddf2; after each, md5 and length of the stored statements compared with the candidate with CR removed",
+  "approvedBy": "owner, in session: each of #1-#5 of the first-release runbook pending list approved by name before its install",
+  "ledger": {
+    "migrationsBefore": 166,
+    "migrationsAfter": 171,
+    "lastBefore": "20261215032432_field_mail_order_current_qualifier"
+  },
+  "contentCheck": "5 of 5 installed statements equal their candidates byte for byte (LF line endings)",
+  "installed": [
+    {
+      "version": "20261216180540",
+      "name": "lk_statutory_payroll",
+      "candidate": "20261215090000_lk_statutory_payroll.sql",
+      "ledgerMd5": "99ebdb11cae037a7aad3c96837f7789c",
+      "length": 40567
+    },
+    {
+      "version": "20261216181314",
+      "name": "lk_statutory_returns",
+      "candidate": "20261215091000_lk_statutory_returns.sql",
+      "ledgerMd5": "a319a49cfbcb79571eacd2ea347292bf",
+      "length": 5145
+    },
+    {
+      "version": "20261216181449",
+      "name": "lk_vat_workpaper",
+      "candidate": "20261215092000_lk_vat_workpaper.sql",
+      "ledgerMd5": "229693df952465ae69b96308816b0141",
+      "length": 17754
+    },
+    {
+      "version": "20261216181806",
+      "name": "lk_sscl_workpaper",
+      "candidate": "20261215093000_lk_sscl_workpaper.sql",
+      "ledgerMd5": "65d4fc7268adf1f0ec6663610c4cd54c",
+      "length": 16220
+    },
+    {
+      "version": "20261216182014",
+      "name": "lk_wht_schedule",
+      "candidate": "20261215094000_lk_wht_schedule.sql",
+      "ledgerMd5": "945cc7060b46bcd8c4f6c689129a6093",
+      "length": 15984
+    }
+  ],
+  "preInstallChecks": {
+    "permissions": "people.payroll.view/configure/approve/export, finance.classifications.approve, finance.reports.export, finance.setup.manage and finance.journals.post exist in the core.permissions seeds and on dev",
+    "dependencies": "people_payroll.freeze and calculate, the rule_versions basis check, finance.tax_posted_sources, core.wave3_require_scope and every column the candidates read existed; none of the new objects existed"
+  },
+  "postInstallChecks": {
+    "statutoryPayroll": "4 new people_payroll tables with RLS enabled and forced, 8 triggers, 9 api functions; freeze_core and calculate_core exist behind the new freeze and calculate; the basis check allows statutory",
+    "statutoryReturns": "api.people_payroll_statutory_return executable by authenticated, not by anon",
+    "taxWorkpapers": "finance.lk_vat_mappings, finance.lk_sscl_settings and finance.lk_wht_register have RLS enabled and forced; 4 VAT, 4 SSCL and 3 WHT api functions exist"
+  },
+  "professionalReview": "installed on dev at the owner's request ahead of the professional payroll and tax reviews; production still waits for those reviews",
+  "notInstalled": [
+    "20261217095000_wave5_project_url.sql (stopped: Vault secret jentra_project_url missing on dev; runbook step 3.7)",
+    "20261217100000_finance_opening_import.sql",
+    "20261217101000_finance_opening_reversal.sql"
+  ],
+  "renumbered": "the three pending candidates moved from 20261215095000, 20261215100000 and 20261215101000 to 20261217095000, 20261217100000 and 20261217101000 so they sort after the newest tracked migration",
+  "vaultSecretsCheckedByName": {
+    "jentra_project_url": "missing",
+    "jentra_enrollment_purge_key": "missing; the hourly jentra-enrollment-photo-purge job is refused until the owner adds it"
+  },
+  "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
+  "repositoryCopies": "supabase/migrations/<dev version>_<name>.sql, identical to the candidates; supabase/candidates/installed_candidates.mjs recognises all five, and the four LK runners skip a candidate that is installed through supabase/migrations"
+}

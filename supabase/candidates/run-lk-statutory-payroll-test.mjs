@@ -3,6 +3,7 @@ import { readFile, mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { unlessInstalled } from "./installed_candidates.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const include = /^\\ir \.\.\/20261215090000_lk_statutory_payroll\.sql[\t ]*\r?$/m;
@@ -61,8 +62,8 @@ export async function main(args) {
     throw new Error("Use exactly --check or --run-local; hosted/linked targets are forbidden.");
   }
   const [candidate, returns, harness, cases] = await Promise.all([
-    readFile(new URL("20261215090000_lk_statutory_payroll.sql", import.meta.url), "utf8"),
-    readFile(new URL("20261215091000_lk_statutory_returns.sql", import.meta.url), "utf8"),
+    readFile(new URL("20261215090000_lk_statutory_payroll.sql", import.meta.url), "utf8").then(sql => unlessInstalled("20261215090000_lk_statutory_payroll.sql", sql)),
+    readFile(new URL("20261215091000_lk_statutory_returns.sql", import.meta.url), "utf8").then(sql => unlessInstalled("20261215091000_lk_statutory_returns.sql", sql)),
     readFile(new URL("tests/lk_statutory_payroll_test.sql", import.meta.url), "utf8"),
     readFile(join(root, "packages", "jentra_domain", "test", "fixtures", "lk_statutory_payroll_cases.json"), "utf8"),
   ]);

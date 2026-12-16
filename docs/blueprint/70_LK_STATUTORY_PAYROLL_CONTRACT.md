@@ -1,8 +1,8 @@
 # 70 — Sri Lanka statutory payroll (EPF, ETF, APIT Table 01)
 
 2026-11-20. Candidate contract, part A of the statutory payroll slice.
-Candidate: `supabase/candidates/20261215090000_lk_statutory_payroll.sql` (not installed
-anywhere). Builds on the payroll engine in
+Candidate: `supabase/candidates/20261215090000_lk_statutory_payroll.sql` (installed on the
+development project on 16 December 2026 as `20261216180540`; not on production). Builds on the payroll engine in
 [53_WAVE4_SYNTHETIC_PAYROLL_CONTRACT.md](53_WAVE4_SYNTHETIC_PAYROLL_CONTRACT.md).
 
 ## Scope

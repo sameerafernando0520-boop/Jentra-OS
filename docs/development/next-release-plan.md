@@ -451,12 +451,12 @@ Close-order note for the first real close (no candidate):
 - otherwise date the match in the next open month, which the close accepts.
 
 Owner-gated, **not installed and not rehearsed here**:
-- the opening AR/AP import reconciled with real company data and the approved trial balance;
-- the VAT, SSCL and WHT candidates (`20261215092000`–`20261215094000`);
-- the LK statutory payroll pair (`20261215090000`, `20261215091000`).
+- the opening AR/AP import reconciled with real company data and the approved trial balance.
 
-All of these wait for professional review. The suites above apply them only inside the isolated
-database, as every slice does.
+The VAT, SSCL and WHT candidates and the LK statutory payroll pair were installed on the development
+project on 16 December 2026 (`20261216180540`–`20261216182014`,
+`docs/verification/dev-install-20261216/installation-record.json`), ahead of professional review.
+Production still waits for the professional payroll and tax reviews.
 
 Finding (no candidate): **receipt allocation dates against UTC.** `api.allocate_customer_receipt` refuses
 a posting date after the UTC date. The business-date candidate
