@@ -4,13 +4,13 @@
   "installedOn": "2026-12-16",
   "recordedOn": "2026-12-16",
   "method": "Supabase connector apply_migration, one candidate at a time, each the exact candidate text at 60e2ddf2; after each, md5 and length of the stored statements compared with the candidate with CR removed",
-  "approvedBy": "owner, in session: each candidate approved by name before its install (#1-#5, then #14 and #9 after the Vault secrets were added)",
+  "approvedBy": "owner, in session: each candidate approved by name before its install (#1-#5; #14 and #9 after the Vault secrets were added; #10 and #11 for dev ahead of the F2 sign-off, which still gates real opening balances and production)",
   "ledger": {
     "migrationsBefore": 166,
-    "migrationsAfter": 173,
+    "migrationsAfter": 175,
     "lastBefore": "20261215032432_field_mail_order_current_qualifier"
   },
-  "contentCheck": "7 of 7 installed statements equal their candidates byte for byte (LF line endings)",
+  "contentCheck": "9 of 9 installed statements equal their candidates byte for byte (LF line endings)",
   "installed": [
     {
       "version": "20261216180540",
@@ -60,29 +60,42 @@
       "candidate": "20261215095000_wave5_project_url.sql",
       "ledgerMd5": "150be2b85c8a2d4d2ddf3cb2134c2eda",
       "length": 12975
+    },
+    {
+      "version": "20261216185953",
+      "name": "finance_opening_import",
+      "candidate": "20261215100000_finance_opening_import.sql",
+      "ledgerMd5": "9dd7d1e0f2d56e53e795d93bcd3e42c6",
+      "length": 46891
+    },
+    {
+      "version": "20261216190236",
+      "name": "finance_opening_reversal",
+      "candidate": "20261215101000_finance_opening_reversal.sql",
+      "ledgerMd5": "2d7002aeed85850af6de671c0c688c15",
+      "length": 38064
     }
   ],
   "preInstallChecks": {
     "permissions": "people.payroll.view/configure/approve/export, finance.classifications.approve, finance.reports.export, finance.setup.manage and finance.journals.post exist in the core.permissions seeds and on dev",
-    "dependencies": "people_payroll.freeze and calculate, the rule_versions basis check, finance.tax_posted_sources, core.wave3_require_scope and every column the candidates read existed; none of the new objects existed"
+    "dependencies": "people_payroll.freeze and calculate, the rule_versions basis check, finance.tax_posted_sources, core.wave3_require_scope and every column the candidates read existed; none of the new objects existed",
+    "financeOpening": "dev held no tenant, journal or open item; every table and function #10 and #11 read existed; none of their tables or finance.openings.* permissions existed"
   },
   "postInstallChecks": {
     "statutoryPayroll": "4 new people_payroll tables with RLS enabled and forced, 8 triggers, 9 api functions; freeze_core and calculate_core exist behind the new freeze and calculate; the basis check allows statutory",
     "statutoryReturns": "api.people_payroll_statutory_return executable by authenticated, not by anon",
     "taxWorkpapers": "finance.lk_vat_mappings, finance.lk_sscl_settings and finance.lk_wht_register have RLS enabled and forced; 4 VAT, 4 SSCL and 3 WHT api functions exist",
     "guardGrants": "after #14: no routine in core, finance, crm, inventory, workflow or api is executable by PUBLIC",
-    "wave5ProjectUrl": "after #9: both recreated functions equal the installed bodies with only the dev URL literal replaced (md5 compared before install); grants and SECURITY DEFINER unchanged; no function body holds the dev URL; wave5_project_url() returns the dev project URL; the three Wave 5 cron jobs were and stay inactive"
+    "wave5ProjectUrl": "after #9: both recreated functions equal the installed bodies with only the dev URL literal replaced (md5 compared before install); grants and SECURITY DEFINER unchanged; no function body holds the dev URL; wave5_project_url() returns the dev project URL; the three Wave 5 cron jobs were and stay inactive",
+    "financeOpening": "opening_batches, opening_lines, opening_reversals and opening_reversal_lines have RLS enabled and forced; protection and organization_write_lock triggers present; allocation and FX guard triggers present; 8 opening and 5 reversal api functions; 5 finance.openings.* permissions; no opening function executable by PUBLIC or anon"
   },
   "professionalReview": "installed on dev at the owner's request ahead of the professional payroll and tax reviews; production still waits for those reviews",
-  "notInstalled": [
-    "20261215100000_finance_opening_import.sql",
-    "20261215101000_finance_opening_reversal.sql"
-  ],
+  "notInstalled": [],
   "vaultSecretsCheckedByName": {
     "jentra_project_url": "added by the owner 2026-12-16 18:40 UTC; format and project checked by a boolean query only",
     "jentra_enrollment_purge_key": "added by the owner 2026-12-16 18:46 UTC"
   },
   "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
-  "repositoryCopies": "none yet. The five LK candidates and #14 (which needs them) stay in supabase/candidates until the professional reviews approve them for production. #9 is not copied in this change either; copying it moves it into the production push set (runbook step 3.5). The dev ledger therefore holds seven versions the repository does not track, besides the known Wave 5 difference.",
+  "repositoryCopies": "none. All nine stay in supabase/candidates; copies go into supabase/migrations only when each is approved for production (runbook step 3.5): the LK candidates and #14 after professional payroll and tax review, #10 and #11 after the F2 sign-off, #9 when Wave 5 is planned for production. The dev ledger therefore holds nine versions the repository does not track, besides the known Wave 5 difference.",
   "postInstallFinding": "finance.lk_vat_mapping_guard(), finance.lk_sscl_settings_guard() and finance.lk_wht_register_guard() keep the default PUBLIC execute grant (trigger functions, not SECURITY DEFINER, not callable directly). The Wave 2 security suite forbids any PUBLIC-executable routine in finance; candidate 20261215094500_lk_tax_guard_public_execute.sql revokes it."
 }
