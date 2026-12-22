@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile, copyFile, rm, lstat } from 'node:fs/promise
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isReleaseBuildPath } from './source_boundaries.mjs';
+import { resolveFeatures } from './pilot_features.mjs';
 
 const exec = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,6 +27,7 @@ for (const directory of ['tools/desktop-release', 'apps/jentra_desktop/lib/src',
 }
 await copyFile(path.join(root, 'tools/desktop-release/prepare.mjs'), path.join(fixtureRepo, 'tools/desktop-release/prepare.mjs'));
 await copyFile(path.join(root, 'tools/desktop-release/source_boundaries.mjs'), path.join(fixtureRepo, 'tools/desktop-release/source_boundaries.mjs'));
+await copyFile(path.join(root, 'tools/desktop-release/pilot_features.mjs'), path.join(fixtureRepo, 'tools/desktop-release/pilot_features.mjs'));
 await writeFile(path.join(fixtureRepo, 'apps/jentra_desktop/lib/src/build_identity.dart'), '// Synthetic release input.\n');
 await writeFile(path.join(fixtureRepo, 'apps/jentra_desktop/windows/runner/Runner.rc'), 'VALUE "ProductName", "Jentra OS"\n');
 await writeFile(path.join(fixtureRepo, 'apps/jentra_desktop/windows/firebase-adminsdk-synthetic.json'), '{"private_key":"SYNTHETIC_ONLY"}');
@@ -59,7 +61,9 @@ test('explicit opening feature reaches compiler definitions and changes the exac
   for (const [result, expected] of [[normal, false], [opening, true]]) {
     assert.equal(result.defines.FINANCE_OPENING_IMPORT_ENABLED, expected);
     assert.ok(result.manifest.inputs.every(file => !file.path.includes('firebase-adminsdk')));
-    assert.deepEqual(result.manifest.identity.buildFeatures, { FINANCE_OPENING_IMPORT_ENABLED: expected });
+    assert.deepEqual(result.manifest.identity.buildFeatures, { FINANCE_OPENING_IMPORT_ENABLED: expected,
+      JENTRA_ORGANIZATION_CONTROL_CANDIDATE: false, FIELD_SALES_CANDIDATE_ENABLED: false,
+      FIELD_SALES_EMAIL_CONFIRMATION_ENABLED: false, FIELD_SALES_DELIVERY_CONFIRMATION_ENABLED: false });
     const feature = result.manifest.buildFiles.find(file => file.path === 'build-features.json');
     assert.ok(feature);
     const bytes = await readFile(path.join(result.snapshot, feature.path));
@@ -88,6 +92,43 @@ test('connection JSON cannot inject compiler features', async () => {
 test('unknown or repeated feature switches are refused', async () => {
   await assert.rejects(prepare({ flags: ['--unknown-feature'] }), /RELEASE_ARGUMENTS_INVALID/);
   await assert.rejects(prepare({ enabled: true, flags: ['--finance-opening-import'] }), /RELEASE_ARGUMENTS_INVALID/);
+});
+
+test('pilot switches require matching reviewed backend and remain outside production JSON', async () => {
+  const file = path.join(fixture,'backend-history.json');
+  const selected = ['--organization-control','--backend-history=' + file];
+  const production = {channel:'production',approved:ref};
+  const legacy = {patch:{JENTRA_ORGANIZATION_CONTROL_CANDIDATE:'true'}};
+  await assert.rejects(prepare(legacy),/BACKEND_HISTORY_REQUIRED/);
+  await assert.rejects(prepare({...production,patch:{JENTRA_ORGANIZATION_CONTROL_CANDIDATE:'true'}}),/PUBLIC_CONFIG_FIELDS_INVALID/);
+  await assert.rejects(prepare({...production,flags:['--organization-control']}),/BACKEND_HISTORY_REQUIRED/);
+  const installed = ['20261118104004_organization_department_accounts.sql',
+    '20261214233629_department_branch_scope.sql','20261214234100_mobile_enrollment.sql',
+    '20261215032424_sales_legal_entity_business_date.sql',
+    '20261221000100_settlement_business_dates.sql','20261221000200_supplier_payment_policy.sql',
+    '20261221000300_manager_locations.sql','20261221000400_group_reporting.sql','20261221000500_enrollment_review.sql'];
+  await writeFile(file, JSON.stringify({projectRef:'unrelated',installed}));
+  await assert.rejects(prepare({...production,flags:selected}),/BACKEND_HISTORY_MISMATCH/);
+  for (const omitted of installed) {
+    await writeFile(file, JSON.stringify({projectRef:ref, installed:installed.filter(name => name !== omitted)}));
+    await assert.rejects(prepare({...production,flags:selected}),/BACKEND_HISTORY_MISMATCH/);
+    if (omitted.endsWith('_department_branch_scope.sql')) {
+      await assert.rejects(resolveFeatures('employee',ref,['--mobile-enrollment'],file),/BACKEND_HISTORY_MISMATCH/);
+    }
+  }
+  await writeFile(file, JSON.stringify({projectRef:ref,installed}));
+  const ready = await prepare({...production,flags:selected,enabled:true});
+  const dev = await prepare({...legacy,flags:['--backend-history=' + file]});
+  assert.deepEqual(dev.manifest.identity.requiredBackend, installed);
+  assert.equal(dev.defines.JENTRA_ORGANIZATION_CONTROL_CANDIDATE,true);
+  assert.equal(ready.defines.JENTRA_ORGANIZATION_CONTROL_CANDIDATE, true);
+  assert.deepEqual(ready.manifest.identity.requiredBackend,installed);
+  const employee = await resolveFeatures('employee',ref,['--mobile-enrollment'],file);
+  assert.equal(employee.defines.JENTRA_MOBILE_ENROLLMENT_CANDIDATE,true);
+  await assert.rejects(resolveFeatures('employee',ref,['--field-sales'],file),/RELEASE_ARGUMENTS_INVALID/);
+  await assert.rejects(resolveFeatures('sales',ref,['--delivery-confirmation'],file),/PREREQUISITE/);
+  await assert.rejects(resolveFeatures('sales',ref,['--mobile-enrollment'],file),/PREREQUISITE/);
+  await assert.rejects(resolveFeatures('sales',ref,['--field-sales'],file),/BACKEND_HISTORY_MISMATCH/);
 });
 
 for (const [name, paths, workspace, target, expected] of [

@@ -5,8 +5,7 @@ import 'package:jentra_platform/jentra_platform.dart';
 import '../platform_control/platform_organization_screen.dart'
     show platformOrganizationGatewayProvider;
 
-/// Department labels for manager appointments (candidate
-/// 20261202090000_department_branch_scope.sql).
+/// Department labels shared by manager appointments and assigned work.
 const managerDepartments = {
   'hr': 'Human Resources',
   'sales': 'Sales',
@@ -43,10 +42,31 @@ final managerAppointmentsProvider = FutureProvider.autoDispose
       }
     }, retry: (_, _) => null);
 
-String appointmentScope(AppointmentRow appointment) {
+List<AppointmentRow> _locations(AppointmentRow appointment) {
+  final locations = _rows(appointment['locations']);
+  if (locations.isNotEmpty) return locations;
+  if (appointment['status'] == 'revoked') {
+    final before = _rows(appointment['history']).lastOrNull?['before'];
+    if (before is Map) {
+      final revoked = _rows(before['locations']);
+      if (revoked.isNotEmpty) return revoked;
+    }
+  }
+  return [appointment];
+}
+
+String appointmentScope(AppointmentRow appointment) =>
+    _locations(appointment).map(_locationLabel).join('\n');
+
+String _locationLabel(AppointmentRow appointment) {
   final company = appointment['company_name'] as String?;
-  if (company == null) return 'All companies';
-  return '$company · ${appointment['branch_name'] as String? ?? 'All branches'}';
+  if (appointment['legal_entity_id'] == null && company == null) {
+    return 'All companies';
+  }
+  final branch = appointment['branch_id'] == null
+      ? 'All branches'
+      : 'Unavailable branch';
+  return '${company ?? 'Unavailable company'} · ${appointment['branch_name'] ?? branch}';
 }
 
 String appointmentError(Object error) {
@@ -56,7 +76,12 @@ String appointmentError(Object error) {
     'APPOINTMENT_ACCESS_CONFLICT' => 'The member has a role that mixes this department with other work. Remove it in Company & access first.',
     'APPOINTMENT_MEMBER_INVALID' =>
       'This member cannot be appointed to that department.',
+    'STAFF_ROLE_SCOPE_DENIED' => 'Managed HR logins use their approved companies. Choose a department account for individual branches.',
     'APPOINTMENT_SCOPE_INVALID' => 'Choose an active company and branch.',
+    'APPOINTMENT_SCOPE_OVERLAP' =>
+      'Remove duplicate locations or overlapping access.',
+    'APPOINTMENT_MULTIPLE_LOCATIONS' =>
+      'Reload to review every location before saving.',
     'APPOINTMENT_ROLE_INVALID' => 'Choose a role of this department.',
     'APPOINTMENT_UNCHANGED' => 'Nothing was changed.',
     'APPOINTMENT_VERSION_CONFLICT' ||
@@ -83,7 +108,7 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     Future<void> edit([AppointmentRow? appointment]) async {
-      final saved = await showDialog<bool>(
+      await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => AppointmentDialog(
@@ -92,7 +117,7 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
           appointment: appointment,
         ),
       );
-      if (saved == true && context.mounted) ref.invalidate(provider);
+      if (context.mounted) ref.invalidate(provider);
     }
 
     Future<void> revoke(AppointmentRow appointment) async {
@@ -100,6 +125,7 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Revoke appointment?'),
+          scrollable: true,
           content: Text(
             '${appointment['member_name']} loses ${managerDepartments[appointment['department']]} access in ${appointmentScope(appointment)}.',
           ),
@@ -117,11 +143,23 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
       );
       if (confirmed != true) return;
       try {
-        await gateway.rpc<Object?>('organization_revoke_appointment', {
-          'p_tenant_id': tenantId,
-          'p_appointment_id': appointment['id'],
-          'p_expected_version': appointment['version'],
-        });
+        final multiple = _locations(appointment).length > 1;
+        await gateway.rpc<Object?>(
+          multiple
+              ? 'organization_save_manager_locations'
+              : 'organization_revoke_appointment',
+          {
+            'p_tenant_id': tenantId,
+            'p_appointment_id': appointment['id'],
+            'p_expected_version': appointment['version'],
+            if (multiple) ...{
+              'p_membership_id': appointment['membership_id'],
+              'p_department': appointment['department'],
+              'p_revoke': true,
+              'p_locations': <Object?>[],
+            },
+          },
+        );
       } catch (error) {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
@@ -137,7 +175,10 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
         Text('Managers', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         const Text(
-          'Appoint department managers by company, branch and role. A branch manager sees and decides only that branch\'s work.',
+          'Give a manager one department role across selected companies and branches. Change an appointment to remove a single location.',
+        ),
+        const Text(
+          'Managed HR logins have company-wide access and cannot be assigned here. Use a department account for branch-only work.',
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
@@ -148,7 +189,11 @@ class ManagerAppointmentsPanel extends ConsumerWidget {
         const SizedBox(height: 8),
         state.when(
           loading: () => const LinearProgressIndicator(),
-          error: (_, _) => const Text('Managers could not be loaded.'),
+          error: (_, _) => TextButton.icon(
+            onPressed: () => ref.invalidate(provider),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry loading managers'),
+          ),
           data: (appointments) => appointments == null || appointments.isEmpty
               ? const Text('No managers appointed yet.')
               : Column(
@@ -212,10 +257,44 @@ class AppointmentDialog extends StatefulWidget {
   State<AppointmentDialog> createState() => _AppointmentDialogState();
 }
 
+// Null means unselected. An empty string is an explicit "All" choice.
+class _LocationChoice {
+  _LocationChoice();
+
+  _LocationChoice.existing(AppointmentRow row)
+    : company = row['legal_entity_id'] as String? ?? '',
+      branch = row['branch_id'] as String? ?? '';
+
+  String? company, branch;
+
+  bool isValid(List<AppointmentRow> companies) {
+    if (company == null || branch == null) return false;
+    if (company == '') return branch == '';
+    final match = companies.where((row) => row['id'] == company).firstOrNull;
+    return match != null &&
+        (branch == '' ||
+            _rows(match['branches']).any((row) => row['id'] == branch));
+  }
+
+  bool overlaps(_LocationChoice other) =>
+      company == '' ||
+      other.company == '' ||
+      company != null &&
+          company == other.company &&
+          (branch == '' ||
+              other.branch == '' ||
+              branch != null && branch == other.branch);
+
+  AppointmentRow toJson() => {
+    'legal_entity_id': company == '' ? null : company,
+    'branch_id': branch == '' ? null : branch,
+  };
+}
+
 class _AppointmentDialogState extends State<AppointmentDialog> {
-  // Empty strings stand for the department role, all companies and all branches.
   String? member, department;
-  String role = '', company = '', branch = '';
+  String role = '';
+  final locations = <_LocationChoice>[];
   Map<String, dynamic>? options;
   String? error;
   bool saving = false;
@@ -228,8 +307,9 @@ class _AppointmentDialogState extends State<AppointmentDialog> {
       member = appointment['membership_id'] as String?;
       department = appointment['department'] as String?;
       role = appointment['role_id'] as String? ?? '';
-      company = appointment['legal_entity_id'] as String? ?? '';
-      branch = appointment['branch_id'] as String? ?? '';
+      locations.addAll(_locations(appointment).map(_LocationChoice.existing));
+    } else {
+      locations.add(_LocationChoice());
     }
     widget.gateway
         .rpc<Map<String, dynamic>>('organization_appointment_options', {
@@ -254,27 +334,38 @@ class _AppointmentDialogState extends State<AppointmentDialog> {
       saving = true;
       error = null;
     });
+    final multiple =
+        locations.length > 1 ||
+        (widget.appointment != null &&
+            _locations(widget.appointment!).length > 1);
     final scope = {
       'p_tenant_id': widget.tenantId,
       'p_role_id': role.isEmpty ? null : role,
-      'p_legal_entity_id': company.isEmpty ? null : company,
-      'p_branch_id': branch.isEmpty ? null : branch,
+      if (multiple)
+        'p_locations': [for (final location in locations) location.toJson()]
+      else ...{
+        'p_legal_entity_id': locations.single.toJson()['legal_entity_id'],
+        'p_branch_id': locations.single.toJson()['branch_id'],
+      },
     };
     final appointment = widget.appointment;
     try {
-      if (appointment == null) {
-        await widget.gateway.rpc<Object?>('organization_appoint_manager', {
-          ...scope,
+      final command = multiple
+          ? 'organization_save_manager_locations'
+          : appointment == null
+          ? 'organization_appoint_manager'
+          : 'organization_change_appointment';
+      await widget.gateway.rpc<Object?>(command, {
+        ...scope,
+        if (multiple || appointment == null) ...{
           'p_membership_id': member,
           'p_department': department,
-        });
-      } else {
-        await widget.gateway.rpc<Object?>('organization_change_appointment', {
-          ...scope,
+        },
+        if (appointment != null) ...{
           'p_appointment_id': appointment['id'],
           'p_expected_version': appointment['version'],
-        });
-      }
+        },
+      });
       if (mounted) Navigator.of(context).pop(true);
     } catch (failure) {
       if (mounted) {
@@ -284,6 +375,98 @@ class _AppointmentDialogState extends State<AppointmentDialog> {
         });
       }
     }
+  }
+
+  Widget _locationFields(int index, List<AppointmentRow> companies) {
+    final location = locations[index];
+    final selected = companies
+        .where((row) => row['id'] == location.company)
+        .firstOrNull;
+    final branches = _rows(selected?['branches']);
+    final company = selected == null && location.company != ''
+        ? null
+        : location.company;
+    final branch =
+        branches.any((row) => row['id'] == location.branch) ||
+            location.branch == ''
+        ? location.branch
+        : null;
+    final unavailable =
+        location.company != company || location.branch != branch;
+    return Column(
+      key: ObjectKey(location),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (locations.length > 1)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Location ${index + 1}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove location ${index + 1}',
+                onPressed: saving
+                    ? null
+                    : () => setState(() => locations.removeAt(index)),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+            ],
+          ),
+        DropdownButtonFormField<String>(
+          key: ValueKey(
+            index == 0 ? 'appointment-company' : 'appointment-company-$index',
+          ),
+          initialValue: company,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Company'),
+          items: [
+            if (locations.length == 1 || company == '')
+              const DropdownMenuItem(value: '', child: Text('All companies')),
+            for (final row in companies)
+              DropdownMenuItem(
+                value: row['id'] as String,
+                child: Text('${row['name']}'),
+              ),
+          ],
+          onChanged: saving
+              ? null
+              : (value) => setState(() {
+                  if (location.company != value) {
+                    location.company = value;
+                    location.branch = value == '' ? '' : null;
+                  }
+                }),
+        ),
+        if (company != null && company.isNotEmpty)
+          DropdownButtonFormField<String>(
+            key: ValueKey((
+              index == 0 ? 'appointment-branch' : 'appointment-branch-$index',
+              company,
+            )),
+            initialValue: branch,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Branch'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All branches')),
+              for (final row in branches)
+                DropdownMenuItem(
+                  value: row['id'] as String,
+                  child: Text('${row['name']}'),
+                ),
+            ],
+            onChanged: saving
+                ? null
+                : (value) => setState(() => location.branch = value),
+          ),
+        if (unavailable)
+          const Text(
+            'This location is no longer available. Choose a replacement or remove it.',
+          ),
+      ],
+    );
   }
 
   @override
@@ -298,21 +481,16 @@ class _AppointmentDialogState extends State<AppointmentDialog> {
         .where((row) => row['code'] == 'department.$department')
         .firstOrNull?['id'];
     final companies = _rows(options?['companies']);
-    // A value no longer offered falls back to the default choice.
-    final roleValue = roles.any((row) => row['id'] == role)
+    final roleValue = role.isEmpty
+        ? (departmentRole as String? ?? '')
+        : roles.any((row) => row['id'] == role)
         ? role
-        : departmentRole as String? ?? '';
-    final companyValue = companies.any((row) => row['id'] == company)
-        ? company
-        : '';
-    final branches = _rows(
-      companies
-          .where((row) => row['id'] == companyValue)
-          .firstOrNull?['branches'],
+        : null;
+    final overlap = locations.indexed.any(
+      (entry) => locations.take(entry.$1).any(entry.$2.overlaps),
     );
-    final branchValue = branches.any((row) => row['id'] == branch)
-        ? branch
-        : '';
+    final valid =
+        !overlap && locations.every((location) => location.isValid(companies));
     final allPermissions =
         'all ${managerDepartments[department] ?? ''} permissions';
     final chosenMember = members
@@ -322,148 +500,146 @@ class _AppointmentDialogState extends State<AppointmentDialog> {
         ? department
         : chosenMember?['department'] as String?;
     final ready =
-        options != null && member != null && department != null && !saving;
+        options != null &&
+        member != null &&
+        department != null &&
+        roleValue != null &&
+        valid &&
+        !saving;
     return AlertDialog(
       title: Text(changing ? 'Change appointment' : 'Appoint manager'),
+      scrollable: true,
       content: SizedBox(
         width: 460,
         child: options == null && error == null
             ? const LinearProgressIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (changing)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${widget.appointment!['member_name']}'),
-                      subtitle: Text(managerDepartments[department] ?? ''),
-                    )
-                  else ...[
+            : AbsorbPointer(
+                absorbing: saving,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (changing)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${widget.appointment!['member_name']}'),
+                        subtitle: Text(managerDepartments[department] ?? ''),
+                      )
+                    else ...[
+                      DropdownButtonFormField<String>(
+                        key: const ValueKey('appointment-member'),
+                        initialValue: member,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Member'),
+                        items: [
+                          for (final row in members)
+                            DropdownMenuItem(
+                              value: row['membership_id'] as String,
+                              child: Text(
+                                row['username'] == null
+                                    ? '${row['name']}'
+                                    : '${row['name']} (${row['username']})',
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() {
+                          member = value;
+                          final fixed = members
+                              .where((row) => row['membership_id'] == value)
+                              .firstOrNull?['department'];
+                          if (fixed is String) department = fixed;
+                          role = '';
+                        }),
+                      ),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey((
+                          'appointment-department',
+                          fixedDepartment,
+                        )),
+                        initialValue: department,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Department',
+                        ),
+                        items: [
+                          for (final entry in managerDepartments.entries)
+                            DropdownMenuItem(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            ),
+                        ],
+                        onChanged: fixedDepartment != null
+                            ? null
+                            : (value) => setState(() {
+                                department = value;
+                                role = '';
+                              }),
+                      ),
+                    ],
                     DropdownButtonFormField<String>(
-                      key: const ValueKey('appointment-member'),
-                      initialValue: member,
+                      key: ValueKey(('appointment-role', department)),
+                      initialValue: roleValue,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Member'),
+                      decoration: const InputDecoration(labelText: 'Role'),
                       items: [
-                        for (final row in members)
+                        if (departmentRole == null)
                           DropdownMenuItem(
-                            value: row['membership_id'] as String,
+                            value: '',
+                            child: Text('Department manager ($allPermissions)'),
+                          ),
+                        for (final row in roles)
+                          DropdownMenuItem(
+                            value: row['id'] as String,
                             child: Text(
-                              row['username'] == null
-                                  ? '${row['name']}'
-                                  : '${row['name']} (${row['username']})',
+                              row['id'] == departmentRole
+                                  ? '${row['name']} ($allPermissions)'
+                                  : '${row['name']}',
                             ),
                           ),
                       ],
-                      onChanged: (value) => setState(() {
-                        member = value;
-                        final fixed = members
-                            .where((row) => row['membership_id'] == value)
-                            .firstOrNull?['department'];
-                        if (fixed is String) department = fixed;
-                        role = '';
-                      }),
+                      onChanged: (value) => setState(() => role = value ?? ''),
                     ),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey((
-                        'appointment-department',
-                        fixedDepartment,
-                      )),
-                      initialValue: department,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Department',
+                    if (roleValue == null)
+                      const Text(
+                        'This role is unavailable. Choose a replacement.',
                       ),
-                      items: [
-                        for (final entry in managerDepartments.entries)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
-                          ),
-                      ],
-                      onChanged: fixedDepartment != null
-                          ? null
-                          : (value) => setState(() {
-                              department = value;
-                              role = '';
-                            }),
-                    ),
-                  ],
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(('appointment-role', department)),
-                    initialValue: roleValue,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Role'),
-                    items: [
-                      if (departmentRole == null)
-                        DropdownMenuItem(
-                          value: '',
-                          child: Text('Department manager ($allPermissions)'),
-                        ),
-                      for (final row in roles)
-                        DropdownMenuItem(
-                          value: row['id'] as String,
-                          child: Text(
-                            row['id'] == departmentRole
-                                ? '${row['name']} ($allPermissions)'
-                                : '${row['name']}',
-                          ),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => role = value ?? ''),
-                  ),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('appointment-company'),
-                    initialValue: companyValue,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Company'),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('All companies'),
-                      ),
-                      for (final row in companies)
-                        DropdownMenuItem(
-                          value: row['id'] as String,
-                          child: Text('${row['name']}'),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() {
-                      company = value ?? '';
-                      branch = '';
-                    }),
-                  ),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(('appointment-branch', companyValue)),
-                    initialValue: branchValue,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Branch'),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('All branches'),
-                      ),
-                      for (final row in branches)
-                        DropdownMenuItem(
-                          value: row['id'] as String,
-                          child: Text('${row['name']}'),
-                        ),
-                    ],
-                    onChanged: companyValue.isEmpty
-                        ? null
-                        : (value) => setState(() => branch = value ?? ''),
-                  ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        error!,
+                    const SizedBox(height: 12),
+                    for (var index = 0; index < locations.length; index++)
+                      _locationFields(index, companies),
+                    if (overlap)
+                      Text(
+                        'These locations overlap. Choose different branches or remove a location.',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
-                    ),
-                ],
+                    if (locations.first.company == '')
+                      const Text(
+                        'This role will apply to every company and branch.',
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: !saving && valid
+                            ? () => setState(
+                                () => locations.add(_LocationChoice()),
+                              )
+                            : null,
+                        icon: const Icon(Icons.add_location_alt_outlined),
+                        label: const Text('Add another location'),
+                      ),
+                    if (saving) const LinearProgressIndicator(),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
       ),
       actions: [

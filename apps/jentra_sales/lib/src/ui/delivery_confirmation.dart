@@ -4,15 +4,16 @@ import 'package:jentra_domain/jentra_field_sales.dart';
 
 import '../confirmation_controller.dart' show ConfirmationStage;
 import '../delivery_confirmation_controller.dart';
+import '../sales_language.dart';
 import 'components.dart';
 
 class CustomerDeliveryApp extends StatelessWidget {
   const CustomerDeliveryApp(this.controller, {super.key});
   final DeliveryConfirmationController controller;
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => SalesLocalizedApp(
     title: 'Jentra · Delivery response',
-    debugShowCheckedModeBanner: false,
+    darkTheme: salesTheme(Brightness.dark),
     theme: salesTheme(Brightness.light),
     home: CustomerDeliveryPage(controller),
   );
@@ -86,8 +87,9 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
       final c = widget.controller;
       return Scaffold(
         appBar: AppBar(
+          actions: const [SalesLanguageMenu()],
           toolbarHeight: 80,
-          title: const Text('Jentra · Delivery response', maxLines: 2),
+          title: Text(context.sales('Jentra · Delivery response'), maxLines: 2),
         ),
         body: Align(
           alignment: Alignment.topCenter,
@@ -102,7 +104,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      c.error!,
+                      context.sales(c.error!),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -110,25 +112,29 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                   ),
                 ...switch (c.stage) {
                   ConfirmationStage.start => [
-                    const Text(
-                      'Review posted delivery quantities',
+                    Text(
+                      context.sales('Review posted delivery quantities'),
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Text(
-                      'Opening this page records nothing. Request a code at the company-authorized email address before viewing delivery details.',
+                    Text(
+                      context.sales(
+                        'Opening this page records nothing. Request a code at the company-authorized email address before viewing delivery details.',
+                      ),
                     ),
                     const SizedBox(height: 20),
                     FilledButton(
                       onPressed: c.busy ? null : c.requestCode,
-                      child: const Text('Send verification code'),
+                      child: Text(context.sales('Send verification code')),
                     ),
                   ],
                   ConfirmationStage.code => [
-                    const Text(
-                      'Check your authorized email for the separate six-digit code.',
+                    Text(
+                      context.sales(
+                        'Check your authorized email for the separate six-digit code.',
+                      ),
                     ),
                     TextField(
                       controller: _code,
@@ -140,8 +146,8 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                         LengthLimitingTextInputFormatter(6),
                       ],
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Verification code',
+                      decoration: InputDecoration(
+                        labelText: context.sales('Verification code'),
                       ),
                     ),
                     FilledButton(
@@ -151,7 +157,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                               await c.verify(_code.text);
                               _code.clear();
                             },
-                      child: const Text('Review delivery'),
+                      child: Text(context.sales('Review delivery')),
                     ),
                   ],
                   ConfirmationStage.review => _review(c),
@@ -159,20 +165,29 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                     Semantics(
                       liveRegion: true,
                       child: Text(
-                        'Delivery response ${c.recordedResponse ?? 'recorded'}.',
+                        context.sales(switch (c.recordedResponse) {
+                          'received' => 'Delivery received',
+                          'exception' => 'Delivery recorded with discrepancies',
+                          'already recorded' => 'Response already recorded',
+                          _ => 'Response recorded',
+                        }),
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                    const Text(
-                      'This is recipient evidence. Company review, stock corrections, returns, invoices and payments are separate actions.',
+                    Text(
+                      context.sales(
+                        'This is recipient evidence. Company review, stock corrections, returns, invoices and payments are separate actions.',
+                      ),
                     ),
                   ],
                   ConfirmationStage.unavailable => [
-                    const Text(
-                      'This delivery link is unavailable. Ask the company for a new link. No delivery response has been inferred.',
+                    Text(
+                      context.sales(
+                        'This delivery link is unavailable. Ask the company for a new link. No delivery response has been inferred.',
+                      ),
                     ),
                   ],
                 },
@@ -199,10 +214,12 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
       ),
       Text(
-        'Posted delivery ${offer['document_number']} · revision ${offer['delivery_version']}',
+        '${context.sales('Posted delivery')} ${offer['document_number']} · ${context.sales('revision')} ${offer['delivery_version']}',
       ),
-      const Text(
-        'Report each quantity in the displayed base unit. Received + refused + short must equal the posted quantity. This does not change an order or correct stock.',
+      Text(
+        context.sales(
+          'Report each quantity in the displayed base unit. Received + refused + short must equal the posted quantity. This does not change an order or correct stock.',
+        ),
       ),
       const SizedBox(height: 12),
       OutlinedButton(
@@ -219,7 +236,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                 }
                 _draftRevision++;
               }),
-        child: const Text('Mark all posted quantities received'),
+        child: Text(context.sales('Mark all posted quantities received')),
       ),
       for (final line in lines)
         Card(
@@ -229,7 +246,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${line['description']} · posted ${line['posted_base_quantity']} ${line['base_unit']}',
+                  '${line['description']} · ${context.sales('posted')} ${line['posted_base_quantity']} ${line['base_unit']}',
                 ),
                 for (final kind in ['received', 'refused', 'short'])
                   Padding(
@@ -248,7 +265,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                       ],
                       decoration: InputDecoration(
                         labelText:
-                            '${kind[0].toUpperCase()}${kind.substring(1)} (${line['base_unit']})',
+                            '${context.sales(kind[0].toUpperCase() + kind.substring(1))} (${line['base_unit']})',
                       ),
                       onChanged: (value) => _drafts[line['id']]![kind] = value,
                     ),
@@ -261,8 +278,8 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
         controller: _reason,
         enabled: enabled,
         maxLength: 500,
-        decoration: const InputDecoration(
-          labelText: 'Note for refused or short quantities',
+        decoration: InputDecoration(
+          labelText: context.sales('Note for refused or short quantities'),
         ),
       ),
       CheckboxListTile(
@@ -271,17 +288,21 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
         onChanged: !enabled
             ? null
             : (value) => setState(() => _authorized = value ?? false),
-        title: const Text(
-          'I am authorized to report these delivery quantities for this customer.',
+        title: Text(
+          context.sales(
+            'I am authorized to report these delivery quantities for this customer.',
+          ),
         ),
       ),
       if (c.hasPending) ...[
-        const Text(
-          'The original quantities and note are frozen while the response is uncertain.',
+        Text(
+          context.sales(
+            'The original quantities and note are frozen while the response is uncertain.',
+          ),
         ),
         FilledButton(
           onPressed: c.busy ? null : c.retryOriginal,
-          child: const Text('Retry original delivery response'),
+          child: Text(context.sales('Retry original delivery response')),
         ),
       ] else
         FilledButton(
@@ -294,7 +315,7 @@ class _DeliveryPageState extends State<CustomerDeliveryPage>
                   _reason.text,
                   _authorized,
                 ),
-          child: const Text('Record delivery quantities'),
+          child: Text(context.sales('Record delivery quantities')),
         ),
     ];
   }

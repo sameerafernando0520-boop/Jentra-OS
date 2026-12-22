@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app_providers.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:jentra_domain/jentra_receivables.dart';
 
@@ -466,19 +470,17 @@ Future<void> showReceivableAllocation(
   builder: (_) => _AllocationDialog(controller: c),
 );
 
-class _AllocationDialog extends StatefulWidget {
+class _AllocationDialog extends ConsumerStatefulWidget {
   const _AllocationDialog({required this.controller});
   final ReceivablesController controller;
   @override
-  State<_AllocationDialog> createState() => _AllocationState();
+  ConsumerState<_AllocationDialog> createState() => _AllocationState();
 }
 
-class _AllocationState extends State<_AllocationDialog> {
+class _AllocationState extends ConsumerState<_AllocationDialog> {
   Map<String, Object?>? customer, source;
   final rows = <Map<String, Object?>>[];
-  String date = DateTime.now().toIso8601String().substring(0, 10),
-      reason = '',
-      error = '';
+  String date = '', reason = '', error = '';
   bool busy = false;
   ReceivablesController get c => widget.controller;
   Future<void> choose(bool isSource) async {
@@ -532,6 +534,12 @@ class _AllocationState extends State<_AllocationDialog> {
 
   Future<void> submit() async {
     try {
+      final today = ref.read(companyBusinessDateProvider).value;
+      if (today != null && date.compareTo(today) > 0) {
+        throw FormatException(
+          'Use the company date ($today) or an earlier open date.',
+        );
+      }
       if (source == null || rows.isEmpty || !receivableDate(date)) {
         throw const FormatException(
           'Choose source, invoices and a valid date.',
@@ -572,133 +580,166 @@ class _AllocationState extends State<_AllocationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Allocate receipt / credit'),
-    content: SizedBox(
-      width: 800,
-      height: 530,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Allocate one source to one or more invoices. A second receipt can be applied to the same invoice later. Server residuals are locked and rechecked.',
+  Widget build(BuildContext context) {
+    final today = ref.watch(companyBusinessDateProvider);
+    final scoped =
+        ref.watch(foundationGatewayProvider)?.useWorkspaceScope ?? false;
+    if (scoped && today.value == null) {
+      return AlertDialog(
+        title: const Text('Allocation posting date'),
+        content: today.hasError
+            ? const Text(
+                'Could not verify the company date. Refresh your access and retry.',
+              )
+            : const LinearProgressIndicator(),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (today.hasError)
+            TextButton(
+              onPressed: () => ref.invalidate(companyBusinessDateProvider),
+              child: const Text('Retry'),
             ),
-            OutlinedButton(
-              onPressed: busy ? null : () => choose(true),
-              child: Text(
-                source == null
-                    ? 'Choose receipt or credit'
-                    : referenceLabel(source!),
+        ],
+      );
+    }
+    if (date.isEmpty) {
+      date = today.value ?? DateTime.now().toIso8601String().substring(0, 10);
+    }
+    return AlertDialog(
+      title: const Text('Allocate receipt / credit'),
+      content: SizedBox(
+        width: 800,
+        height: 530,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Allocate one source to one or more invoices. A second receipt can be applied to the same invoice later. Server residuals are locked and rechecked.',
               ),
-            ),
-            TextFormField(
-              initialValue: date,
-              decoration: const InputDecoration(
-                labelText: 'Allocation posting date',
-              ),
-              onChanged: (v) => date = v,
-            ),
-            for (var i = 0; i < rows.length; i++)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${rows[i]['_label']} · ${rows[i]['_currency']}'),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          for (final entry in {
-                            'source_amount':
-                                'Source ${source?['currency_code']} amount',
-                            'transaction_amount':
-                                'Invoice ${rows[i]['_currency']} amount',
-                            if (c.capabilities.contains(
-                              'finance.receipts.adjust',
-                            )) ...{
-                              'write_off': 'Write-off',
-                              'discount_amount': 'Settlement discount',
-                            },
-                          }.entries)
-                            SizedBox(
-                              width: 230,
-                              child: TextFormField(
-                                key: ValueKey(
-                                  '${rows[i]['target_open_item_id']}:${entry.key}',
-                                ),
-                                initialValue: '${rows[i][entry.key]}',
-                                decoration: InputDecoration(
-                                  labelText: entry.value,
-                                ),
-                                onChanged: (v) => rows[i][entry.key] = v,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (source?['currency_code'] != rows[i]['_currency'])
-                        TextButton(
-                          onPressed: () async {
-                            final rate = await pickReceivableReference(
-                              context,
-                              c,
-                              'exchange_rates',
-                              'Choose allocation conversion rate',
-                            );
-                            if (rate != null && mounted) {
-                              setState(
-                                () => rows[i]['exchange_rate_id'] = rate['id'],
-                              );
-                            }
-                          },
-                          child: Text(
-                            rows[i]['exchange_rate_id'] == null
-                                ? 'Choose conversion rate'
-                                : 'Conversion rate selected',
-                          ),
-                        ),
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => setState(() => rows.removeAt(i)),
-                        child: const Text('Remove'),
-                      ),
-                    ],
-                  ),
+              OutlinedButton(
+                onPressed: busy ? null : () => choose(true),
+                child: Text(
+                  source == null
+                      ? 'Choose receipt or credit'
+                      : referenceLabel(source!),
                 ),
               ),
-            if (source != null)
-              TextButton.icon(
-                onPressed: busy ? null : () => choose(false),
-                icon: const Icon(Icons.add),
-                label: const Text('Add invoice'),
+              TextFormField(
+                initialValue: date,
+                decoration: InputDecoration(
+                  labelText: 'Allocation posting date',
+                  helperText: today.value == null
+                      ? null
+                      : 'Company date · ${today.value}',
+                ),
+                onChanged: (v) => date = v,
               ),
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: 'Reason · required for adjustments',
+              for (var i = 0; i < rows.length; i++)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${rows[i]['_label']} · ${rows[i]['_currency']}'),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            for (final entry in {
+                              'source_amount':
+                                  'Source ${source?['currency_code']} amount',
+                              'transaction_amount':
+                                  'Invoice ${rows[i]['_currency']} amount',
+                              if (c.capabilities.contains(
+                                'finance.receipts.adjust',
+                              )) ...{
+                                'write_off': 'Write-off',
+                                'discount_amount': 'Settlement discount',
+                              },
+                            }.entries)
+                              SizedBox(
+                                width: 230,
+                                child: TextFormField(
+                                  key: ValueKey(
+                                    '${rows[i]['target_open_item_id']}:${entry.key}',
+                                  ),
+                                  initialValue: '${rows[i][entry.key]}',
+                                  decoration: InputDecoration(
+                                    labelText: entry.value,
+                                  ),
+                                  onChanged: (v) => rows[i][entry.key] = v,
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (source?['currency_code'] != rows[i]['_currency'])
+                          TextButton(
+                            onPressed: () async {
+                              final rate = await pickReceivableReference(
+                                context,
+                                c,
+                                'exchange_rates',
+                                'Choose allocation conversion rate',
+                              );
+                              if (rate != null && mounted) {
+                                setState(
+                                  () =>
+                                      rows[i]['exchange_rate_id'] = rate['id'],
+                                );
+                              }
+                            },
+                            child: Text(
+                              rows[i]['exchange_rate_id'] == null
+                                  ? 'Choose conversion rate'
+                                  : 'Conversion rate selected',
+                            ),
+                          ),
+                        TextButton(
+                          onPressed: busy
+                              ? null
+                              : () => setState(() => rows.removeAt(i)),
+                          child: const Text('Remove'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (source != null)
+                TextButton.icon(
+                  onPressed: busy ? null : () => choose(false),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add invoice'),
+                ),
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: 'Reason · required for adjustments',
+                ),
+                onChanged: (v) => reason = v,
               ),
-              onChanged: (v) => reason = v,
-            ),
-            if (error.isNotEmpty)
-              Text(
-                error,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-          ],
+              if (error.isNotEmpty)
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: busy ? null : submit,
-        child: const Text('Post allocations'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: busy ? null : submit,
+          child: const Text('Post allocations'),
+        ),
+      ],
+    );
+  }
 }

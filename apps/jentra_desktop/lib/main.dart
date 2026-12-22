@@ -57,6 +57,7 @@ import 'src/features/control_reconciliation/control_reconciliation_controller.da
 import 'src/features/close_review/close_review_controller.dart';
 import 'src/features/journal_evidence/posted_journal_controller.dart';
 import 'src/features/operations/operational_controller.dart';
+import 'src/features/operations/enrollment_management_panel.dart';
 import 'src/features/operations/notification_admin_controller.dart';
 import 'src/features/financial_dimensions/financial_dimension_controller.dart';
 import 'src/features/report_export/report_export_controller.dart';
@@ -119,7 +120,10 @@ Future<void> launchJentra({
     );
     final foundationGateway = client == null
         ? null
-        : SupabaseFoundationGateway(client);
+        : SupabaseFoundationGateway(
+            client,
+            useWorkspaceScope: organizationControlCandidateEnabled,
+          );
     final businessSetupGateway = client == null
         ? null
         : SupabaseBusinessSetupGateway(client);
@@ -133,6 +137,11 @@ Future<void> launchJentra({
         overrides: [
           runtimeConfigProvider.overrideWithValue(config),
           foundationGatewayProvider.overrideWithValue(foundationGateway),
+          enrollmentManagementProvider.overrideWithValue(
+            organizationControlCandidateEnabled && client != null
+                ? SupabaseEnrollmentManagement(client)
+                : null,
+          ),
           platformOrganizationGatewayProvider.overrideWithValue(
             organizationControlCandidateEnabled && client != null
                 ? PlatformOrganizationGateway(client)

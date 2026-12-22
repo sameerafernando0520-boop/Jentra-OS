@@ -44,7 +44,11 @@ String fieldStockLabel(FieldStockState state) => switch (state) {
 };
 
 /// One line for the order form: when stock was read, and that it is a guide.
-String fieldStockNote(List<Map<String, dynamic>> products) {
+String fieldStockNote(
+  List<Map<String, dynamic>> products, {
+  String Function(String)? text,
+}) {
+  String tr(String source) => text?.call(source) ?? source;
   for (final product in products) {
     final raw = product['stock_as_of'];
     final at = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
@@ -53,7 +57,7 @@ String fieldStockNote(List<Map<String, dynamic>> products) {
       continue;
     }
     String two(int v) => v.toString().padLeft(2, '0');
-    return 'Stock checked at ${two(at.hour)}:${two(at.minute)}. It is a guide only: nothing is reserved.';
+    return '${tr('Stock checked at')} ${two(at.hour)}:${two(at.minute)}. ${tr('It is a guide only: nothing is reserved.')}';
   }
-  return 'Stock availability is not known right now.';
+  return tr('Stock availability is not known right now.');
 }

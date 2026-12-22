@@ -3,6 +3,85 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 
 void main() {
+  testWidgets('a dashboard badge stays beside the heading when it fits', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: JentraTheme.light(),
+        home: const Scaffold(
+          body: SizedBox(
+            width: 330,
+            child: JentraSectionHeader(
+              title: 'Needs your attention',
+              description: 'Example approvals and exceptions',
+              trailing: JentraStatusBadge(
+                label: '7 open',
+                tone: JentraStatusTone.warning,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.text('7 open')).dy,
+      lessThan(
+        tester.getTopLeft(find.text('Example approvals and exceptions')).dy,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'report labels, values and actions remain visible at double text size',
+    (tester) async {
+      for (final theme in [JentraTheme.light(), JentraTheme.dark()]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                child: SizedBox(
+                  width: 240,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        JentraSectionHeader(
+                          title: 'Company reports',
+                          trailing: TextButton(
+                            onPressed: () {},
+                            child: const Text('Refresh'),
+                          ),
+                        ),
+                        const JentraReportValue(
+                          'Net profit',
+                          'USD 12,345.678900',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getTopLeft(find.text('Refresh')).dy,
+          greaterThan(tester.getBottomLeft(find.text('Company reports')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('USD 12,345.678900')).dy,
+          greaterThanOrEqualTo(
+            tester.getBottomLeft(find.text('Net profit')).dy,
+          ),
+        );
+      }
+    },
+  );
+
   testWidgets('status communicates meaning with icon and semantics — NFR-7', (
     tester,
   ) async {

@@ -97,24 +97,35 @@ class EnrollmentController extends ChangeNotifier {
     bool sessionActive = false,
     bool autoSignIn = true,
   }) async {
-    _record = await store.read();
+    if (busy || _disposed) return;
+    final stored = await _guard(store.read);
+    if (stored == null || _disposed) return;
+    _record = stored;
     if (!_record.hasRequest) {
       stage = EnrollmentStage.login;
       _emit();
       return;
     }
     await refresh();
-    if (status?.status != 'approved') return;
+    if (failure != null ||
+        status?.status != 'approved' ||
+        !status!.signInReady) {
+      return;
+    }
     if (sessionActive) {
       stage = EnrollmentStage.signedIn;
       _emit();
-    } else if (autoSignIn && status!.signInReady) {
+    } else if (autoSignIn) {
       await signIn();
     }
   }
 
   Future<void> verify(String username, String password) => _guard(() async {
-    ticket = await api.verify(app, username.trim(), password);
+    final next = await api.verify(app, username.trim(), password);
+    // Never carry identity data across a department login boundary.
+    draftName = null;
+    photo = null;
+    ticket = next;
     revoked = false;
     stage = EnrollmentStage.form;
   });
@@ -198,10 +209,12 @@ class EnrollmentController extends ChangeNotifier {
       requestSecret: result.requestSecret,
     );
     await store.write(_record);
+    photo = null;
+    draftName = null;
     status = EnrollmentStatus(
       requestId: result.requestId,
       status: result.status,
-      displayName: draftName!,
+      displayName: submission.displayName,
     );
     stage = EnrollmentStage.status;
     try {
@@ -251,6 +264,7 @@ class EnrollmentController extends ChangeNotifier {
   /// After "rejected": the old request is closed; begin a new one.
   Future<void> startOver() async {
     await store.clear();
+    draftName = null;
     _record = const EnrollmentRecord();
     status = null;
     photo = null;
@@ -261,6 +275,11 @@ class EnrollmentController extends ChangeNotifier {
 
   /// Signed challenge → short session on the app's existing client.
   Future<void> signIn() async {
+    if (stage != EnrollmentStage.status || !_record.hasRequest) return;
+    if (status?.status != 'approved' || status?.signInReady != true) {
+      await refresh();
+      return;
+    }
     var unavailable = false;
     await _guard(() async {
       try {
@@ -271,7 +290,9 @@ class EnrollmentController extends ChangeNotifier {
         final signature = await device.sign(
           'jentra-enrollment:sign-in:${challenge.challengeId}:${challenge.nonce}',
         );
-        await establish(await api.signIn(challenge.challengeId, signature));
+        final session = await api.signIn(challenge.challengeId, signature);
+        if (_disposed) return;
+        await establish(session);
         stage = EnrollmentStage.signedIn;
       } on EnrollmentFailure catch (e) {
         unavailable =
@@ -313,6 +334,7 @@ class EnrollmentController extends ChangeNotifier {
     _record = const EnrollmentRecord();
     status = null;
     ticket = null;
+    draftName = null;
     photo = null;
     revoked = true;
     stage = EnrollmentStage.login;
@@ -322,6 +344,10 @@ class EnrollmentController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ticket = null;
+    photo = null;
+    draftName = null;
+    status = null;
     super.dispose();
   }
 }

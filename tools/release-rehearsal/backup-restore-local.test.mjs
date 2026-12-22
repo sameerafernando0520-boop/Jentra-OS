@@ -5,10 +5,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { applySqlFiles, openIsolatedDatabase, pendingInstall } from "../../supabase/tests/isolated_database.mjs";
+import {
+  applySqlFiles, openIsolatedDatabase, pendingInstall, restoreIsolatedDatabase,
+} from "../../supabase/tests/isolated_database.mjs";
 import {
   compareManifests, fixtureObject, fixtureSql, fixtureUsers, isLocalUrl, probeProblems, probeTables,
-  restoreConfig, RESTORE_PROJECT_ID,
+  privateBuckets, restoreConfig, RESTORE_PROJECT_ID,
 } from "./backup-restore-local.mjs";
 import { FINGERPRINT_QUERY, FINGERPRINT_SETUP, rlsProbeSql } from "./fingerprint.mjs";
 
@@ -43,25 +45,58 @@ test("fixture objects match the bucket type and manifests compare by content", (
   assert.deepEqual(probeProblems([{ user: "u", "core.tenants": 2 }]), ["u sees 2 organizations"]);
 });
 
-test("fixture SQL builds two organizations and RLS keeps each owner to their own",
+async function capturePilot(db) {
+  await db.exec(FINGERPRINT_SETUP);
+  const { rows: [{ fingerprint }] } = await db.query(FINGERPRINT_QUERY);
+  const probe = (await db.exec(rlsProbeSql(fixtureUsers.map(user => user.id), probeTables)))
+    .flatMap(result => result.rows ?? []).map(row => row.probe);
+  const { rows: policies } = await db.query(
+    "select tenant_id,currency_code,maximum::text,version from finance.payment_policies order by tenant_id");
+  const { rows: buckets } = await db.query(
+    "select id,public,allowed_mime_types from storage.buckets where id=any($1) order by id", [privateBuckets]);
+  assert.equal(fingerprint.tables["core.tenants"].rows, 2);
+  assert.equal(fingerprint.tables["auth.users"].rows, 2);
+  assert.equal(probe.length, 2);
+  assert.deepEqual(probeProblems(probe), [], JSON.stringify(probe));
+  for (const row of probe) assert.ok(Number(row["core.memberships"]) >= 1, JSON.stringify(row));
+  assert.equal(policies.length, 1);
+  assert.deepEqual(buckets.map(row => row.id), [...privateBuckets].sort());
+  assert.ok(buckets.every(row => row.public === false));
+  // A count alone would not detect two owners seeing one another's organizations.
+  for (const user of fixtureUsers) {
+    await db.transaction(async tx => {
+      await tx.query("select set_config('request.jwt.claims',$1,true)",
+        [JSON.stringify({ sub: user.id, role: "authenticated", aal: "aal2" })]);
+      await tx.exec("set local role authenticated");
+      const { rows } = await tx.query("select slug from core.tenants");
+      assert.deepEqual(rows, [{ slug: user.slug }]);
+    });
+  }
+  return { fingerprint, probe, policies, buckets };
+}
+
+test("two organizations retain their policy, private bucket settings and scoped access after an isolated restore",
   { timeout: 10 * 60 * 1000 }, async () => {
-    const { migrations, tracked } = await pendingInstall();
+    const { migrations, tracked, candidates, pending } = await pendingInstall();
     const db = await openIsolatedDatabase();
-    await applySqlFiles(db, tracked.map(name => [name, migrations]));
-    const sql = fixtureSql();
-    await db.exec(sql);
-    await db.exec(sql); // idempotent
-    const { rows: [{ count }] } = await db.query(
-      "select count(*)::int as count from core.tenants where slug = any($1)", [fixtureUsers.map(user => user.slug)]);
-    assert.equal(count, 2);
-    await db.exec(FINGERPRINT_SETUP);
-    const { rows: [{ fingerprint }] } = await db.query(FINGERPRINT_QUERY);
-    assert.equal(fingerprint.tables["core.tenants"].rows, 2);
-    assert.equal(fingerprint.tables["auth.users"].rows, 2);
-    const probe = (await db.exec(rlsProbeSql(fixtureUsers.map(user => user.id), probeTables)))
-      .flatMap(result => result.rows ?? []).map(row => row.probe);
-    assert.equal(probe.length, 2);
-    assert.deepEqual(probeProblems(probe), [], JSON.stringify(probe));
-    for (const row of probe) assert.ok(Number(row["core.memberships"]) >= 1, JSON.stringify(row));
-    await db.close();
+    let before, archive;
+    try {
+      await applySqlFiles(db, tracked.map(name => [name, migrations]));
+      const sql = fixtureSql();
+      await db.exec(sql);
+      await db.exec(sql); // idempotent
+      await applySqlFiles(db, pending.map(name => [name, candidates]));
+      await db.query(`insert into finance.payment_policies(tenant_id,currency_code,maximum,version)
+        select id,'LKR',300,1 from core.tenants where slug=$1`, [fixtureUsers[0].slug]);
+      before = await capturePilot(db);
+      archive = await db.dumpDataDir("gzip");
+    } finally {
+      await db.close();
+    }
+    const restored = await restoreIsolatedDatabase(archive);
+    try {
+      assert.deepEqual(await capturePilot(restored), before);
+    } finally {
+      await restored.close();
+    }
   });

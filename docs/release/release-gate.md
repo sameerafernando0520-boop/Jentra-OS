@@ -71,7 +71,8 @@ Check: `gh run list --workflow "Jentra OS CI" --commit <release commit>` shows o
 | Local-stack rehearsal: same command with `--local-stack` | report, `ok: true` |
 | `candidatesNeedingNewVersion` handled (runbook step 3.5) | versions used |
 | After the production install: ledger export checked with `--ledger` | `externalLedger.ok: true` |
-| Wave 5 decision recorded (runbook B1): off in production, or candidate #12 installed with `jentra_project_url` set (step 3.7) | decision |
+| Wave 5 decision recorded (runbook B1). Off in production, or `20261215095000_wave5_project_url.sql` installed with `jentra_project_url` set (step 3.7) | decision |
+| [Group pilot](pilot/group-rehearsal.md) feature manifests match the approved project and installed migration history. Enable and disable paths tested on installed packages | manifests and results |
 
 ## 5. Backup and restore
 

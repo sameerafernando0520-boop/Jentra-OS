@@ -13,6 +13,8 @@ param(
     [string]$JavaExecutable = 'C:/Program Files/Android/Android Studio/jbr/bin/java.exe',
     [ValidateSet(1024,1536,2048)]
     [int]$GradleHeapMb = 1024,
+    [switch]$EnableMobileEnrollment,
+    [string]$BackendHistory,
     [switch]$ApkOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +42,9 @@ $developmentDefinesPath = Join-Path $repoRoot 'apps/jentra_sales/config/developm
 # Fail before any tool, dependency or signing input is touched.
 $targetProjectRef = Assert-EmployeeReleaseConfiguration -Environment $Environment -ProjectRef $ProjectRef `
     -ConfigurationPath $configurationPath -DevelopmentDefinesPath $developmentDefinesPath
+. (Join-Path $PSScriptRoot '../android/pilot_features.ps1')
+$pilot = Get-JentraAndroidFeatures employee $targetProjectRef $BackendHistory -Enrollment:$EnableMobileEnrollment
+$featureDefines = $pilot.Arguments
 $dart = Join-Path $FlutterSdk 'bin/cache/dart-sdk/bin/dart.exe'
 $flutter = Join-Path $FlutterSdk 'bin/cache/flutter_tools.snapshot'
 $buildTools = Get-ChildItem -LiteralPath (Join-Path $AndroidSdk 'build-tools') -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
@@ -88,7 +93,7 @@ Assert-EmployeeReleaseInputsUnchanged $provenance $repoRoot $configurationPath $
 $output = New-EmployeeReleaseDirectory (Join-Path $appRoot 'build/deliverables') $version $buildNumber
 Write-EmployeeReleaseManifest (Join-Path $output 'release-inputs.json') ([ordered]@{
     recordedAtUtc=[DateTime]::UtcNow.ToString('o');status='build inputs only; not a verified release';environment=$Environment;supabaseProjectRef=$targetProjectRef;
-    gradleHeapMb=$GradleHeapMb;apkOnly=$ApkOnly.IsPresent;provenance=$provenance
+    gradleHeapMb=$GradleHeapMb;apkOnly=$ApkOnly.IsPresent;provenance=$provenance;buildFeatures=$pilot.Evidence
 })
 $securePassword = Get-Content -LiteralPath $passwordPath -Raw | ConvertTo-SecureString
 $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
@@ -108,10 +113,10 @@ try {
     Push-Location -LiteralPath $appRoot
     try {
         if (!$ApkOnly) {
-            & $dart $flutter build appbundle --release --no-pub --android-project-arg=jentraProductionSigning=true --android-project-arg=kotlin.compiler.execution.strategy=in-process --target-platform=android-arm,android-arm64 "--dart-define-from-file=$configurationPath"
+            & $dart $flutter build appbundle --release --no-pub --android-project-arg=jentraProductionSigning=true --android-project-arg=kotlin.compiler.execution.strategy=in-process --target-platform=android-arm,android-arm64 "--dart-define-from-file=$configurationPath" @featureDefines
             if ($LASTEXITCODE -ne 0) { throw 'Signed Android bundle build failed.' }
         }
-        & $dart $flutter build apk --release --no-pub --android-project-arg=jentraProductionSigning=true --android-project-arg=kotlin.compiler.execution.strategy=in-process --target-platform=android-arm64 "--dart-define-from-file=$configurationPath"
+        & $dart $flutter build apk --release --no-pub --android-project-arg=jentraProductionSigning=true --android-project-arg=kotlin.compiler.execution.strategy=in-process --target-platform=android-arm64 "--dart-define-from-file=$configurationPath" @featureDefines
         if ($LASTEXITCODE -ne 0) { throw 'Signed ARM64 APK build failed.' }
     } finally { Pop-Location }
     Assert-EmployeeReleaseInputsUnchanged $provenance $repoRoot $configurationPath $provenanceTools
@@ -145,6 +150,7 @@ try {
     }
     Assert-EmployeeReleaseInputsUnchanged $provenance $repoRoot $configurationPath $provenanceTools
     $report = [ordered]@{builtAtUtc=[DateTime]::UtcNow.ToString('o');version=$version;buildNumber=$buildNumber;applicationId='com.jentra.employee';certificateSha256=$fingerprint;environment=$Environment;supabaseProjectRef=$targetProjectRef;configuration='owner-approved Supabase project; hosted activation and acceptance remain separate';gradleHeapMb=$GradleHeapMb;provenance=$provenance;artifacts=@($artifacts);storePublication=$false;actualDeviceAcceptance=$false;portableKeyBackupVerified=$metadata.portableBackupVerified}
+    $report.buildFeatures = $pilot.Evidence
     Write-EmployeeReleaseManifest (Join-Path $output 'release-manifest.json') $report
     $report | ConvertTo-Json -Depth 10
 } finally {

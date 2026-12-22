@@ -277,6 +277,8 @@ void main() {
       await h.controller.refresh();
       expect(h.controller.status?.note, 'Use a clearer photo');
       h.controller.resubmit();
+      expect(h.controller.photo, isNull);
+      await h.controller.choosePhoto();
       expect(h.controller.stage, EnrollmentStage.form);
       expect(h.controller.draftName, 'Nimal');
       h.api.current = _status('pending');
@@ -295,6 +297,15 @@ void main() {
       await h.controller.startOver();
       expect(h.store.record.hasRequest, isFalse);
       expect(h.controller.stage, EnrollmentStage.form);
+    });
+
+    test('pending phones cannot sign in or retain a submitted photo', () async {
+      final h = Harness();
+      await h.toForm();
+      await h.send();
+      await h.controller.signIn();
+      expect(h.sessions, isEmpty);
+      expect(h.controller.photo, isNull);
     });
 
     test('approved: signs the challenge and hands over the session', () async {
@@ -411,6 +422,7 @@ void main() {
         find.byKey(const Key('enrollment.password')),
         'bad',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('enrollment.continue')));
       await tester.pumpAndSettle();
       expect(
@@ -435,6 +447,7 @@ void main() {
         'hr',
       );
       await tester.enterText(find.byKey(const Key('enrollment.password')), 'x');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('enrollment.continue')));
       await tester.pumpAndSettle();
       final local = until.toLocal();
@@ -527,9 +540,41 @@ void main() {
   });
 
   group('HttpEnrollmentApi', () {
+    test('rejects status and sign-in from another app', () async {
+      final api = HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.employee,
+        projectUrl: 'https://example.invalid',
+        publishableKey: 'pk',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'app': 'sales',
+              'status': 'approved',
+              'request_id': 'test',
+              'refresh_token': 'refresh',
+              'access_token': 'access',
+              'tenant_id': 'tenant',
+              'not_after': DateTime.now()
+                  .add(const Duration(hours: 1))
+                  .toIso8601String(),
+            }),
+            200,
+          ),
+        ),
+      );
+      await expectLater(
+        api.status('test', 'secret'),
+        throwsA(isA<EnrollmentFailure>()),
+      );
+      await expectLater(
+        api.signIn('test', 'signature'),
+        throwsA(isA<EnrollmentFailure>()),
+      );
+    });
     test('posts the operation with the publishable key', () async {
       late http.Request seen;
       final api = HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.sales,
         projectUrl: 'https://example.supabase.co/',
         publishableKey: 'pk',
         client: MockClient((request) async {
@@ -570,6 +615,7 @@ void main() {
 
     test('maps the lockout reply', () async {
       final api = HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.employee,
         projectUrl: 'https://example.supabase.co',
         publishableKey: 'pk',
         client: MockClient(
@@ -598,6 +644,7 @@ void main() {
 
     test('a dropped connection is retryable', () async {
       final api = HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.employee,
         projectUrl: 'https://example.supabase.co',
         publishableKey: 'pk',
         client: MockClient((_) async => throw http.ClientException('reset')),

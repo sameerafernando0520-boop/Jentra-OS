@@ -6,6 +6,7 @@ import 'package:jentra_domain/jentra_field_sales.dart';
 import '../field_sales_controller.dart';
 import '../field_sales_stock.dart';
 import '../models.dart';
+import '../sales_language.dart';
 import 'components.dart';
 import 'field_visits.dart';
 
@@ -33,22 +34,24 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Keep your order changes?'),
-        content: const Text(
-          'Save a protected local draft, keep editing, or discard these changes.',
+        title: Text(context.sales('Keep your order changes?')),
+        content: Text(
+          context.sales(
+            'Save a protected local draft, keep editing, or discard these changes.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'keep'),
-            child: const Text('Keep editing'),
+            child: Text(context.sales('Keep editing')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'discard'),
-            child: const Text('Discard changes'),
+            child: Text(context.sales('Discard changes')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'save'),
-            child: const Text('Save local draft'),
+            child: Text(context.sales('Save local draft')),
           ),
         ],
       ),
@@ -105,7 +108,13 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
       return LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 700;
-          final labels = ['Today', 'Customers', 'Orders', 'Visits', 'More'];
+          final labels = [
+            context.sales('Today'),
+            context.sales('Customers'),
+            context.sales('Orders'),
+            context.sales('Visits'),
+            context.sales('More'),
+          ];
           final icons = [
             Icons.space_dashboard_outlined,
             Icons.people_outline,
@@ -122,15 +131,16 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
               appBar: AppBar(
                 title: const Text('Jentra Sales'),
                 actions: [
+                  const SalesLanguageMenu(),
                   IconButton(
-                    tooltip: 'Refresh portfolio',
+                    tooltip: context.sales('Refresh portfolio'),
                     onPressed: c.busy || c.scope == null
                         ? null
                         : () => _guarded(() => c.selectScope(c.scope!)),
                     icon: const Icon(Icons.refresh),
                   ),
                   IconButton(
-                    tooltip: 'Sign out of Sales',
+                    tooltip: context.sales('Sign out of Sales'),
                     onPressed: () => _guarded(widget.onLeave),
                     icon: const Icon(Icons.logout),
                   ),
@@ -171,16 +181,18 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                           ),
                           const SizedBox(height: 16),
                           if (c.busy)
-                            const LinearProgressIndicator(
-                              semanticsLabel:
-                                  'Checking current Sales authority',
+                            LinearProgressIndicator(
+                              semanticsLabel: context.sales(
+                                'Checking current Sales authority',
+                              ),
                             ),
-                          if (c.error != null) SalesNotice(c.error!),
+                          if (c.error != null)
+                            SalesNotice(context.sales(c.error!)),
                           if (c.scopes.length > 1)
                             DropdownButton<String>(
                               value: c.scope?.key,
                               isExpanded: true,
-                              hint: const Text('Company and branch'),
+                              hint: Text(context.sales('Company and branch')),
                               items: [
                                 for (final s in c.scopes)
                                   DropdownMenuItem(
@@ -212,11 +224,15 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const SectionTitle(
-                                    'Check your original submission',
+                                  SectionTitle(
+                                    context.sales(
+                                      'Check your original submission',
+                                    ),
                                   ),
-                                  const Text(
-                                    'Its outcome is still unconfirmed. Check the saved command before retrying; a new order will not be created automatically.',
+                                  Text(
+                                    context.sales(
+                                      'Its outcome is still unconfirmed. Check the saved command before retrying; a new order will not be created automatically.',
+                                    ),
                                   ),
                                   const SizedBox(height: 12),
                                   Wrap(
@@ -227,14 +243,18 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                                         onPressed: c.busy
                                             ? null
                                             : () => c.reconcile(),
-                                        child: const Text('Check submission'),
+                                        child: Text(
+                                          context.sales('Check submission'),
+                                        ),
                                       ),
                                       OutlinedButton(
                                         onPressed: c.busy
                                             ? null
                                             : () => c.reconcile(retry: true),
-                                        child: const Text(
-                                          'Retry original request',
+                                        child: Text(
+                                          context.sales(
+                                            'Retry original request',
+                                          ),
                                         ),
                                       ),
                                       if (c.canDiscardPending)
@@ -242,8 +262,10 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                                           onPressed: c.busy
                                               ? null
                                               : () => c.discardExpired(),
-                                          child: const Text(
-                                            'Clear if not received',
+                                          child: Text(
+                                            context.sales(
+                                              'Clear if not received',
+                                            ),
                                           ),
                                         ),
                                     ],
@@ -254,36 +276,46 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                           ],
                           const SizedBox(height: 20),
                           if (c.scope == null)
-                            const SalesEmpty(
-                              'Choose your company',
-                              'Select a company and branch to open your current customer portfolio.',
+                            SalesEmpty(
+                              context.sales('Choose your company'),
+                              context.sales(
+                                'Select a company and branch to open your current customer portfolio.',
+                              ),
                             )
                           else if (_page == 0) ...[
                             SalesPanel(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const SectionTitle('Your assigned portfolio'),
+                                  SectionTitle(
+                                    context.sales('Your assigned portfolio'),
+                                  ),
                                   Text(
-                                    '${c.customers.length} assigned customers · ${c.orders.where((r) => r['company_state'] == 'submitted').length} requests awaiting company review',
+                                    '${c.customers.length} ${context.sales('assigned customers')} · ${c.orders.where((r) => r['company_state'] == 'submitted').length} ${context.sales('requests awaiting company review')}',
                                   ),
                                   const SizedBox(height: 16),
                                   FilledButton.icon(
                                     onPressed: () => _navigate(1),
                                     icon: const Icon(Icons.add),
-                                    label: const Text('Prepare an order'),
+                                    label: Text(
+                                      context.sales('Prepare an order'),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 20),
-                            const SalesNotice(
-                              'Customer email acceptance, company approval and delivery acknowledgement are separate. Verified email links are pending activation.',
+                            SalesNotice(
+                              context.sales(
+                                'Customer email acceptance, company approval and delivery acknowledgement are separate.',
+                              ),
                             ),
                           ] else if (_page == 1) ...[
                             TextField(
-                              decoration: const InputDecoration(
-                                labelText: 'Search assigned customers',
+                              decoration: InputDecoration(
+                                labelText: context.sales(
+                                  'Search assigned customers',
+                                ),
                                 prefixIcon: Icon(Icons.search),
                               ),
                               onChanged: (q) => setState(() => _query = q),
@@ -298,7 +330,7 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                                 child: ListTile(
                                   title: Text(row['name'] as String),
                                   subtitle: Text(
-                                    'Payment terms: ${row['payment_terms_days']} days · ${row['delivery_terms']}',
+                                    '${context.sales('Payment terms')}: ${row['payment_terms_days']} ${context.sales('days')} · ${row['delivery_terms']}',
                                   ),
                                   selected: c.selectedCustomer == row['id'],
                                   onTap: c.busy || c.pending != null
@@ -311,9 +343,11 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                                 ),
                               ),
                             if (c.customers.isEmpty)
-                              const SalesEmpty(
-                                'No assigned customers',
-                                'Ask your company to review your dated customer assignments.',
+                              SalesEmpty(
+                                context.sales('No assigned customers'),
+                                context.sales(
+                                  'Ask your company to review your dated customer assignments.',
+                                ),
                               ),
                             if (c.selectedCustomer != null &&
                                 c.catalogueReady &&
@@ -323,9 +357,11 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                             ],
                           ] else if (_page == 2) ...[
                             if (c.orders.isEmpty)
-                              const SalesEmpty(
-                                'No submitted requests',
-                                'Prepare an order from your assigned customers.',
+                              SalesEmpty(
+                                context.sales('No submitted requests'),
+                                context.sales(
+                                  'Prepare an order from your assigned customers.',
+                                ),
                               ),
                             for (final order in c.orders)
                               Padding(
@@ -344,32 +380,32 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                                                     )
                                                     .firstOrNull?['name']
                                                 as String? ??
-                                            'Assigned customer',
+                                            context.sales('Assigned customer'),
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleLarge,
                                       ),
                                       const SizedBox(height: 12),
                                       Text(
-                                        'Company: ${order['company_state']}',
+                                        '${context.sales('Company')}: ${context.salesState(order['company_state'])}',
                                       ),
                                       Text(
-                                        'Customer: ${order['customer_state'] ?? 'email_link_pending'}',
+                                        '${context.sales('Customer')}: ${context.salesState(order['customer_state'] ?? 'email_link_pending')}',
                                       ),
                                       Text(
-                                        'Delivery: ${order['delivery_state'] ?? 'not_requested'}',
+                                        '${context.sales('Delivery')}: ${context.salesState(order['delivery_state'] ?? 'not_requested')}',
                                       ),
                                       if (order['canonical_order_id'] != null)
                                         Text(
-                                          'Canonical order: ${order['canonical_state'] ?? 'draft'}',
+                                          '${context.sales('Company order')}: ${context.salesState(order['canonical_state'] ?? 'draft')}',
                                         ),
                                       const SizedBox(height: 12),
                                       Text(
-                                        'Requested total: ${order['preview']['currency_code']} ${order['preview']['pricing']['grand_total']}',
+                                        '${context.sales('Requested total')}: ${order['preview']['currency_code']} ${order['preview']['pricing']['grand_total']}',
                                       ),
                                       if (order['decision_reason'] != null)
                                         Text(
-                                          'Company reason: ${order['decision_reason']}',
+                                          '${context.sales('Company reason')}: ${order['decision_reason']}',
                                         ),
                                     ],
                                   ),
@@ -378,13 +414,15 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                           ] else if (_page == 3) ...[
                             FieldVisitsPage(c),
                           ] else ...[
-                            const SalesNotice(
-                              'Online review is required for each submission. Backgrounding or signing out locks this Sales workspace. Recovery retains the original protected command.',
+                            SalesNotice(
+                              context.sales(
+                                'Online review is required for each submission. Backgrounding or signing out locks this Sales workspace. Recovery retains the original protected command.',
+                              ),
                             ),
                             const SizedBox(height: 16),
                             OutlinedButton(
                               onPressed: () => _guarded(widget.onLeave),
-                              child: const Text('Sign out of Sales'),
+                              child: Text(context.sales('Sign out of Sales')),
                             ),
                           ],
                         ],
@@ -396,6 +434,11 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
               bottomNavigationBar: wide
                   ? null
                   : NavigationBar(
+                      labelBehavior:
+                          MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+                              box.maxWidth < 420
+                          ? NavigationDestinationLabelBehavior.onlyShowSelected
+                          : NavigationDestinationLabelBehavior.alwaysShow,
                       selectedIndex: _page,
                       onDestinationSelected: _navigate,
                       destinations: [
@@ -496,7 +539,7 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
       parseQuantity(v ?? '');
       return null;
     } on Object {
-      return 'Use a positive quantity with up to 3 decimals.';
+      return context.sales('Use a positive quantity with up to 3 decimals.');
     }
   }
 
@@ -553,22 +596,22 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionTitle('Prepare a governed order'),
+            SectionTitle(context.sales('Prepare a governed order')),
             Text(
-              'Delivery address: ${address.isEmpty ? 'Ask your company to provide an approved address' : address}',
+              '${context.sales('Delivery address')}: ${address.isEmpty ? context.sales('Ask your company to provide an approved address') : address}',
             ),
             Text(
-              'Payment terms: ${customer['payment_terms_days']} days · ${customer['delivery_terms']}',
+              '${context.sales('Payment terms')}: ${customer['payment_terms_days']} ${context.sales('days')} · ${customer['delivery_terms']}',
             ),
             Text(
-              'Prices and discount ceilings come from your company. ${fieldStockNote(c.products)}',
+              '${context.sales('Prices and discount ceilings come from your company.')} ${fieldStockNote(c.products, text: context.sales)}',
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               initialValue: _warehouse,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Fulfilment warehouse',
+              decoration: InputDecoration(
+                labelText: context.sales('Fulfilment warehouse'),
               ),
               items: [
                 for (final w in warehouses)
@@ -583,14 +626,15 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                       setState(() => _warehouse = v);
                       c.invalidateReview();
                     },
-              validator: (v) => v == null ? 'Choose a warehouse.' : null,
+              validator: (v) =>
+                  v == null ? context.sales('Choose a warehouse.') : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _date,
               enabled: !c.busy,
-              decoration: const InputDecoration(
-                labelText: 'Requested delivery date',
+              decoration: InputDecoration(
+                labelText: context.sales('Requested delivery date'),
                 hintText: 'YYYY-MM-DD',
               ),
               validator: (v) {
@@ -601,7 +645,7 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                         date.year > 0 &&
                         date.toIso8601String().substring(0, 10) == v
                     ? null
-                    : 'Use a valid date in YYYY-MM-DD.';
+                    : context.sales('Use a valid date in YYYY-MM-DD.');
               },
             ),
             const SizedBox(height: 16),
@@ -609,8 +653,8 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
               controller: _reference,
               enabled: !c.busy,
               maxLength: 120,
-              decoration: const InputDecoration(
-                labelText: 'Customer reference',
+              decoration: InputDecoration(
+                labelText: context.sales('Customer reference'),
               ),
             ),
             for (final p in c.products) ...[
@@ -624,7 +668,9 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                     '${p['name']} · ${p['currency_code']} ${p['unit_price']} / ${p['unit']}',
                   ),
                   Text(
-                    fieldStockLabel(fieldStockState(p, _warehouse)),
+                    context.sales(
+                      fieldStockLabel(fieldStockState(p, _warehouse)),
+                    ),
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                   if (!_quantities.containsKey(p['policy_id']))
@@ -638,7 +684,7 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                               );
                               c.invalidateReview();
                             },
-                      child: const Text('Add product'),
+                      child: Text(context.sales('Add product')),
                     ),
                 ],
               ),
@@ -655,12 +701,13 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                           decimal: true,
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Quantity · ${p['name']}',
+                          labelText:
+                              '${context.sales('Quantity')} · ${p['name']}',
                         ),
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Remove ${p['name']}',
+                      tooltip: '${context.sales('Remove')} ${p['name']}',
                       onPressed: c.busy
                           ? null
                           : () {
@@ -679,27 +726,31 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
                   _warehouse != null &&
                   fieldStockState(p, _warehouse) == FieldStockState.outOfStock)
                 Text(
-                  'Out of stock in this warehouse. Your company may not be able to supply this line on time.',
+                  context.sales(
+                    'Out of stock in this warehouse. Your company may not be able to supply this line on time.',
+                  ),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
             ],
             if (c.products.isEmpty && !c.busy)
-              const Text(
-                'No current governed prices are available for this customer.',
+              Text(
+                context.sales(
+                  'No current governed prices are available for this customer.',
+                ),
               ),
             const SizedBox(height: 20),
             TextFormField(
               controller: _discount,
               enabled: !c.busy,
-              decoration: const InputDecoration(
-                labelText: 'Requested discount (%)',
+              decoration: InputDecoration(
+                labelText: context.sales('Requested discount (%)'),
               ),
               validator: (v) {
                 try {
                   parseDiscount(v ?? '');
                   return null;
                 } on Object {
-                  return 'Use 0 to 100 with up to 2 decimals.';
+                  return context.sales('Use 0 to 100 with up to 2 decimals.');
                 }
               },
             ),
@@ -708,14 +759,14 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
               controller: _reason,
               enabled: !c.busy,
               maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Discount request reason',
+              decoration: InputDecoration(
+                labelText: context.sales('Discount request reason'),
               ),
               validator: (v) {
                 try {
                   return parseDiscount(_discount.text).isPositive &&
                           (v ?? '').trim().isEmpty
-                      ? 'Add a reason for the company review.'
+                      ? context.sales('Add a reason for the company review.')
                       : null;
                 } on Object {
                   return null;
@@ -727,48 +778,54 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
               enabled: !c.busy,
               maxLength: 2000,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Order notes'),
+              decoration: InputDecoration(
+                labelText: context.sales('Order notes'),
+              ),
             ),
-            if (_error != null) SalesNotice(_error!),
+            if (_error != null) SalesNotice(context.sales(_error!)),
             OutlinedButton.icon(
               onPressed: c.busy ? null : saveLocal,
               icon: const Icon(Icons.save_outlined),
-              label: const Text('Save protected local draft'),
+              label: Text(context.sales('Save protected local draft')),
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: c.busy ? null : _review,
               icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Review current company terms'),
+              label: Text(context.sales('Review current company terms')),
             ),
             if (c.review != null) ...[
               const SizedBox(height: 20),
-              const SectionTitle('Online commercial review'),
+              SectionTitle(context.sales('Online commercial review')),
               Text(
-                'Reviewed delivery address: ${(c.review!['terms']['ship_to'] as Map).values.whereType<String>().join(', ')}',
+                '${context.sales('Reviewed delivery address')}: ${(c.review!['terms']['ship_to'] as Map).values.whereType<String>().join(', ')}',
               ),
               Text(
-                'Reviewed payment terms: ${c.review!['terms']['payment_terms_days']} days · ${c.review!['terms']['delivery_terms']}',
+                '${context.sales('Reviewed payment terms')}: ${c.review!['terms']['payment_terms_days']} ${context.sales('days')} · ${c.review!['terms']['delivery_terms']}',
               ),
               Text(
-                'Requested subtotal: ${c.review!['currency_code']} ${c.review!['pricing']['subtotal']}',
+                '${context.sales('Requested subtotal')}: ${c.review!['currency_code']} ${c.review!['pricing']['subtotal']}',
               ),
               Text(
-                'Requested discount: ${c.review!['discount_percent']}% · company approval required',
+                '${context.sales('Requested discount')}: ${c.review!['discount_percent']}% · ${context.sales('company approval required')}',
               ),
-              Text('Tax: ${c.review!['pricing']['tax_total']}'),
               Text(
-                'Requested total: ${c.review!['currency_code']} ${c.review!['pricing']['grand_total']}',
+                '${context.sales('Tax')}: ${c.review!['pricing']['tax_total']}',
+              ),
+              Text(
+                '${context.sales('Requested total')}: ${c.review!['currency_code']} ${c.review!['pricing']['grand_total']}',
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Company credit review is required. Customer acceptance and delivery acknowledgement remain pending. Submitting does not confirm an order.',
+              Text(
+                context.sales(
+                  'Company credit review is required. Customer acceptance and delivery acknowledgement remain pending. Submitting does not confirm an order.',
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: c.busy ? null : c.submit,
                 icon: const Icon(Icons.send_outlined),
-                label: const Text('Submit for company review'),
+                label: Text(context.sales('Submit for company review')),
               ),
             ],
           ],

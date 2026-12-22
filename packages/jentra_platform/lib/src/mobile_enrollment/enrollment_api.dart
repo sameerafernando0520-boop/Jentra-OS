@@ -2,9 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Opts an Android build into the uninstalled mobile enrollment candidate
-/// (`20261211090000_mobile_enrollment.sql` and the `mobile-enrollment` edge
-/// function). Off by default: the apps keep their current sign-in.
+/// Android builds opt into phone enrollment. Off by default.
 const mobileEnrollmentCandidateEnabled = bool.fromEnvironment(
   'JENTRA_MOBILE_ENROLLMENT_CANDIDATE',
 );
@@ -154,6 +152,7 @@ abstract interface class EnrollmentApi {
 
 final class HttpEnrollmentApi implements EnrollmentApi {
   HttpEnrollmentApi({
+    required this.expectedApp,
     required String projectUrl,
     required this.publishableKey,
     http.Client? client,
@@ -163,6 +162,14 @@ final class HttpEnrollmentApi implements EnrollmentApi {
        ),
        _client = client ?? http.Client();
   final Uri endpoint;
+  final EnrollmentApp expectedApp;
+
+  void _checkApp(Map<String, dynamic> response) {
+    if (response['app'] != expectedApp.wire) {
+      throw const EnrollmentFailure('ENROLLMENT_UNAVAILABLE');
+    }
+  }
+
   final String publishableKey;
   final Duration timeout;
   final http.Client _client;
@@ -219,6 +226,7 @@ final class HttpEnrollmentApi implements EnrollmentApi {
       'username': username,
       'password': password,
     });
+    _checkApp(map);
     final branches = map['branches'];
     return EnrollmentTicket(
       ticket: _text(map, 'ticket'),
@@ -270,6 +278,10 @@ final class HttpEnrollmentApi implements EnrollmentApi {
       'request_id': requestId,
       'request_secret': secret,
     });
+    _checkApp(map);
+    if (map['request_id'] != requestId) {
+      throw const EnrollmentFailure('ENROLLMENT_UNAVAILABLE');
+    }
     return EnrollmentStatus(
       requestId: _text(map, 'request_id'),
       status: _text(map, 'status'),
@@ -300,11 +312,16 @@ final class HttpEnrollmentApi implements EnrollmentApi {
       'challenge_id': challengeId,
       'signature': signature,
     });
+    _checkApp(map);
+    final expiry = DateTime.tryParse('${map['not_after']}')?.toUtc();
+    if (expiry == null || !expiry.isAfter(DateTime.now().toUtc())) {
+      throw const EnrollmentFailure('ENROLLMENT_SIGN_IN_UNAVAILABLE');
+    }
     return EnrollmentSession(
       accessToken: _text(map, 'access_token'),
       refreshToken: _text(map, 'refresh_token'),
       tenantId: _text(map, 'tenant_id'),
-      notAfter: DateTime.tryParse('${map['not_after']}')?.toUtc(),
+      notAfter: expiry,
     );
   }
 }

@@ -61,6 +61,8 @@ final class SupabaseAssetGateway implements AssetRepository {
         ('P0002', _) => 'RESOURCE_NOT_FOUND',
         ('22023', 'IDEMPOTENCY_MISMATCH') => 'IDEMPOTENCY_MISMATCH',
         ('55000', 'ASSET_SOURCE_ALREADY_OWNED') => 'ASSET_SOURCE_ALREADY_OWNED',
+        ('55000' || '22023', 'ASSET_SOURCE_UNAVAILABLE') =>
+          'ASSET_SOURCE_UNAVAILABLE',
         ('55000', 'PERIOD_CLOSED') => 'PERIOD_CLOSED',
         ('55000', 'ASSET_REBOOK_AFTER_REVERSAL_REQUIRED') =>
           'ASSET_REBOOK_AFTER_REVERSAL_REQUIRED',
@@ -89,6 +91,8 @@ final class SupabaseAssetGateway implements AssetRepository {
             'This saved request key belongs to different content. Reconcile the original request.',
           'ASSET_SOURCE_ALREADY_OWNED' =>
             'This opening evidence is already owned by an asset. No capitalization was duplicated.',
+          'ASSET_SOURCE_UNAVAILABLE' =>
+            'Check the source date, cost and available stock. Cancel a stale proposal and choose the source again.',
           'PERIOD_CLOSED' =>
             'The original or scheduled posting period is closed.',
           'ASSET_REBOOK_AFTER_REVERSAL_REQUIRED' =>
@@ -431,6 +435,7 @@ final class SupabaseAssetGateway implements AssetRepository {
     if (!{
       'locations',
       'custodians',
+      ...AssetPicker.inventoryKinds,
       'asset',
       'expense',
       'equity',

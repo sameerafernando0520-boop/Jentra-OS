@@ -102,7 +102,7 @@ class JentraShell extends ConsumerWidget {
       }
     }
     final tenants = ref.watch(tenantListProvider).value;
-    final capabilities = ref.watch(businessCapabilitiesProvider).value;
+    final capabilities = ref.watch(businessCapabilitiesProvider).asData?.value;
     final mfaRequired =
         gateway != null &&
         (tenants?.isNotEmpty ?? false) &&
@@ -567,6 +567,13 @@ class _CommandBar extends ConsumerWidget {
         : tenants.isEmpty
         ? 'Create business'
         : tenants.first.name;
+    final labels = [
+      tenantName,
+      if (!scope.hasError && !scope.isLoading) ...[
+        scope.value?.legalEntity?.name,
+        scope.value?.branch?.name,
+      ],
+    ].nonNulls.join('  /  ');
     final preferences = ref.watch(appPreferencesProvider).value;
 
     return Container(
@@ -583,15 +590,32 @@ class _CommandBar extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: JentraSpacing.x4),
             child: Row(
               children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: compact ? 140 : 200),
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
+                if (!tight || !connected)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: compact ? 140 : 200),
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
+                if (tight && connected)
+                  Expanded(
+                    child: Tooltip(
+                      message: labels,
+                      child: TextButton.icon(
+                        key: const ValueKey('workspace-switcher'),
+                        onPressed: () => showWorkspaceContext(context),
+                        icon: const Icon(Icons.unfold_more, size: 16),
+                        label: Text(
+                          labels,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (!tight) ...[
                   const SizedBox(width: JentraSpacing.x3),
                   Icon(
@@ -601,41 +625,45 @@ class _CommandBar extends ConsumerWidget {
                   ),
                   const SizedBox(width: JentraSpacing.x3),
                   if (connected)
-                    Tooltip(
-                      message: 'Switch business, legal entity or branch',
-                      child: InkWell(
-                        key: const ValueKey('workspace-switcher'),
-                        onTap: () => showWorkspaceContext(context),
-                        borderRadius: BorderRadius.circular(
-                          JentraRadii.control,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: compact ? 160 : 220,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    tenantName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: context
-                                              .jentraColors
-                                              .textSecondary,
-                                        ),
+                    Flexible(
+                      flex: 8,
+                      child: Tooltip(
+                        message:
+                            'Switch business, legal entity or branch\n$labels',
+                        child: InkWell(
+                          key: const ValueKey('workspace-switcher'),
+                          onTap: () => showWorkspaceContext(context),
+                          borderRadius: BorderRadius.circular(
+                            JentraRadii.control,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: compact ? 280 : 420,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      labels,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: context
+                                                .jentraColors
+                                                .textSecondary,
+                                          ),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: JentraSpacing.x1),
-                                const Icon(Icons.unfold_more, size: 14),
-                              ],
+                                  const SizedBox(width: JentraSpacing.x1),
+                                  const Icon(Icons.unfold_more, size: 14),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -692,7 +720,7 @@ class _CommandBar extends ConsumerWidget {
                       ),
                     ),
                 ],
-                const Spacer(),
+                if (!tight || !connected) const Spacer(),
                 if (compact)
                   IconButton(
                     tooltip: 'Search or run a command (Ctrl+K)',
@@ -847,7 +875,7 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
         ),
       ...[
         ...visibleJentraDestinations(
-          ref.read(businessCapabilitiesProvider).value,
+          ref.read(businessCapabilitiesProvider).asData?.value,
         ),
         if (ref.read(developerToolsEnabledProvider))
           const JentraDestination(

@@ -8,6 +8,26 @@ import '../employee_self_service_controller.dart';
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
 
+/// Keep amounts as decimal strings. Only the exact integer part is grouped,
+/// including for the largest 14-digit payroll amounts on web.
+String payslipAmount(Object? value, String currency, EmployeeStrings strings) {
+  final decimal = selfMoney(value);
+  final parts = decimal.replaceFirst('-', '').split('.');
+  final format = NumberFormat.decimalPattern(strings.language);
+  final whole = format.format(int.parse(parts.first));
+  final places =
+      NumberFormat.currency(
+        locale: strings.language,
+        name: currency,
+      ).decimalDigits ??
+      2;
+  final fraction = (parts.length > 1 ? parts.last : '')
+      .replaceFirst(RegExp(r'0+$'), '')
+      .padRight(places, '0');
+  final sign = decimal.startsWith('-') ? format.symbols.MINUS_SIGN : '';
+  return '$currency $sign$whole${fraction.isEmpty ? '' : format.symbols.DECIMAL_SEP + fraction}';
+}
+
 String employeeServiceFailure(EmployeeFailure failure, EmployeeStrings s) =>
     switch (failure.code) {
       'FEATURE_NOT_INSTALLED' => s('serviceNotInstalled'),

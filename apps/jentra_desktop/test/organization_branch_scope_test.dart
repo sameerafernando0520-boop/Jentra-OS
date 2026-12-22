@@ -90,6 +90,75 @@ void main() {
     });
   });
 
+  testWidgets(
+    'a manager can cover selected branches and cannot overlap a company grant',
+    (tester) async {
+      final calls = <String, Map<String, Object?>>{};
+      await _open(
+        tester,
+        calls,
+        const ManagerAppointmentsPanel(tenantId: 'tenant-1'),
+        {
+          'organization_manager_appointments': [_appointment],
+          'organization_appointment_options': _options,
+          'organization_save_manager_locations': {'id': 'appointment-2'},
+        },
+      );
+      await tester.tap(find.text('Appoint manager'));
+      await tester.pumpAndSettle();
+      await _choose(
+        tester,
+        const ValueKey('appointment-member'),
+        'HR Branch B',
+      );
+      await _choose(
+        tester,
+        const ValueKey<(String, String?)>(('appointment-department', null)),
+        'Human Resources',
+      );
+      await _choose(
+        tester,
+        const ValueKey('appointment-company'),
+        'Branch Scope Company',
+      );
+      await _choose(
+        tester,
+        const ValueKey(('appointment-branch', 'entity-1')),
+        'Branch A',
+      );
+      await tester.tap(find.text('Add another location'));
+      await tester.pumpAndSettle();
+      await _choose(
+        tester,
+        const ValueKey('appointment-company-1'),
+        'Branch Scope Company',
+      );
+      await _choose(
+        tester,
+        const ValueKey(('appointment-branch-1', 'entity-1')),
+        'All branches',
+      );
+      expect(find.textContaining('These locations overlap'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Appoint'))
+            .onPressed,
+        isNull,
+      );
+      await _choose(
+        tester,
+        const ValueKey(('appointment-branch-1', 'entity-1')),
+        'Branch B',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Appoint'));
+      await tester.pumpAndSettle();
+      expect(calls['organization_save_manager_locations']?['p_locations'], [
+        {'legal_entity_id': 'entity-1', 'branch_id': 'branch-a'},
+        {'legal_entity_id': 'entity-1', 'branch_id': 'branch-b'},
+      ]);
+    },
+  );
+
   testWidgets('the Managers section stays hidden from other members', (
     tester,
   ) async {
@@ -138,7 +207,7 @@ void main() {
       calls,
       const OrganizationActionQueuePanel(tenantId: 'tenant-1'),
       {
-        'organization_action_queue': () => {
+        'organization_action_queue_page': () => {
           'items': calls.containsKey('organization_decide_work_item')
               ? queue.sublist(1)
               : queue,
@@ -167,13 +236,64 @@ void main() {
     expect(find.text('Leave request'), findsOneWidget);
   });
 
+  testWidgets(
+    'queue distinguishes repeated branch names and resets cursors on filter',
+    (tester) async {
+      final calls = <String, Map<String, Object?>>{};
+      const api = 'organization_action_queue_page';
+      const item = {
+        'id': 'sample',
+        'kind': 'task',
+        'department': 'hr',
+        'title': 'Review roster',
+        'branch_name': 'Branch A',
+        'status': 'open',
+        'version': 1,
+        'decide_in': 'queue',
+      };
+      await _open(
+        tester,
+        calls,
+        const OrganizationActionQueuePanel(
+          tenantId: 'tenant-1',
+          legalEntityId: 'entity-1',
+          branchId: 'branch-a',
+        ),
+        {
+          api: () {
+            final second = calls[api]?['p_after'] != null;
+            return {
+              'items': [
+                {
+                  ...item,
+                  'company_name': second ? 'Demo Services' : 'Demo Trading',
+                },
+              ],
+              if (!second) 'next_cursor': {'id': 'sample'},
+            };
+          },
+        },
+      );
+      expect(find.textContaining('Demo Trading · Branch A'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Demo Services · Branch A'), findsOneWidget);
+      expect(calls[api]?['p_after'], {'id': 'sample'});
+      await tester.tap(find.text('Current branch only'));
+      await tester.pumpAndSettle();
+      expect(calls[api]?['p_after'], isNull);
+      expect(calls[api]?['p_current_branch'], isTrue);
+      expect(find.textContaining('Demo Trading · Branch A'), findsOneWidget);
+    },
+  );
+
   testWidgets('assigned work is hidden when there is none', (tester) async {
     await _open(
       tester,
       {},
       const OrganizationActionQueuePanel(tenantId: 'tenant-1'),
       {
-        'organization_action_queue': {'items': <Object?>[]},
+        'organization_action_queue_page': {'items': <Object?>[]},
       },
     );
     expect(find.text('Assigned work'), findsNothing);

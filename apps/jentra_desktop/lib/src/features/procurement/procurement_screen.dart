@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:jentra_domain/jentra_procurement.dart';
+import 'package:jentra_platform/jentra_platform.dart'
+    show organizationControlCandidateEnabled;
 
 import '../../app_providers.dart';
 import 'procurement_controller.dart';
@@ -43,6 +45,11 @@ class ProcurementScreen extends ConsumerWidget {
           'finance.payments.post',
           'finance.payments.allocate',
           'finance.payments.reverse',
+          if (organizationControlCandidateEnabled) ...[
+            'finance.payments.review',
+            'finance.payments.policy',
+            'finance.payments.limit',
+          ],
         ].any((p) => caps.value?.contains(p) ?? false))
           ('payments', 'Supplier payments'),
         if ([
@@ -116,6 +123,11 @@ class ProcurementScreen extends ConsumerWidget {
         'finance.payments.post',
         'finance.payments.allocate',
         'finance.payments.reverse',
+        if (organizationControlCandidateEnabled) ...[
+          'finance.payments.review',
+          'finance.payments.policy',
+          'finance.payments.limit',
+        ],
       ].any((p) => caps.value?.contains(p) ?? false),
       canBill: [
         'procurement.bills.view',

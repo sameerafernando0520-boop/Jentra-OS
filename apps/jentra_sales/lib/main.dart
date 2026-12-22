@@ -107,7 +107,11 @@ void main() {
       defaultTargetPlatform == TargetPlatform.android) {
     enrollment = EnrollmentController(
       app: EnrollmentApp.sales,
-      api: HttpEnrollmentApi(projectUrl: url, publishableKey: key),
+      api: HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.sales,
+        projectUrl: url,
+        publishableKey: key,
+      ),
       device: AndroidEnrollmentDevice('jentra.enrollment.sales'),
       store: SecureEnrollmentRecordStore('jentra.sales.enrollment.v1'),
       establish: (session) async {
@@ -115,6 +119,7 @@ void main() {
         try {
           await controller.openEnrolled();
         } on Object {
+          await controller.leave();
           throw const EnrollmentFailure('WORKSPACE_UNAVAILABLE');
         }
       },

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app_providers.dart';
 import 'supplier_payment_controller.dart';
+import 'supplier_payment_policy.dart';
 import '../operations/operational_report_export.dart';
 import 'procurement_picker.dart';
 import 'sourcing_screen.dart';
@@ -14,7 +15,8 @@ import 'sourcing_screen.dart';
 import 'package:jentra_domain/jentra_procurement.dart';
 
 class SupplierPaymentScreen extends ConsumerWidget {
-  const SupplierPaymentScreen({super.key});
+  const SupplierPaymentScreen({this.proposalId, super.key});
+  final String? proposalId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final caps = ref.watch(businessCapabilitiesProvider);
@@ -36,21 +38,61 @@ class SupplierPaymentScreen extends ConsumerWidget {
       );
     }
     return SupplierPaymentWorkspace(
-      key: ValueKey(c),
+      key: ValueKey((c, proposalId)),
       controller: c,
+      proposalId: proposalId,
       showOperationalReports: true,
     );
   }
 }
 
-class SupplierPaymentWorkspace extends StatelessWidget {
+class SupplierPaymentWorkspace extends StatefulWidget {
   const SupplierPaymentWorkspace({
     super.key,
     required this.controller,
+    this.proposalId,
     this.showOperationalReports = false,
   });
   final SupplierPaymentController controller;
+  final String? proposalId;
   final bool showOperationalReports;
+  @override
+  State<SupplierPaymentWorkspace> createState() => _SupplierPaymentState();
+}
+
+class _SupplierPaymentState extends State<SupplierPaymentWorkspace> {
+  SupplierPaymentController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.proposalId != null) {
+      controller.addListener(_onReady);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onReady();
+      });
+    }
+  }
+
+  bool handled = false;
+  void _onReady() {
+    if (handled ||
+        controller.busy ||
+        controller.accessDenied ||
+        !controller.online) {
+      return;
+    }
+    handled = true;
+    controller.removeListener(_onReady);
+    controller.openProposal(widget.proposalId!);
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onReady);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
@@ -103,18 +145,27 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                       icon: const Icon(Icons.add),
                       label: const Text('New payment proposal'),
                     ),
+                  if (c.canConfigure && c.policyGateway != null)
+                    OutlinedButton.icon(
+                      onPressed: c.busy || !c.online
+                          ? null
+                          : () => showPaymentPolicy(context, c),
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Approval settings'),
+                    ),
                   OutlinedButton(
                     onPressed: c.busy || !c.online
                         ? null
                         : () => c.refresh(payments: false),
                     child: const Text('Proposals'),
                   ),
-                  OutlinedButton(
-                    onPressed: c.busy || !c.online
-                        ? null
-                        : () => c.refresh(payments: true),
-                    child: const Text('Recorded payments'),
-                  ),
+                  if (c.canManage || c.canPost || c.canAllocate || c.canReverse)
+                    OutlinedButton(
+                      onPressed: c.busy || !c.online
+                          ? null
+                          : () => c.refresh(payments: true),
+                      child: const Text('Recorded payments'),
+                    ),
                   TextButton(
                     onPressed: c.busy || !c.online ? null : c.refresh,
                     child: const Text('Refresh'),
@@ -133,7 +184,7 @@ class SupplierPaymentWorkspace extends StatelessWidget {
               if (c.canManage || c.canPost || c.canAllocate || c.canReverse)
                 _StatementPanel(
                   controller: c,
-                  showOperationalReports: showOperationalReports,
+                  showOperationalReports: widget.showOperationalReports,
                 ),
               if (c.page.items.isEmpty && !c.busy)
                 const Padding(
@@ -144,7 +195,7 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                 Card(
                   child: ListTile(
                     title: Text(
-                      '${row['document_number'] ?? 'Draft proposal'} · ${row['status']}',
+                      '${row['document_number'] ?? 'Draft proposal'} · ${paymentStatus(row)}',
                     ),
                     subtitle: Text(
                       '${row['document_date']} · ${row['currency_code']} ${row['amount'] ?? row['total']}',
@@ -161,7 +212,7 @@ class SupplierPaymentWorkspace extends StatelessWidget {
               if (c.selected case final row?) ...[
                 const Divider(height: 32),
                 Text(
-                  '${row['document_number'] ?? 'Draft proposal'} · ${row['status']}',
+                  '${row['document_number'] ?? 'Draft proposal'} · ${paymentStatus(row)}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
@@ -185,6 +236,8 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                       ),
                     ),
                 ] else ...[
+                  if (c.policy case final policy?)
+                    PaymentPolicySummary(row: row, policy: policy),
                   for (final raw in row['lines'] as List? ?? [])
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -203,7 +256,10 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                           child: const Text('Edit proposal'),
                         ),
                         FilledButton(
-                          onPressed: c.busy || !c.online
+                          onPressed:
+                              c.busy ||
+                                  !c.online ||
+                                  c.policy?['stage'] == 'rate_required'
                               ? null
                               : () => c.action('submit'),
                           child: const Text('Submit for approval'),
@@ -213,7 +269,11 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                           c.canApprove &&
                           row['status'] == 'pending_approval') ...[
                         FilledButton(
-                          onPressed: c.busy || !c.online || c.ownProposal
+                          onPressed:
+                              c.busy ||
+                                  !c.online ||
+                                  c.ownProposal ||
+                                  c.policy?['stage'] == 'rate_required'
                               ? null
                               : () => c.action('approve'),
                           child: const Text('Approve proposal'),
@@ -230,14 +290,67 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                           child: const Text('Reject proposal'),
                         ),
                       ],
-                      if (c.canPost && row['status'] == 'approved')
+                      if (c.canDecide) ...[
+                        FilledButton(
+                          onPressed: c.busy || !c.online
+                              ? null
+                              : () => _reason(
+                                  context,
+                                  c,
+                                  'hq_approve',
+                                  c.policy?['sent_reference'] == null
+                                      ? 'Approve for head office'
+                                      : 'Approve the existing transfer for reconciliation',
+                                ),
+                          child: const Text('Approve for head office'),
+                        ),
+                        OutlinedButton(
+                          onPressed: c.busy || !c.online
+                              ? null
+                              : () => _reason(
+                                  context,
+                                  c,
+                                  'hq_reject',
+                                  'Explain the head-office rejection',
+                                ),
+                          child: const Text('Reject for head office'),
+                        ),
+                      ],
+                      if (c.canPost &&
+                          c.allowSentReference &&
+                          c.policyGateway != null &&
+                          row['status'] == 'approved' &&
+                          c.policy?['sent_reference'] == null)
+                        OutlinedButton(
+                          onPressed: c.busy || !c.online
+                              ? null
+                              : () async {
+                                  final reference = await sourcingReason(
+                                    context,
+                                    'Save evidence of an existing transfer. This does not send or record a payment.',
+                                    access: c,
+                                    label: 'Bank transfer reference',
+                                    maxLength: 140,
+                                  );
+                                  if (reference != null) {
+                                    await c.action(
+                                      'sent',
+                                      reference: reference,
+                                    );
+                                  }
+                                },
+                          child: const Text('Already sent · save reference'),
+                        ),
+                      if (c.canRecord)
                         FilledButton(
                           onPressed: c.busy || !c.online
                               ? null
                               : () async {
                                   final reference = await sourcingReason(
                                     context,
-                                    'Enter the recorded payment reference',
+                                    c.policy?['sent_reference'] == null
+                                        ? 'Enter the recorded payment reference'
+                                        : "Confirm the existing transfer reference ${c.policy!['sent_reference']}. Do not transfer again.",
                                     access: c,
                                     label: 'Payment reference',
                                     maxLength: 140,
@@ -252,6 +365,7 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                           child: const Text('Record payment'),
                         ),
                       if (c.canManage &&
+                          c.policy?['sent_reference'] == null &&
                           [
                             'pending_approval',
                             'approved',
@@ -269,6 +383,7 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                           child: const Text('Recall for editing'),
                         ),
                       if (c.canManage &&
+                          c.policy?['sent_reference'] == null &&
                           [
                             'draft',
                             'pending_approval',
@@ -388,9 +503,12 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                   key: ValueKey('${f['id']}-date'),
                   initialValue: f['document_date'] as String?,
                   enabled: !c.locked,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Payment date',
                     hintText: 'YYYY-MM-DD',
+                    helperText: c.businessDate == null
+                        ? null
+                        : 'Company date · ${c.businessDate}',
                   ),
                   onChanged: (v) => c.update('document_date', v),
                 ),
@@ -453,25 +571,27 @@ class SupplierPaymentWorkspace extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  FilledButton(
-                    onPressed:
-                        c.busy ||
-                            !c.online ||
-                            c.local?.errorCode == 'VERSION_CONFLICT'
-                        ? null
-                        : c.saveServer,
-                    child: Text(
-                      c.local?.pending != null
-                          ? 'Retry saved command'
-                          : ['allocation', 'correction'].contains(f['_mode'])
-                          ? 'Record allocation correction'
-                          : 'Save proposal',
+                  if (f['_mode'] != 'action' || c.local?.pending != null)
+                    FilledButton(
+                      onPressed:
+                          c.busy ||
+                              !c.online ||
+                              c.local?.errorCode == 'VERSION_CONFLICT'
+                          ? null
+                          : c.saveServer,
+                      child: Text(
+                        c.local?.pending != null
+                            ? 'Retry saved command'
+                            : ['allocation', 'correction'].contains(f['_mode'])
+                            ? 'Record allocation correction'
+                            : 'Save proposal',
+                      ),
                     ),
-                  ),
-                  OutlinedButton(
-                    onPressed: c.locked ? null : c.saveLocal,
-                    child: const Text('Save on this device'),
-                  ),
+                  if (f['_mode'] != 'action')
+                    OutlinedButton(
+                      onPressed: c.locked ? null : c.saveLocal,
+                      child: const Text('Save on this device'),
+                    ),
                   TextButton(
                     onPressed: c.busy || c.local?.pending != null
                         ? null
@@ -555,6 +675,7 @@ class _StatementPanelState extends State<_StatementPanel> {
   void initState() {
     super.initState();
     final report = widget.controller.statementReport;
+    date.text = widget.controller.businessDate ?? date.text;
     if (report != null) {
       supplierId = report['supplier_id'] as String?;
       supplierName = report['supplier_name'] as String?;

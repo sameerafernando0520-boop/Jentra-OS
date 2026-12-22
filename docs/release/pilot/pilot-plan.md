@@ -3,7 +3,7 @@
 Phase 6 pilot for phone enrollment in Jentra Employee and Jentra Sales (backend PR #48, apps PR #49).
 It runs on real Android phones against the production project after the
 [runbook](../first-release-runbook.md) and the [release gate](../release-gate.md) items for the
-backend, with candidates #10 (`department_branch_scope`) and #11 (`mobile_enrollment`) installed.
+backend, with `20261214233629_department_branch_scope.sql`, `20261214234100_mobile_enrollment.sql` and the [group pilot changes](group-rehearsal.md) verified against the target history. Rehearse locally with synthetic data before the separately authorized physical device pilot.
 
 ## Scope
 
@@ -12,7 +12,7 @@ backend, with candidates #10 (`department_branch_scope`) and #11 (`mobile_enroll
 | Organizations | **Org A** (the first pilot customer) and **Org B** (an internal test organization). |
 | Branches | Org A has two branches, **A1** and **A2**. Org B has one, **B1**. |
 | Managers | Org A: HR manager for A1, Sales manager for A1, HR manager for A2 (all branch-scoped, Phase 2 appointments). Org B: one owner acting as HR and Sales manager. |
-| Shared logins | Org A Employee login (set by the A1 HR manager), Org A Sales login (set by the A1 Sales manager), Org B Employee and Sales logins. |
+| Shared logins | Each organization's authorized administrator sets and rotates its Employee and Sales logins. Department managers review individual requests in assigned locations. |
 | People | **P1** and **P2** (A1 employees, enroll in Employee), **P3** and **P4** (A1 reps, enroll in Sales), **P5** (A2 employee), **P6** (Org B employee). |
 | Phones | One Android phone per person, plus one spare phone for the phone change case. Android 10 or later. Note the model and Android version of each in the evidence. |
 | Builds | Production-configured Employee and Sales APKs with `JENTRA_MOBILE_ENROLLMENT_CANDIDATE=true` (Sales also `FIELD_SALES_CANDIDATE_ENABLED=true`), the commit and SHA-256 from the release gate. |

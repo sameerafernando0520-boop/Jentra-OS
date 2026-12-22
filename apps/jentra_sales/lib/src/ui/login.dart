@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../sales_controller.dart';
+import '../sales_language.dart';
 import 'components.dart';
 
 class SalesLogin extends StatefulWidget {
@@ -52,6 +53,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
             .scale(1)
             .clamp(1.0, double.infinity);
         final wide =
+            Localizations.localeOf(context).languageCode == 'en' &&
             box.maxWidth >= 1050 * textScale &&
             box.maxHeight >= 800 * textScale &&
             textScale < 1.5;
@@ -66,6 +68,10 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: SalesLanguageMenu(),
+                      ),
                       if (!wide) ...[
                         JentraBrandLockup(
                           size: 38,
@@ -87,7 +93,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                       Semantics(
                         header: true,
                         child: Text(
-                          'Your next great\nsale starts here.',
+                          context.sales('Your next great\nsale starts here.'),
                           style: Theme.of(context).textTheme.headlineLarge
                               ?.copyWith(
                                 fontSize: 34,
@@ -99,7 +105,9 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Use your Jentra OS work account. Your company controls access to customers and orders.',
+                        context.sales(
+                          'Use your Jentra OS work account. Your company controls access to customers and orders.',
+                        ),
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -113,9 +121,11 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                         textCapitalization: TextCapitalization.none,
                         autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Username or work email',
-                          hintText: 'company_sales or you@company.com',
+                        decoration: InputDecoration(
+                          labelText: context.sales('Username or work email'),
+                          hintText: context.sales(
+                            'company_sales or you@company.com',
+                          ),
                           prefixIcon: Icon(Icons.alternate_email),
                         ),
                         validator: (value) {
@@ -127,7 +137,9 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                                     .hasMatch(login.toLowerCase());
                           return valid
                               ? null
-                              : 'Enter your username or work email.';
+                              : context.sales(
+                                  'Enter your username or work email.',
+                                );
                         },
                       ),
                       const SizedBox(height: 20),
@@ -142,12 +154,12 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                           if (!widget.controller.busy) _submit();
                         },
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: context.sales('Password'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _visible
-                                ? 'Hide password'
-                                : 'Show password',
+                                ? context.sales('Hide password')
+                                : context.sales('Show password'),
                             onPressed: () =>
                                 setState(() => _visible = !_visible),
                             icon: Icon(
@@ -158,7 +170,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                           ),
                         ),
                         validator: (v) => v == null || v.isEmpty
-                            ? 'Enter your password.'
+                            ? context.sales('Enter your password.')
                             : null,
                       ),
                       const SizedBox(height: 24),
@@ -168,19 +180,19 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                           onPressed: widget.controller.busy ? null : _submit,
                           child: Text(
                             widget.controller.busy
-                                ? 'Please wait…'
-                                : 'Sign in to your company',
+                                ? context.sales('Please wait…')
+                                : context.sales('Sign in to your company'),
                           ),
                         ),
                       ),
                       if (widget.controller.notice != null) ...[
                         const SizedBox(height: 20),
-                        SalesNotice(widget.controller.notice!),
+                        SalesNotice(context.sales(widget.controller.notice!)),
                       ],
                       const SizedBox(height: 28),
-                      const Center(
+                      Center(
                         child: Text(
-                          'NEW TO JENTRA SALES?',
+                          context.sales('NEW TO JENTRA SALES?'),
                           style: TextStyle(
                             fontSize: 10,
                             letterSpacing: 1,
@@ -196,19 +208,21 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                               ? null
                               : widget.controller.enterPreview,
                           icon: const Icon(Icons.play_circle_outline, size: 20),
-                          label: const Text('Explore the preview'),
+                          label: Text(context.sales('Explore the preview')),
                         ),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Try the complete interface with sample data. Preview changes never create real orders.',
+                        context.sales(
+                          'Try the complete interface with sample data. Preview changes never create real orders.',
+                        ),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 36),
                       Center(
                         child: Text(
-                          'Operate. Connect. Grow.  ·  v0.1.1 Development',
+                          'Jentra Sales',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),

@@ -132,7 +132,7 @@ class _EmployeePrivateServiceBodyState
                 title:
                     '${serviceDate(row.values['start_date'], s)} – ${serviceDate(row.values['end_date_exclusive'], s)}',
                 subtitle:
-                    '${s('payNet')}: ${row.values['net']} ${row.text('currency_code', max: 3)}',
+                    '${s('payNet')}: ${payslipAmount(row.values['net'], row.text('currency_code', max: 3), s)}',
                 icon: Icons.receipt_long_outlined,
                 onTap: () => _open(row),
               ),
@@ -300,7 +300,7 @@ class _EmployeePrivateDetailScreenState
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                '${s(field.$2)}: ${row.values[field.$1]} ${row.text('currency_code', max: 3)}',
+                '${s(field.$2)}: ${payslipAmount(row.values[field.$1], row.text('currency_code', max: 3), s)}',
               ),
             ),
         ],
@@ -314,7 +314,11 @@ class _EmployeePrivateDetailScreenState
           children: [
             Text(selfText(selfMap(line)['code'], max: 80)),
             Text(
-              '${selfMap(line)['amount']} ${row.text('currency_code', max: 3)}',
+              payslipAmount(
+                selfMap(line)['amount'],
+                row.text('currency_code', max: 3),
+                s,
+              ),
             ),
           ],
         ),

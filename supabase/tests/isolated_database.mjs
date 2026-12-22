@@ -60,12 +60,29 @@ export async function enableFieldSalesModule(db) {
     on conflict (plan_code, entitlement_code) do update set enabled = true;`);
 }
 
-export async function openIsolatedDatabase() {
+async function isolatedInstance(loadDataDir) {
   const runtime = process.env.JENTRA_PGLITE_MODULE ? pathToFileURL(process.env.JENTRA_PGLITE_MODULE) : defaultRuntime;
   const { PGlite } = await import(runtime.href);
   const { pgcrypto } = await import(new URL("contrib/pgcrypto.js", runtime).href);
   const { btree_gist } = await import(new URL("contrib/btree_gist.js", runtime).href);
-  const db = new PGlite({ extensions: { pgcrypto, btree_gist } });
+  return PGlite.create({ extensions: { pgcrypto, btree_gist }, loadDataDir });
+}
+
+// A restored data directory already contains the synthetic roles and schemas.
+export async function restoreIsolatedDatabase(archive) {
+  if (!(archive instanceof Blob) || archive.size === 0) throw Error("Expected a PGlite backup.");
+  return isolatedInstance(archive);
+}
+
+export async function openIsolatedDatabase() {
+  const db = await isolatedInstance();
+  await bootstrapIsolatedRoles(db);
+  return db;
+}
+
+// Only for newly-created, disposable databases. The native contention
+// rehearsal uses the same simulated Auth and Storage contracts as PGlite.
+export async function bootstrapIsolatedRoles(db) {
   await db.exec(`
     create role anon;
     create role authenticated;
@@ -93,7 +110,6 @@ export async function openIsolatedDatabase() {
     create function auth.role() returns text language sql stable as $$select auth.jwt()->>'role'$$;
     grant usage on schema auth,extensions to authenticated,anon,service_role;
   `);
-  return db;
 }
 
 // Applies SQL files in order. Each entry is [file name, directory URL].

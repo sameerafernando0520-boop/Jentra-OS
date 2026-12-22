@@ -196,7 +196,8 @@ void main() {
             home: FieldSalesWorkspace(c, onLeave: () async {}),
           ),
         );
-        await tester.tap(find.text('Customers').last);
+        // Compact navigation keeps the selected label and all five icons.
+        await tester.tap(find.byIcon(Icons.people_outline).last);
         await tester.pumpAndSettle();
         expect(
           find.text('Assigned customer with no transactions'),

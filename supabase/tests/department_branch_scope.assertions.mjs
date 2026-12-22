@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { timePilotRead } from "./pilot_timings.mjs";
 
 // Phase 2 of docs/development/next-release-plan.md. An organization
 // administrator appoints HR managers to branch A and branch B of one company.
@@ -289,6 +290,112 @@ export async function testDepartmentBranchScope(db) {
       equal((await rows("select actor_id, branch_id from audit.events where aggregate_type='manager_appointment' and aggregate_id=$1 " +
         "order by occurred_at, id", [appointA.id])).map((row) => [row.actor_id, row.branch_id]),
         [[admin, branchA], [admin, branchB], [admin, branchB]], "audit events name the administrator and the branch");
+
+      // 11. Extend an existing branch grant to a selected company, without
+      // turning either one into a group grant. Both companies have a Branch A.
+      const other = uid("services"), serviceA = uid("services-a"), serviceB = uid("services-b");
+      await tx.query("insert into core.legal_entities(id,tenant_id,name,code,currency_code,timezone,rounding_scale,created_by) values ($1,$2,'Demo Services','SERV','LKR','Asia/Colombo',2,$3)",
+        [other, tenant, admin]);
+      await tx.query("insert into core.branches(id,tenant_id,legal_entity_id,name,code,created_by) values ($1,$3,$4,'Branch A','SERVA',$5),($2,$3,$4,'Branch B','SERVB',$5)",
+        [serviceA, serviceB, tenant, other, admin]);
+      const location = (legal_entity_id, branch_id) => ({ legal_entity_id, branch_id });
+      const first = location(entity, branchA), second = location(other, serviceA), company = location(other, null);
+      const save = (locations, current, revoke = false, role = null) => call("organization_save_manager_locations",
+        [tenant, hrA, "hr", JSON.stringify(locations), role, current?.id ?? null, current?.version ?? null, revoke]);
+      await as("hr-a");
+      await rejects(() => save([first, second]), { code: "42501" }, "a manager cannot grant more locations");
+      await rejects(() => rows("select * from core.organization_manager_locations"), { code: "42501" }, "no direct location grants");
+      await as("admin");
+      for (const scopes of [[first, first], [second, company], [first, location(null, null)]]) {
+        await rejects(() => save(scopes), { message: "APPOINTMENT_SCOPE_OVERLAP" }, "overlapping selections are rejected");
+      }
+      for (const scopes of [[], [{}], [{ legal_entity_id: entity }], [first, location(other, branchA)],
+        [first, location(uid("outside"), null)]]) {
+        await rejects(() => save(scopes), { message: "APPOINTMENT_SCOPE_INVALID" }, "missing or invalid scopes cannot widen access");
+      }
+      const single = await call("organization_appoint_manager", [tenant, hrA, "hr", null, entity, branchA]);
+      equal(single.locations.length, 1, "legacy appointments expose exactly their original scope");
+      const multi = await save([first, company], single);
+      equal(multi.locations.map(l => [l.company_name, l.branch_name]),
+        [["Branch Scope Company", "Branch A"], ["Demo Services", null]], "company-wide and single-branch labels are unambiguous");
+      await rejects(() => save([company, first], multi), { message: "APPOINTMENT_UNCHANGED" }, "reordering is not a grant change");
+      await rejects(() => save([first, second], single), { message: "APPOINTMENT_VERSION_CONFLICT" }, "a stale change is rejected");
+      await rejects(() => call("organization_change_appointment", [tenant, multi.id, multi.version, null, other, serviceA]),
+        { message: "APPOINTMENT_MULTIPLE_LOCATIONS" }, "a single-scope editor cannot overwrite multiple grants");
+      await rejects(() => call("organization_revoke_appointment", [tenant, multi.id, multi.version]),
+        { message: "APPOINTMENT_MULTIPLE_LOCATIONS" }, "a legacy client cannot revoke unseen locations");
+      equal(await permitted("hr-a", "people.leave.approve", entity, branchB), false, "the first grant is still branch-only");
+      equal(await permitted("hr-a", "people.leave.approve", other, serviceB), true, "the second grant is company-wide");
+      equal(await permitted("hr-a", "people.leave.approve", null, null), false, "many grants never become a group grant");
+      await owner();
+      await rejects(() => tx.query("update core.role_assignments set legal_entity_id=null where membership_id=$1 and legal_entity_id=$2", [hrA, other]),
+        { message: "APPOINTMENT_SCOPE_PROTECTED" }, "additional scoped grants cannot be widened directly");
+      await as("admin");
+      const branches = await save([first, second], multi);
+      equal(await permitted("hr-a", "people.leave.approve", other, serviceA), true, "a selected branch in another company works");
+      equal(await permitted("hr-a", "people.leave.approve", other, serviceB), false, "its sibling is invisible after narrowing");
+      await as("admin");
+      const serviceTask = await call("organization_create_work_item", [tenant, "hr", "Review service roster", null, other, serviceA, hrA, at(-3)]);
+      const page = (size, after = null, item = null, source = null, e = entity, b = branchA) =>
+        call("organization_action_queue_page", [tenant, false, size, after && JSON.stringify(after), e, b, item, source]);
+      await as("hr-a");
+      const detail = await page(1, null, serviceTask.id, "work_item");
+      equal(detail.items.map(row => [row.company_name, row.branch_name]), [["Demo Services", "Branch A"]], "queue shows the company and branch");
+      const filtered = (company, branch, kind, department) => call("organization_action_queue_page",
+        [tenant,false,25,null,company,branch,null,null,true,kind,department]);
+      equal((await filtered(other,serviceA,"task","hr")).items.map(row=>row.id), [serviceTask.id], "server filters before pagination");
+      equal((await filtered(other,serviceA,"approval","hr")).items, [], "filter excludes tasks from approvals");
+      await rejects(() => filtered(other,serviceA,"unknown","hr"), { message:"WORK_QUEUE_PAGE_INVALID" }, "invalid task filter");
+      const top = await page(1);
+      ok(top.next_cursor, "a first page has a continuation");
+      await owner();
+      const unchanged = await scalar("select id as value from core.role_assignments where membership_id=$1 and branch_id=$2", [hrA, serviceA]);
+      await as("admin");
+      const reduced = await save([second], branches);
+      await owner();
+      equal(await scalar("select id as value from core.role_assignments where membership_id=$1", [hrA]), unchanged, "removing the original scope preserves the other assignment");
+      equal(await permitted("hr-a", "people.leave.approve", entity, branchA), false, "the original branch can be removed independently");
+      equal((await page(10, top.next_cursor)).items.length, 0, "later pages recheck revoked access including assigned workflow approvals");
+      equal((await page(1, null, uid("leave-a"), "leave_request")).items.length, 0, "an old source link needs current access");
+
+      // 12. More than the old 500-row ceiling, with tied dates and no due
+      // dates. Closing the first result must not shift later results.
+      await owner();
+      await tx.query("insert into core.organization_work_items(tenant_id,department_code,kind,title,legal_entity_id,branch_id,created_by,updated_by,created_at) " +
+        "select $1,'hr','task','Roster '||i,$2,$3,$4,$4,now() from generate_series(1,501) i", [tenant, other, serviceA, admin]);
+      await as("hr-a");
+      await rejects(() => page(501), { message: "WORK_QUEUE_PAGE_INVALID" }, "bounded pages");
+      await rejects(() => page(1, {}), { message: "WORK_QUEUE_PAGE_INVALID" }, "partial cursors rejected");
+      const p1 = await page(250);
+      await call("organization_decide_work_item", [tenant, serviceTask.id, 1, "done", null]);
+      const p2 = await page(250, p1.next_cursor);
+      const p3 = await page(250, p2.next_cursor);
+      equal([p1.items.length, p2.items.length, p3.items.length, p3.next_cursor], [250, 250, 2, null], "all pages reachable");
+      equal(new Set(seen([...p1.items, ...p2.items, ...p3.items])).size, 502, "no duplicate or skipped tasks after closing one");
+      await owner();
+      await tx.query("insert into core.organization_work_items(tenant_id,department_code,kind,title,legal_entity_id,branch_id,created_by,updated_by) " +
+        "select $1,'hr','task','Roster overflow '||i,$2,$3,$4,$4 from generate_series(1,500) i", [tenant,other,serviceA,admin]);
+      await as("hr-a");
+      const large1=await page(500), large2=await page(500,large1.next_cursor), large3=await page(500,large2.next_cursor);
+      equal([large1.items.length,large2.items.length,large3.items.length,large3.next_cursor], [500,500,1,null], "1001 live tasks");
+      equal(new Set(seen([...large1.items,...large2.items,...large3.items])).size,1001,"entire queue across both overflow pages");
+      // Match the desktop page size and active branch. The two existing
+      // cursors skip exactly 500 and 1,000 rows without extra setup reads.
+      const readQueue = (cursor) => page(25, cursor, null, null, other, serviceA);
+      await timePilotRead("queue.1001.first", () => readQueue(null));
+      await timePilotRead("queue.1001.middle", () => readQueue(large1.next_cursor));
+      await timePilotRead("queue.1001.last", () => readQueue(large2.next_cursor));
+      await timePilotRead("queue.1001.filtered", () => filtered(other, serviceA, "task", "hr"));
+      await as("admin");
+      const restored = await save([first, second], reduced);
+      const dropped = await save([], restored, true);
+      equal([dropped.status, dropped.locations.length], ["revoked", 0], "full revocation is explicit");
+      const events = (await call("organization_manager_appointments", [tenant])).find(a => a.id === single.id).history;
+      equal(events.map(ev => ev.after.locations.length), [1, 2, 2, 1, 2, 0], "one complete audited scope change per request");
+      equal(events.at(-1).before.locations.length, 2, "the revoked locations remain in audit history");
+      await owner();
+      equal(await scalar("select count(*)::integer as value from core.role_assignments where membership_id=$1", [hrA]), 0, "revocation leaves no grant");
+      await tx.exec("set constraints all immediate");
       throw rollback;
     });
   } catch (error) {

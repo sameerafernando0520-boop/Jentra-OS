@@ -18,6 +18,11 @@ param(
     [string]$JavaExecutable = 'C:/Program Files/Android/Android Studio/jbr/bin/java.exe',
     [ValidateSet(1024,1536,2048)]
     [int]$GradleHeapMb = 1024,
+    [switch]$EnableMobileEnrollment,
+    [switch]$EnableFieldSales,
+    [switch]$EnableOrderConfirmation,
+    [switch]$EnableDeliveryConfirmation,
+    [string]$BackendHistory,
     [switch]$ApkOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -63,6 +68,9 @@ if (@($publicConfiguration.PSObject.Properties.Name | Where-Object { $_ -notin @
     throw 'Release build requires the named production project and its public publishable key only.'
 }
 $publicConfiguration = $null
+. (Join-Path $PSScriptRoot '../android/pilot_features.ps1')
+$pilot = Get-JentraAndroidFeatures sales $ProductionProjectRef $BackendHistory -Enrollment:$EnableMobileEnrollment `
+    -FieldSales:$EnableFieldSales -Orders:$EnableOrderConfirmation -Delivery:$EnableDeliveryConfirmation
 
 $pubspec = Get-Content -LiteralPath (Join-Path $appRoot 'pubspec.yaml') -Raw
 if ($pubspec -notmatch '(?m)^version:\s*([0-9.]+)\+([0-9]+)\s*$') { throw 'Explicit app version is required.' }
@@ -97,6 +105,7 @@ try {
     $env:GRADLE_OPTS = '-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=1 "-Dorg.gradle.java.home=' + $env:JAVA_HOME + '" -Dorg.gradle.jvmargs="-Xmx' + $GradleHeapMb + 'm -XX:MaxMetaspaceSize=640m -XX:ReservedCodeCacheSize=96m -XX:ActiveProcessorCount=2"'
     $common = @('--release','--no-pub','--android-project-arg=jentraProductionSigning=true',
         '--android-project-arg=kotlin.compiler.execution.strategy=in-process',"--dart-define-from-file=$configurationPath")
+    $common += $pilot.Arguments
     Push-Location -LiteralPath $appRoot
     try {
         if (!$ApkOnly) {
@@ -143,7 +152,7 @@ try {
         $artifacts += [ordered]@{file=[IO.Path]::GetFileName($bundleCopy);sha256=(Get-FileHash -LiteralPath $bundleCopy -Algorithm SHA256).Hash.ToLowerInvariant()}
     }
     $report = [ordered]@{builtAtUtc=[DateTime]::UtcNow.ToString('o');version=$version;buildNumber=$buildNumber;
-        applicationId=$applicationId;productionProjectRef=$ProductionProjectRef;uploadCertificateSha256=$fingerprint;
+        applicationId=$applicationId;productionProjectRef=$ProductionProjectRef;uploadCertificateSha256=$fingerprint;buildFeatures=$pilot.Evidence;
         commit=(& git -C $repoRoot rev-parse HEAD);artifacts=@($artifacts);storePublication=$false;actualDeviceAcceptance=$false}
     [IO.File]::WriteAllText((Join-Path $output 'release-manifest.json'),($report | ConvertTo-Json -Depth 5) + [Environment]::NewLine,[Text.UTF8Encoding]::new($false))
     $report | ConvertTo-Json -Depth 5

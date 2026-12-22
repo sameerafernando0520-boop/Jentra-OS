@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> fill(WidgetTester tester) async {
+  Future<void> fill(WidgetTester tester, {bool confirm = true}) async {
     for (final entry in {
       'staff-display-name': 'Sales colleague',
       'staff-username': 'company_sales',
@@ -173,12 +173,31 @@ void main() {
       await tester.tap(find.text(label).hitTestable());
       await tester.pumpAndSettle();
     }
+    if (confirm) {
+      final consent = find.byKey(const ValueKey('staff-confirm-group'));
+      await tester.ensureVisible(consent);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: consent, matching: find.byType(Checkbox)),
+      );
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> submit(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('staff-create-submit')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('group-wide staff access needs explicit confirmation', (
+    tester,
+  ) async {
+    await mount(tester);
+    await fill(tester, confirm: false);
+    await submit(tester);
+    expect(gateway.sent, isEmpty);
+    expect(find.textContaining('Confirm group-wide access'), findsOneWidget);
+  });
 
   testWidgets('admin creates one account with both assigned sections', (
     tester,

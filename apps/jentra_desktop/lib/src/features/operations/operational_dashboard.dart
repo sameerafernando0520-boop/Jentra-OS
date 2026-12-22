@@ -15,6 +15,8 @@ import 'operational_link.dart';
 import 'operational_metric_card.dart';
 import 'operational_screen.dart';
 import 'organization_action_queue.dart';
+import 'enrollment_management_panel.dart';
+import 'company_comparison.dart';
 
 final operationalDashboardProvider =
     FutureProvider.autoDispose<Map<String, Object?>>((ref) async {
@@ -50,6 +52,7 @@ class OperationalDashboard extends ConsumerWidget {
         !access.isLoading &&
         !access.hasError;
     void refresh() {
+      ref.read(businessScopeProvider.notifier).refresh();
       ref.invalidate(businessCapabilitiesProvider);
       ref.invalidate(operationalDashboardProvider);
     }
@@ -99,12 +102,17 @@ class OperationalDashboard extends ConsumerWidget {
               ),
               const SizedBox(height: JentraSpacing.x4),
               Text(
-                'Your business, working as one.',
+                business.isLoading || business.hasError
+                    ? 'Workspace overview'
+                    : [
+                        business.value?.legalEntity?.name,
+                        business.value?.branch?.name,
+                      ].nonNulls.join('  /  '),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: JentraSpacing.x2),
               const Text(
-                'Review current work, open your business workspaces and follow decisions through to completion.',
+                'Work in the selected branch. The shared task list covers all your assigned locations.',
               ),
               const SizedBox(height: JentraSpacing.x4),
               Wrap(
@@ -179,7 +187,17 @@ class OperationalDashboard extends ConsumerWidget {
           const SizedBox(height: JentraSpacing.x6),
         ],
         if (organizationControlCandidateEnabled && online && scope != null)
-          OrganizationActionQueuePanel(tenantId: scope.tenantId),
+          OrganizationActionQueuePanel(
+            tenantId: scope.tenantId,
+            legalEntityId: scope.legalEntityId,
+            branchId: scope.branchId,
+          ),
+        if (organizationControlCandidateEnabled &&
+            canRead &&
+            access.value!.contains('finance.view'))
+          const CompanyComparison(),
+        if (organizationControlCandidateEnabled && online && scope != null)
+          EnrollmentManagementPanel(tenantId: scope.tenantId),
         const JentraSectionHeader(
           title: 'Current work and business position',
           description: 'Balances and queues reflect the selected scope and the dates shown on each view.',
