@@ -106,7 +106,8 @@ test('pilot switches require matching reviewed backend and remain outside produc
     '20261214233629_department_branch_scope.sql','20261214234100_mobile_enrollment.sql',
     '20261215032424_sales_legal_entity_business_date.sql',
     '20261221000100_settlement_business_dates.sql','20261221000200_supplier_payment_policy.sql',
-    '20261221000300_manager_locations.sql','20261221000400_group_reporting.sql','20261221000500_enrollment_review.sql'];
+    '20261221000300_manager_locations.sql','20261221000400_group_reporting.sql','20261221000500_enrollment_review.sql',
+    '20261221000600_asset_sources.sql'];
   await writeFile(file, JSON.stringify({projectRef:'unrelated',installed}));
   await assert.rejects(prepare({...production,flags:selected}),/BACKEND_HISTORY_MISMATCH/);
   for (const omitted of installed) {

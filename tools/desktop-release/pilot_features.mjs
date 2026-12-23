@@ -14,6 +14,7 @@ const features = {
     '20261221000300_manager_locations.sql',
     '20261221000400_group_reporting.sql',
     '20261221000500_enrollment_review.sql',
+    '20261221000600_asset_sources.sql',
   ]],
   '--mobile-enrollment': ['JENTRA_MOBILE_ENROLLMENT_CANDIDATE', [
     '20261214233629_department_branch_scope.sql',
