@@ -43,6 +43,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { allowLegacySelfServiceFixtures, applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
+import { timePilotRead } from "./pilot_timings.mjs";
 import { tapStub } from "./wave4_tap_stub.mjs";
 
 const standIns = `
@@ -65,6 +66,17 @@ create function extensions.cmp_ok(p_have anyelement, p_op text, p_want anyelemen
 language plpgsql as $$ declare r boolean; begin
   execute format('select $1 %s $2', p_op) into r using p_have, p_want;
   return extensions.ok(coalesce(r,false), p_description); end $$;`;
+
+// The fixture may take more than 60 seconds under load. Issue synthetic AMR
+// evidence relative to the same transaction time as core.session_has_mfa().
+// Preserve age_seconds, role and assurance-level negative cases.
+const fixtureClock = "extract(epoch from clock_timestamp())::bigint-age_seconds";
+
+// The pending settlement candidate refuses future dates by the company's date.
+// "Tomorrow" in UTC is already today in Colombo between midnight and 05:30.
+const fixtureTomorrow = "pg_temp.proposal('future-payment','50')||jsonb_build_object('document_date',((clock_timestamp() at time zone 'UTC')::date+1)::text)";
+const companyTomorrow = fixtureTomorrow.replace("(clock_timestamp() at time zone 'UTC')::date",
+  "core.legal_entity_business_date(pg_temp.fid('tenant'),pg_temp.fid('entity'),clock_timestamp())");
 
 // Runs after the fixture, in its transaction and with its helpers.
 const rehearsal = `
@@ -229,7 +241,11 @@ test("Phase 5 first period close rehearsal (installed + pending)", async t => {
   try {
     const fixture = (await readFile(new URL("wave3_representative_read_plans_installed_test.sql", import.meta.url), "utf8"))
       .replaceAll("\r\n", "\n").replace(/create extension if not exists pgtap[^;]*;/g, "").replace(/rollback;\s*$/, "");
-    await db.exec(fixture);
+    assert.ok(fixture.includes(fixtureClock));
+    assert.ok(fixture.includes(fixtureTomorrow));
+    await db.exec(fixture.replace(fixtureClock, "extract(epoch from now())::bigint-age_seconds")
+      .replace(fixtureTomorrow, () => companyTomorrow));
+    await checkCompanyComparison(db,fixture);
     await db.exec(rehearsal);
     results = (await db.query("select ok, description, detail from public.tap_results order by n")).rows;
   } finally {
@@ -247,3 +263,76 @@ test("Phase 5 first period close rehearsal (installed + pending)", async t => {
   assert.ok(own.length >= 24, "rehearsal checks ran: " + own.length);
   for (const [name, count] of Object.entries(themes)) assert.ok(count > 0, name + " checks ran");
 });
+
+async function checkCompanyComparison(db,fixture) {
+  await db.exec(`reset role; savepoint comparison;
+    select pg_temp.actor('creator');
+    delete from core.role_permissions where role_id=pg_temp.fid('creator.role')
+      and permission_code like 'finance.payments.%';
+    set local role authenticated`);
+  const call = async (expression) => (await db.query('select ' + expression + ' as result')).rows[0].result;
+  const list = await call("api.workspace_locations(pg_temp.fid('tenant'),null)");
+  const branches = await call("api.workspace_locations(pg_temp.fid('tenant'),pg_temp.fid('report.entity'))");
+  assert.ok(list.some(company => company.code === 'RPT'));
+  assert.ok(branches.length >= 2);
+  const scope = await call("api.workspace_access(pg_temp.fid('tenant'),pg_temp.fid('report.entity'),pg_temp.fid('report.branch'))");
+  assert.match(scope.business_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(scope.permissions.includes('finance.view'));
+  assert.ok(!scope.permissions.includes('finance.payments.manage'));
+  const compare = (date) => call(`api.compare_company_reports(pg_temp.fid('tenant'),'${date}',
+    array[pg_temp.fid('report.entity'),pg_temp.fid('entity'),pg_temp.fid('report.entity')])`);
+  const rows = await compare('2026-08-31');
+  assert.equal(rows.length, 2);
+  assert.deepEqual(['revenue','expenses','net_profit'].map(k => Number(rows[0].statement[k])), [50,20,30]);
+  assert.equal(rows[0].balances, null);
+  assert.equal(rows[1].statement, null);
+  assert.equal((await compare('2026-08-30'))[0].statement, null);
+  // Reuse the fixture's journal and chart setup for a distinct USD company
+  // with an identically named branch and a shorter August reporting period.
+  const start = fixture.lastIndexOf("insert into core.legal_entities",fixture.indexOf("values(pg_temp.fid('report.entity')"));
+  const end = fixture.indexOf("insert into procurement_responses values('report.trial'",start);
+  assert.ok(start >= 0 && end > start && end - start < 5000);
+  const second = fixture.slice(start,end)
+    .replaceAll("'report.", "'second.")
+    .replaceAll('pg_temp.report_', 'pg_temp.second_')
+    .replaceAll("'RPT'", "'USD2'")
+    .replaceAll("'RPT-'", "'USD2-'")
+    .replaceAll("'LKR'", "'USD'")
+    .replace("'Report Fixture Entity'", "'Demo Services'")
+    .replace("'2026-08-01'", "'2026-08-02'")
+    .replace("'cash','revenue',50", "'cash','revenue',75");
+  await db.exec("reset role; set constraints all deferred;" + second +
+    "set local role authenticated; select pg_temp.second_call('second.pnl','profit_loss');");
+  const compareBoth = () => call(`api.compare_company_reports(pg_temp.fid('tenant'),'2026-08-31',
+    array[pg_temp.fid('report.entity'),pg_temp.fid('second.entity')])`);
+  const both = await compareBoth();
+  assert.deepEqual(both.map(r=>[r.statement.base_currency_code, r.statement.period_start, Number(r.statement.net_profit)]),
+    [['LKR','2026-08-01',30],['USD','2026-08-02',55]]);
+  const readAccounts = () => call(`api.financial_statement_page(pg_temp.fid('tenant'),pg_temp.fid('second.entity'),
+    pg_temp.fid('second.branch'),pg_temp.fid('second.pnl'),'accounts',0)`);
+  const page = await readAccounts();
+  assert.deepEqual(both[1].statement,page.summary);
+  await timePilotRead("reports.twoCompanies", compareBoth);
+  await timePilotRead("reports.sourceAccounts", readAccounts);
+  await db.exec(`reset role; insert into core.role_permissions(tenant_id,role_id,permission_code)
+    values(pg_temp.fid('tenant'),pg_temp.fid('creator.role'),'finance.balances.view');
+    set local role authenticated`);
+  assert.ok(Array.isArray((await compare('2026-08-31'))[1].balances));
+  await timePilotRead("reports.twoCompaniesWithBalances", compareBoth);
+  await db.exec(`reset role; delete from core.role_assignments where role_id=pg_temp.fid('creator.role')
+    and legal_entity_id=pg_temp.fid('report.entity') and branch_id is null;
+    insert into core.role_assignments(tenant_id,membership_id,role_id,legal_entity_id,branch_id,created_by)
+      values(pg_temp.fid('tenant'),pg_temp.fid('creator.membership'),pg_temp.fid('creator.role'),
+        pg_temp.fid('report.entity'),pg_temp.fid('report.branch'),pg_temp.fid('creator'));
+    set local role authenticated`);
+  // The fixture has a separate tenant-wide file role. This keeps both branches
+  // visible, but it must not widen the branch-only finance assignment.
+  const limited = await call("api.workspace_access(pg_temp.fid('tenant'),pg_temp.fid('report.entity'),pg_temp.fid('budget.other.branch'))");
+  assert.ok(!limited.permissions.includes('finance.view'));
+  assert.ok(scope.revision && scope.revision !== limited.revision);
+  await db.exec(`reset role; delete from core.role_assignments where role_id=pg_temp.fid('operational.files.role');
+    set local role authenticated`);
+  assert.equal((await call("api.workspace_locations(pg_temp.fid('tenant'),pg_temp.fid('report.entity'))")).length, 1);
+  await assert.rejects(compare('2026-08-31'), {code:'42501'});
+  await db.exec('rollback to comparison');
+}

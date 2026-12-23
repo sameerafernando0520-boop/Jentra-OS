@@ -95,6 +95,24 @@ abstract interface class SupplierBillGateway {
   );
 }
 
+abstract interface class SupplierPaymentPolicyGateway {
+  Future<Map<String, Object?>?> proposalById(
+    TenantContext scope,
+    String proposalId,
+  );
+  Future<Map<String, Object?>> paymentPolicy(TenantContext scope);
+  Future<Map<String, Object?>> previewPaymentLimit(
+    TenantContext scope, {
+    required String action,
+    required String currency,
+    required String maximum,
+    required int version,
+  });
+  Future<Map<String, Object?>> paymentPolicyCommand(
+    CommandEnvelope<Map<String, Object?>> command,
+  );
+}
+
 abstract interface class SupplierPaymentGateway {
   Future<Map<String, Object?>> allocationRates(
     TenantContext scope,
@@ -176,6 +194,7 @@ final class SupabaseProcurementGateway
         GoodsReceiptGateway,
         ReceiptAllowanceGateway,
         SupplierBillGateway,
+        SupplierPaymentPolicyGateway,
         SupplierPaymentGateway,
         PurchaseReturnGateway {
   SupabaseProcurementGateway(this.client);
@@ -509,6 +528,82 @@ final class SupabaseProcurementGateway
     CommandEnvelope<Map<String, Object?>> command,
   ) => _command('post_supplier_payment', command);
   @override
+  Future<Map<String, Object?>?> proposalById(
+    TenantContext scope,
+    String proposalId,
+  ) => _read(() async {
+    _scope(scope);
+    final row = await client
+        .schema('api')
+        .from('payment_proposals')
+        .select('detail')
+        .eq('tenant_id', scope.tenantId)
+        .eq('legal_entity_id', scope.legalEntityId!)
+        .eq('branch_id', scope.branchId!)
+        .eq('id', proposalId)
+        .maybeSingle();
+    return (row?['detail'] as Map?)?.cast<String, Object?>();
+  });
+
+  @override
+  Future<Map<String, Object?>> paymentPolicy(TenantContext scope) =>
+      _read(() async {
+        _scope(scope);
+        final data = await client
+            .schema('api')
+            .rpc(
+              'supplier_payment_policy',
+              params: {
+                'p_tenant_id': scope.tenantId,
+                'p_legal_entity_id': scope.legalEntityId,
+                'p_branch_id': scope.branchId,
+              },
+            );
+        if (data is! Map ||
+            data['id'] != scope.legalEntityId ||
+            data['version'] is! int ||
+            data['currencies'] is! List) {
+          throw const FormatException('Invalid company approval settings.');
+        }
+        return data.cast<String, Object?>();
+      });
+  @override
+  Future<Map<String, Object?>> previewPaymentLimit(
+    TenantContext scope, {
+    required String action,
+    required String currency,
+    required String maximum,
+    required int version,
+  }) => _read(() async {
+    _scope(scope);
+    final result = await client
+        .schema('api')
+        .rpc(
+          'preview_supplier_payment_limit',
+          params: {
+            'p_tenant_id': scope.tenantId,
+            'p_legal_entity_id': scope.legalEntityId,
+            'p_branch_id': scope.branchId,
+            'p_action': action,
+            'p_currency': currency,
+            'p_maximum': maximum,
+            'p_expected_version': version,
+          },
+        );
+    if (result is! Map ||
+        result['version'] != version ||
+        result['companies'] is! List ||
+        result['reviewers'] is! int) {
+      throw const FormatException('Invalid approval limit preview.');
+    }
+    return result.cast<String, Object?>();
+  });
+
+  @override
+  Future<Map<String, Object?>> paymentPolicyCommand(
+    CommandEnvelope<Map<String, Object?>> command,
+  ) => _command('payment_policy_command', command);
+  @override
   Future<CursorPage<Map<String, Object?>>> bills(
     TenantContext scope, {
     String? after,
@@ -716,14 +811,30 @@ final class SupabaseProcurementGateway
           : 'UNCERTAIN_RESULT';
       throw DomainError(
         code: code,
-        message: switch (code) {
-          'VERSION_CONFLICT' =>
-            'The server document changed. Reload it before editing.',
-          'PERMISSION_DENIED' =>
-            'Your current access does not permit this command.',
-          'VALIDATION_ERROR' =>
-            'Check the date, active units, exact amounts and document state.',
-          _ => 'Connection interrupted. Retry the saved command.',
+        message: switch (e.message) {
+          'GROUP_PAYMENT_RATE_REQUIRED' =>
+            'Head office must approve a conversion rate for the payment date.',
+          'HEAD_OFFICE_APPROVAL_REQUIRED' =>
+            'The current limit requires head-office approval. Refresh the proposal before continuing.',
+          'HEAD_OFFICE_NOT_PENDING' =>
+            'This payment is no longer awaiting review. Refresh the register.',
+          'COMPANY_LIMIT_EXCEEDS_GROUP' =>
+            'Choose a company limit at or below the group maximum.',
+          'PAYMENT_ALREADY_SENT' || 'SENT_PAYMENT_REFERENCE_MISMATCH' =>
+            'This transfer is already marked as sent. Use the saved reference to reconcile it.',
+          'INVALID_GROUP_RATE' =>
+            'Use a positive rate for a different currency and a date up to today.',
+          'GROUP_CURRENCY_LOCKED' =>
+            'The group currency is fixed after activation.',
+          _ => switch (code) {
+            'VERSION_CONFLICT' =>
+              'The server document changed. Reload it before editing.',
+            'PERMISSION_DENIED' =>
+              'Your current access does not permit this command.',
+            'VALIDATION_ERROR' =>
+              'Check the date, active units, exact amounts and document state.',
+            _ => 'Connection interrupted. Retry the saved command.',
+          },
         },
       );
     }

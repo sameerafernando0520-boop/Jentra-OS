@@ -202,9 +202,10 @@ final class BranchSummary {
 
 /// The only desktop boundary for foundation authentication and tenant RPCs.
 final class SupabaseFoundationGateway {
-  SupabaseFoundationGateway(this._client);
+  SupabaseFoundationGateway(this._client, {this.useWorkspaceScope = false});
 
   final SupabaseClient _client;
+  final bool useWorkspaceScope;
 
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
   User? get currentUser => _client.auth.currentUser;
@@ -524,15 +525,16 @@ final class SupabaseFoundationGateway {
   }
 
   Future<List<LegalEntitySummary>> listLegalEntities(String tenantId) async {
-    final rows =
-        await _client
-                .schema('api')
-                .from('legal_entities')
-                .select()
-                .eq('tenant_id', tenantId)
-                .eq('status', 'active')
-                .order('name')
-            as List;
+    final rows = useWorkspaceScope
+        ? await _locations(tenantId, null)
+        : await _client
+                  .schema('api')
+                  .from('legal_entities')
+                  .select()
+                  .eq('tenant_id', tenantId)
+                  .eq('status', 'active')
+                  .order('name')
+              as List;
     return rows
         .map(
           (row) =>
@@ -545,22 +547,102 @@ final class SupabaseFoundationGateway {
     required String tenantId,
     required String legalEntityId,
   }) async {
-    final rows =
-        await _client
-                .schema('api')
-                .from('branches')
-                .select()
-                .eq('tenant_id', tenantId)
-                .eq('legal_entity_id', legalEntityId)
-                .eq('status', 'active')
-                .order('name')
-            as List;
+    final rows = useWorkspaceScope
+        ? await _locations(tenantId, legalEntityId)
+        : await _client
+                  .schema('api')
+                  .from('branches')
+                  .select()
+                  .eq('tenant_id', tenantId)
+                  .eq('legal_entity_id', legalEntityId)
+                  .eq('status', 'active')
+                  .order('name')
+              as List;
     return rows
         .map(
           (row) => BranchSummary.fromJson((row as Map).cast<String, Object?>()),
         )
         .toList(growable: false);
   }
+
+  Future<List<dynamic>> _locations(String tenantId, String? company) async =>
+      await _client
+              .schema('api')
+              .rpc(
+                'workspace_locations',
+                params: {'p_tenant_id': tenantId, 'p_legal_entity_id': company},
+              )
+          as List;
+
+  Future<({Set<String> permissions, String? businessDate, String? revision})>
+  workspaceAccess(String tenantId, String? company, String? branch) async {
+    if (!useWorkspaceScope) {
+      return (
+        permissions: await getCapabilities(tenantId),
+        businessDate: null,
+        revision: null,
+      );
+    }
+    final data =
+        await _client
+                .schema('api')
+                .rpc(
+                  'workspace_access',
+                  params: {
+                    'p_tenant_id': tenantId,
+                    'p_legal_entity_id': company,
+                    'p_branch_id': branch,
+                  },
+                )
+            as Map;
+    return (
+      permissions: (data['permissions'] as List).cast<String>().toSet(),
+      businessDate: data['business_date'] as String?,
+      revision: data['revision'] as String?,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> compareCompanies(
+    String tenantId,
+    String asOf,
+    List<String> companies,
+  ) async {
+    final results =
+        await _client
+                .schema('api')
+                .rpc(
+                  'compare_company_reports',
+                  params: {
+                    'p_tenant_id': tenantId,
+                    'p_as_of': asOf,
+                    'p_company_ids': companies,
+                  },
+                )
+            as List;
+    return results.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> comparisonSource(
+    String tenantId,
+    String company,
+    String branch,
+    String reportId,
+    int offset,
+  ) async =>
+      await _client
+              .schema('api')
+              .rpc(
+                'financial_statement_page',
+                params: {
+                  'p_tenant_id': tenantId,
+                  'p_legal_entity_id': company,
+                  'p_branch_id': branch,
+                  'p_report_id': reportId,
+                  'p_section': 'accounts',
+                  'p_offset': offset,
+                },
+              )
+          as Map<String, dynamic>;
 
   Future<Map<String, Object?>> bootstrapTenant({
     required String name,

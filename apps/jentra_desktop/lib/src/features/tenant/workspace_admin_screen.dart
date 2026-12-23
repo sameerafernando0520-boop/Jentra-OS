@@ -715,8 +715,8 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
           a == WorkspaceAdminAction.createInvitation) {
         p.addAll({
           'role_id': role,
-          'legal_entity_id': entity,
-          'branch_id': branch,
+          'legal_entity_id': entity == '' ? null : entity,
+          'branch_id': branch == '' ? null : branch,
         });
       }
       if (a == WorkspaceAdminAction.setAssignment) p['granted'] = true;
@@ -860,11 +860,14 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
                         labelText: 'Company scope',
                       ),
                       hint: Text(
-                        isScope ? 'All companies' : 'Select a company',
+                        isScope ? 'Choose a company scope' : 'Select a company',
                       ),
                       items: [
                         if (isScope)
-                          const DropdownMenuItem(child: Text('All companies')),
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('All companies'),
+                          ),
                         for (final r in choices(
                           WorkspaceAdminResource.entities,
                         ).where((r) => r.data['status'] == 'active'))
@@ -877,9 +880,7 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
                           ),
                       ],
                       validator: (v) =>
-                          a == WorkspaceAdminAction.createBranch && v == null
-                          ? 'Select a company.'
-                          : null,
+                          v == null ? 'Choose a company scope.' : null,
                       onChanged: saving
                           ? null
                           : (v) => setState(() {
@@ -888,7 +889,11 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
                             }),
                     ),
                   ),
-                if (isScope && entity != null)
+                if (isScope && entity == '')
+                  const Text(
+                    'This role will apply to all companies and all branches.',
+                  ),
+                if (isScope && entity != null && entity != '')
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: DropdownButtonFormField<String>(
@@ -898,9 +903,12 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
                       decoration: const InputDecoration(
                         labelText: 'Branch scope',
                       ),
-                      hint: const Text('All branches in this company'),
+                      hint: const Text('Choose a branch scope'),
+                      validator: (value) =>
+                          value == null ? 'Choose a branch scope.' : null,
                       items: [
                         const DropdownMenuItem(
+                          value: '',
                           child: Text('All branches in this company'),
                         ),
                         for (final r
@@ -935,6 +943,10 @@ class _AdminEditDialogState extends ConsumerState<_AdminEditDialog> {
                         : (v) => setState(() => mfa = v),
                   ),
                   const Text('Delegated permissions'),
+                  if (permissions.contains('finance.payments.review'))
+                    const Text(
+                      'Assign this role to a named reviewer for all companies. A branch or company role cannot make a head-office payment decision.',
+                    ),
                   for (final r in choices(WorkspaceAdminResource.permissions))
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,

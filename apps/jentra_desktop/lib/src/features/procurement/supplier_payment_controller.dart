@@ -25,6 +25,11 @@ final supplierPaymentControllerProvider =
             'finance.payments.post',
             'finance.payments.allocate',
             'finance.payments.reverse',
+            if (organizationControlCandidateEnabled) ...[
+              'finance.payments.review',
+              'finance.payments.policy',
+              'finance.payments.limit',
+            ],
           ].any((p) => caps.value?.contains(p) ?? false)) {
         return null;
       }
@@ -41,6 +46,21 @@ final supplierPaymentControllerProvider =
         canAllocate: caps.value?.contains('finance.payments.allocate') ?? false,
         canReverse: caps.value?.contains('finance.payments.reverse') ?? false,
         canApprove: caps.value?.contains('workflow.approvals.decide') ?? false,
+        canReview:
+            organizationControlCandidateEnabled &&
+            (caps.value?.contains('finance.payments.review') ?? false),
+        canConfigure:
+            organizationControlCandidateEnabled &&
+            [
+              'finance.payments.policy',
+              'finance.payments.limit',
+            ].any((p) => caps.value?.contains(p) ?? false),
+        allowSentReference: organizationControlCandidateEnabled,
+      );
+      ref.listen(
+        companyBusinessDateProvider,
+        (_, v) => c.businessDate = v.value,
+        fireImmediately: true,
       );
       ref.listen(
         connectivityStateProvider,
@@ -64,6 +84,10 @@ final class SupplierPaymentController extends ChangeNotifier
     this.canApprove = false,
     this.canAllocate = false,
     this.canReverse = false,
+    this.canReview = false,
+    this.canConfigure = false,
+    this.allowSentReference = false,
+    this.businessDate,
   });
   final TenantContext scope;
   final SupplierPaymentGateway gateway;
@@ -71,6 +95,24 @@ final class SupplierPaymentController extends ChangeNotifier
   final QuotationDraftStore drafts;
   final bool canManage, canPost, canApprove;
   final bool canAllocate, canReverse;
+  final bool canReview, canConfigure, allowSentReference;
+  String? businessDate;
+  SupplierPaymentPolicyGateway? get policyGateway =>
+      gateway is SupplierPaymentPolicyGateway
+      ? gateway as SupplierPaymentPolicyGateway
+      : null;
+  Map<String, Object?>? get policy =>
+      (selected?['payment_policy'] as Map?)?.cast<String, Object?>();
+  bool get canRecord =>
+      canPost &&
+      selected?['status'] == 'approved' &&
+      (policy == null || policy?['stage'] == 'ready');
+  bool get canDecide =>
+      canReview &&
+      !ownProposal &&
+      policyGateway != null &&
+      policy?['stage'] == 'head_office' &&
+      policy?['can_review'] == true;
   Map<String, Object?>? itemDetail;
   List<Map<String, Object?>> allocationTargets = [];
   String? targetCursor;
@@ -125,7 +167,8 @@ final class SupplierPaymentController extends ChangeNotifier
       '_currency': item['currency_code'],
       'source_amount': (item['amount'] as String).substring(1),
       'transaction_amount': '',
-      'posting_date': DateTime.now().toIso8601String().substring(0, 10),
+      'posting_date':
+          businessDate ?? DateTime.now().toIso8601String().substring(0, 10),
       'reason': '',
     };
     version = null;
@@ -419,6 +462,11 @@ final class SupplierPaymentController extends ChangeNotifier
       limit: 50,
       nextCursor: result.nextCursor,
     );
+    if (!more && selected != null) {
+      selected = page.items
+          .where((row) => row['id'] == selected!['id'])
+          .firstOrNull;
+    }
     accessDenied = false;
   });
   void select(Map<String, Object?> row) {
@@ -428,12 +476,29 @@ final class SupplierPaymentController extends ChangeNotifier
     }
   }
 
+  Future<void> openProposal(String id) => run(() async {
+    if (!online || accessDenied || policyGateway == null) return;
+    if (form != null || local != null) {
+      message = 'Finish the saved draft before opening the payment from your task list.';
+      return;
+    }
+    final target = await policyGateway!.proposalById(scope, id);
+    if (!currentServer) return;
+    selected = target;
+    showingPayments = false;
+    page = CursorPage(items: [?target], limit: 50);
+    message = target == null
+        ? 'This proposal is no longer available. Refresh to load current work.'
+        : null;
+  });
+
   Future<void> create() => run(() async {
     if (!canManage || form != null || local != null) return;
     form = {
       'id': const Uuid().v4(),
       '_mode': 'proposal',
-      'document_date': DateTime.now().toIso8601String().substring(0, 10),
+      'document_date':
+          businessDate ?? DateTime.now().toIso8601String().substring(0, 10),
       'lines': <Map<String, Object?>>[],
     };
     version = null;
@@ -619,7 +684,7 @@ final class SupplierPaymentController extends ChangeNotifier
       }
       if (!ExactDecimal.parse(proposedTotal, scale: 6).isPositive) {
         throw const FormatException(
-          'Bills less credits must leave a positive payment.',
+          'Bills less credits must leave a positive payment. For a full offset, allocate supplier credit instead.',
         );
       }
       final payload = <String, Object?>{
@@ -651,86 +716,134 @@ final class SupplierPaymentController extends ChangeNotifier
     }
     await send(pending);
   });
-  Future<void> action(String action, {String? reason, String? reference}) =>
-      run(() async {
-        if (!online ||
-            selected == null ||
-            form != null ||
-            local != null ||
-            showingPayments) {
-          return;
-        }
-        final status = selected!['status'];
-        if (action == 'post' ? !canPost || status != 'approved' : !canManage) {
-          return;
-        }
-        if (['approve', 'reject'].contains(action) &&
-            (!canApprove || ownProposal || status != 'pending_approval')) {
-          return;
-        }
-        if (action == 'submit' && status != 'draft') return;
-        if (['recall', 'reject', 'cancel'].contains(action) &&
-            (reason == null || reason.trim().isEmpty)) {
-          throw const FormatException('Enter the reason for this decision.');
-        }
-        if (action == 'post' &&
-            (reference == null || reference.trim().isEmpty)) {
-          throw const FormatException('Enter the recorded payment reference.');
-        }
-        if (![
-          'submit',
-          'approve',
-          'reject',
-          'recall',
-          'cancel',
-          'post',
-        ].contains(action)) {
-          throw const FormatException('Unknown payment action.');
-        }
-        form = {...selected!, '_mode': 'action'};
-        final documentId = selected!['id'];
-        version = selected!['version'] as int;
-        await drafts.save(scope, slot, form!, expectedVersion: version);
-        final payload = <String, Object?>{
-          'document_id': documentId,
-          if (action == 'post')
-            'reference': reference!.trim()
-          else if (action == 'approve' || action == 'reject')
-            'decision': action == 'approve' ? 'approved' : 'rejected'
-          else
-            'action': action,
-          'reason': ?reason,
-        };
-        final pending = await drafts.prepare(
-          scope,
-          slot,
-          verb: action == 'post' ? 'accept' : action,
-          payload: payload,
-          expectedVersion: version,
-        );
-        local = await drafts.load(scope, slot);
-        await send(pending);
-      });
+  Future<void> action(
+    String action, {
+    String? reason,
+    String? reference,
+  }) => run(() async {
+    if (!online ||
+        selected == null ||
+        form != null ||
+        local != null ||
+        showingPayments) {
+      return;
+    }
+    final status = selected!['status'];
+    final headOffice = action == 'hq_approve' || action == 'hq_reject';
+    final sent = action == 'sent';
+    if (sent &&
+        (!allowSentReference ||
+            policyGateway == null ||
+            status != 'approved' ||
+            !canPost ||
+            policy?['sent_reference'] != null)) {
+      return;
+    }
+    if (headOffice && !canDecide) return;
+    if (!headOffice && !sent && (action == 'post' ? !canRecord : !canManage)) {
+      return;
+    }
+    if (policy?['sent_reference'] != null &&
+        ['recall', 'cancel'].contains(action)) {
+      return;
+    }
+    if (policy?['stage'] == 'rate_required' &&
+        ['submit', 'approve'].contains(action)) {
+      return;
+    }
+    if (['approve', 'reject'].contains(action) &&
+        (!canApprove || ownProposal || status != 'pending_approval')) {
+      return;
+    }
+    if (action == 'submit' && status != 'draft') return;
+    if ((headOffice || ['recall', 'reject', 'cancel'].contains(action)) &&
+        (reason == null || reason.trim().isEmpty)) {
+      throw const FormatException('Enter the reason for this decision.');
+    }
+    if ((action == 'post' || sent) &&
+        (reference == null ||
+            reference.trim().isEmpty ||
+            reference.trim().length > 140)) {
+      throw const FormatException('Enter the recorded payment reference.');
+    }
+    if (action == 'post' &&
+        policy?['sent_reference'] != null &&
+        reference?.trim() != policy?['sent_reference']) {
+      throw const FormatException(
+        'Confirm the existing transfer reference. Do not send another payment.',
+      );
+    }
+    if (![
+      'submit',
+      'approve',
+      'reject',
+      'recall',
+      'cancel',
+      'post',
+      'sent',
+      'hq_approve',
+      'hq_reject',
+    ].contains(action)) {
+      throw const FormatException('Unknown payment action.');
+    }
+    form = {...selected!, '_mode': 'action'};
+    final documentId = selected!['id'];
+    version = selected!['version'] as int;
+    await drafts.save(scope, slot, form!, expectedVersion: version);
+    final payload = <String, Object?>{
+      'document_id': documentId,
+      if (headOffice || sent) ...{
+        'policy_action': sent ? 'sent' : action.substring(3),
+        'policy_version': policy?['version'] ?? 0,
+        'review_revision': policy?['revision'] ?? 0,
+        if (sent) 'reference': reference!.trim(),
+      } else if (action == 'post')
+        'reference': reference!.trim()
+      else if (action == 'approve' || action == 'reject')
+        'decision': action == 'approve' ? 'approved' : 'rejected'
+      else
+        'action': action,
+      'reason': ?reason,
+    };
+    final pending = await drafts.prepare(
+      scope,
+      slot,
+      verb: action == 'post' || sent
+          ? 'accept'
+          : headOffice
+          ? action.substring(3)
+          : action,
+      payload: payload,
+      expectedVersion: version,
+    );
+    local = await drafts.load(scope, slot);
+    await send(pending);
+  });
   Future<void> send(QuotationPendingCommand pending) async {
     if (!currentServer || accessDenied) return;
     late Map<String, Object?> result;
+    final policyAction = pending.envelope.payload['policy_action'];
     try {
-      result = switch (pending.verb) {
-        'save' => await gateway.saveProposal(pending.envelope),
-        'accept' => await gateway.postPayment(pending.envelope),
-        'expire' => await gateway.correctAllocation(
-          pending.envelope.payload.containsKey('allocation_id')
-              ? 'reverse'
-              : 'allocate',
-          pending.envelope,
-        ),
-        'submit' ||
-        'approve' ||
-        'reject' ||
-        'recall' ||
-        'cancel' => await gateway.transitionProposal(pending.envelope),
-        _ => throw const FormatException('Unknown saved payment command.'),
-      };
+      result = policyAction != null
+          ? await policyGateway!.paymentPolicyCommand(pending.envelope)
+          : switch (pending.verb) {
+              'save' => await gateway.saveProposal(pending.envelope),
+              'accept' => await gateway.postPayment(pending.envelope),
+              'expire' => await gateway.correctAllocation(
+                pending.envelope.payload.containsKey('allocation_id')
+                    ? 'reverse'
+                    : 'allocate',
+                pending.envelope,
+              ),
+              'submit' ||
+              'approve' ||
+              'reject' ||
+              'recall' ||
+              'cancel' => await gateway.transitionProposal(pending.envelope),
+              _ => throw const FormatException(
+                'Unknown saved payment command.',
+              ),
+            };
       await drafts.complete(scope, slot, pending.envelope.commandId);
     } on DomainError catch (e) {
       await drafts.recordFailure(
@@ -749,22 +862,37 @@ final class SupplierPaymentController extends ChangeNotifier
     eligible = [];
     message = 'Supplier payment action confirmed.';
     if (!currentServer) return;
-    selected = result;
+    selected = policyAction == null ? result : null;
     if (pending.verb == 'expire') {
       selected = null;
       itemDetail = null;
       statementReport = null;
     }
-    if (pending.verb == 'accept') showingPayments = true;
-    message = pending.verb == 'expire'
+    if (pending.verb == 'accept' && policyAction == null) {
+      showingPayments = true;
+    }
+    message = policyAction == 'sent'
+        ? 'Transfer reference saved. Do not send the money again.'
+        : policyAction != null
+        ? 'Head-office decision recorded.'
+        : pending.verb == 'expire'
         ? 'Allocation correction recorded. Reload the statement to see current balances.'
         : pending.verb == 'accept'
         ? 'Supplier payment recorded. Awaiting bank reconciliation.'
+        : (result['payment_policy'] as Map?)?['stage'] == 'head_office'
+        ? 'Local approval complete. Head-office approval is required.'
         : 'Payment proposal ${result['status']}.';
     final refreshEpoch = _epoch;
     try {
       final refreshed = await fetch();
-      if (currentServer) page = refreshed;
+      if (currentServer) {
+        page = refreshed;
+        if (policyAction != null) {
+          selected = page.items
+              .where((row) => row['id'] == result['id'])
+              .firstOrNull;
+        }
+      }
     } catch (failure) {
       confirmedReadFailure(
         failure,

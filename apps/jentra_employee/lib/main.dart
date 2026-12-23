@@ -23,6 +23,10 @@ import 'src/employee_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const config = EmployeeConfiguration.fromEnvironment();
+  final phoneEnrollment =
+      mobileEnrollmentCandidateEnabled &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android;
   final secureStore = config.isValid
       ? createEmployeeKeyValueStore(projectUrl: config.url)
       : NativeEmployeeKeyValueStore();
@@ -45,15 +49,19 @@ Future<void> main() async {
         publishableKey: config.publishableKey,
         authOptions: FlutterAuthClientOptions(
           authFlowType: AuthFlowType.pkce,
-          localStorage: authStorage,
+          // Each launch must verify this phone and the current request.
+          // A password session from another build must never open this gate.
+          localStorage: phoneEnrollment
+              ? const EmptyLocalStorage()
+              : authStorage,
           pkceAsyncStorage: EmployeePkceStorage(secureStore),
-          detectSessionInUri: true,
+          detectSessionInUri: !phoneEnrollment,
           detectSessionInUriPredicate: callbacks.allows,
         ),
       );
       gateway = SupabaseEmployeeGateway(
         Supabase.instance.client,
-        authStorage: authStorage,
+        authStorage: phoneEnrollment ? null : authStorage,
       );
       accountActions = EmployeeAccountActions(
         gateway: SupabaseEmployeeAccountGateway(
@@ -129,14 +137,12 @@ Future<void> main() async {
   }
   // Phone enrollment candidate: Android only, off unless the build opts in.
   EnrollmentController? enrollment;
-  if (mobileEnrollmentCandidateEnabled &&
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      gateway is SupabaseEmployeeGateway) {
+  if (phoneEnrollment && gateway is SupabaseEmployeeGateway) {
     final client = gateway.client;
     enrollment = EnrollmentController(
       app: EnrollmentApp.employee,
       api: HttpEnrollmentApi(
+        expectedApp: EnrollmentApp.employee,
         projectUrl: config.url,
         publishableKey: config.publishableKey,
       ),
@@ -186,8 +192,8 @@ Future<void> main() async {
       },
     ),
   );
-  if (gateway != null) unawaited(controller.start());
+  if (gateway != null && enrollment == null) unawaited(controller.start());
   if (enrollment != null) {
-    unawaited(enrollment.start(sessionActive: gateway?.actorId != null));
+    unawaited(enrollment.start());
   }
 }

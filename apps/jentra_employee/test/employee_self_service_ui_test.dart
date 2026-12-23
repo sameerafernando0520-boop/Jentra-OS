@@ -173,6 +173,47 @@ void leaveRangeUiTests() {
     return c;
   }
 
+  testWidgets(
+    'private draft preserves the whole range and needs an explicit policy',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final gateway = SelfGateway();
+      final c = controller(gateway);
+      await c.load(EmployeeService.leavePolicies);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: employeeTheme(Brightness.light),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: EmployeeLeaveRequestScreen(
+            controller: c,
+            draft: EmployeeLeaveDraft(
+              leaveType: 'Family leave',
+              reason: 'Family travel',
+              startDate: DateTime(2026, 10, 7),
+              endDate: DateTime(2026, 10, 11),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Not submitted to HR'), findsOneWidget);
+      expect(find.textContaining('Oct 7, 2026'), findsOneWidget);
+      expect(find.textContaining('Oct 11, 2026'), findsOneWidget);
+      expect(find.text('Family travel'), findsOneWidget);
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byType(DropdownButtonFormField<String>),
+            )
+            .initialValue,
+        isNull,
+      );
+      expect(gateway.sentRpc, isNull);
+    },
+  );
+
   testWidgets('several whole days are sent as one range command', (
     tester,
   ) async {

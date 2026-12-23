@@ -160,6 +160,63 @@ void main() {
     scope.branchId,
   ];
 
+  testWidgets('current assignments refresh only when the group grant changes', (
+    tester,
+  ) async {
+    final current = container.read(businessScopeProvider).requireValue;
+    var generation = 0;
+    var revision = 'initial';
+    final branchReads = <String?>[];
+    intercept = (request) async {
+      if (!request.url.path.endsWith('/workspace_access')) return null;
+      final params = jsonDecode(request.body) as Map;
+      branchReads.add(params['p_branch_id'] as String?);
+      return json({
+        'revision': revision,
+        'permissions': ['finance.view'],
+        'business_date': '2026-08-31',
+      });
+    };
+    final scoped = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        foundationGatewayProvider.overrideWithValue(
+          SupabaseFoundationGateway(client, useWorkspaceScope: true),
+        ),
+        businessScopeProvider.overrideWithBuild((ref, notifier) async {
+          generation++;
+          return current;
+        }),
+        authSessionRevisionProvider.overrideWith((ref) => Stream.value(1)),
+        activeTenantContextProvider.overrideWithValue(
+          current.toContext(_actorA),
+        ),
+      ],
+    );
+    try {
+      scoped.listen(businessScopeProvider, (_, _) {});
+      scoped.listen(businessCapabilitiesProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      expect(
+        scoped.read(businessCapabilitiesProvider).requireValue,
+        contains('finance.view'),
+      );
+      expect(branchReads, [current.branchId]);
+      expect(generation, 1);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(branchReads, [current.branchId, current.branchId]);
+      expect(generation, 1);
+      revision = 'another-branch-removed';
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(branchReads, List.filled(3, current.branchId));
+      expect(generation, 2);
+    } finally {
+      scoped.dispose();
+    }
+  });
+
   test(
     'membership refresh preserves the permitted tenant, entity and branch',
     () async {

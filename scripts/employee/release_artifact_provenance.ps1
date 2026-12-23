@@ -39,7 +39,8 @@ function Get-EmployeeReleaseSourceFiles {
     $required = @('pubspec.yaml','pubspec.lock','apps/jentra_employee/pubspec.yaml',
         '.dart_tool/package_config.json','scripts/employee/build_production_release.ps1',
         'scripts/employee/release_artifact_provenance.ps1','scripts/employee/release_configuration.ps1',
-        'scripts/android/assert_flutter_apk_abi.ps1')
+        'scripts/android/assert_flutter_apk_abi.ps1','scripts/android/pilot_features.ps1',
+        'tools/desktop-release/pilot_features.mjs')
     foreach ($relative in $required) {
         if (!(Test-Path -LiteralPath (Join-Path $root $relative) -PathType Leaf)) { throw 'Required release provenance input is unavailable.' }
         $relativeFiles.Add($relative)

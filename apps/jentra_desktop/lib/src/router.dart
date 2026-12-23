@@ -603,7 +603,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/procurement/payments',
-            builder: (context, state) => const SupplierPaymentScreen(),
+            builder: (context, state) => SupplierPaymentScreen(
+              proposalId: state.uri.queryParameters['proposal'],
+            ),
             onExit: (context, state) async =>
                 await ref.read(supplierPaymentControllerProvider)?.canLeave() ??
                 true,

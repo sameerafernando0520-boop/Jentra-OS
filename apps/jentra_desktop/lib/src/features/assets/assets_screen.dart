@@ -9,7 +9,7 @@ import 'assets_controller.dart';
 
 String assetActionLabel(String action, [String? kind]) => switch (action) {
   'location' => 'Create asset location',
-  'opening' => 'Prepare opening asset',
+  'opening' => 'Prepare asset',
   'propose' => switch (kind) {
     'book_revision' => 'Revise future book',
     'transfer' => 'Transfer placement',
@@ -135,7 +135,7 @@ class _ProposalReview extends StatelessWidget {
           ),
         if (p.kind == 'capitalize') ...[
           Text(
-            'Opening ${detail.opening.reference} · ${detail.opening.cost.toDecimalString()} ${detail.asset.currency}',
+            'Source ${detail.opening.reference} · ${detail.opening.cost.toDecimalString()} ${detail.asset.currency}',
           ),
           for (final row in detail.opening.components)
             Text('${row['code']} · ${row['name']} · ${row['amount']}'),
@@ -276,11 +276,11 @@ class AssetsWorkspace extends StatelessWidget {
             ],
           ),
         ]),
-      _AssetSection('Opening evidence', [
+      _AssetSection('Acquisition evidence', [
         Text(d.opening.reference),
         Text(d.opening.reason),
         Text(
-          'Opening cost ${d.opening.cost.toDecimalString()} · accumulated ${d.opening.accumulated.toDecimalString()} ${a.currency}',
+          'Acquisition cost ${d.opening.cost.toDecimalString()} · accumulated ${d.opening.accumulated.toDecimalString()} ${a.currency}',
         ),
         for (final row in d.opening.components)
           ListTile(
@@ -422,8 +422,16 @@ class AssetsWorkspace extends StatelessWidget {
             ),
           _AssetSection('Source availability', [
             const Text(
-              'Governed opening evidence requires independent approval. Procurement, stock and equipment capitalization sources are unavailable in this development version.',
+              'Each acquisition requires independent approval. Equipment links do not create new value.',
             ),
+            if (c.providers?.procurement == true || c.providers?.stock == true)
+              const Text(
+                'Only intact, unreserved, untracked stock with an exact source cost can be capitalized.',
+              )
+            else
+              const Text(
+                'Only governed opening evidence is available with your current access.',
+              ),
           ]),
           if (c.recovery.isNotEmpty ||
               c.recoveryCursors.values.any((v) => v != null))
@@ -572,7 +580,34 @@ class _AssetsEditorState extends State<AssetsEditor> {
                             : null,
                       ),
                     );
-                    if (!mounted || chosen == null || c.locked) return;
+                    if (!mounted || chosen == null || c.locked || !c.current) {
+                      return;
+                    }
+                    if (AssetPicker.inventoryKinds.contains(kind)) {
+                      final replace = await showDialog<bool>(
+                        context: context,
+                        builder: (dialog) => AlertDialog(
+                          title: const Text('Use this stock line?'),
+                          content: Text(
+                            '${chosen.name}\n${chosen.cost} ${c.providers?.currency} · ${chosen.received?.value}\n\nThis replaces the source, cost components, accumulated depreciation and offset account. Stock moves only when the approved asset is posted.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialog, false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(dialog, true),
+                              child: const Text('Use line'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (mounted && replace == true) {
+                        c.chooseInventoryLine(chosen);
+                      }
+                      return;
+                    }
                     c.labels[chosen.id] = '${chosen.code} · ${chosen.name}';
                     if (book) {
                       c.updateBook(key, chosen.id);
@@ -581,7 +616,7 @@ class _AssetsEditorState extends State<AssetsEditor> {
                     }
                   },
             child: Text(
-              value == null
+              value == null || AssetPicker.inventoryKinds.contains(kind)
                   ? 'Choose $label'
                   : c.labels[value] ?? '$label selected · inspect choices',
             ),
@@ -710,19 +745,38 @@ class _AssetsEditorState extends State<AssetsEditor> {
         _field('name', 'Name'),
       ],
       if (action == 'opening') ...[
-        _field(
-          'source_reference',
-          'Unique opening evidence reference (uppercase)',
-        ),
+        if (c.providers?.procurement == true)
+          _picker('inventory_line_id', 'purchase receipt', 'purchase_sources'),
+        if (c.providers?.stock == true)
+          _picker('inventory_line_id', 'stock opening', 'stock_sources'),
+        if (f['inventory_line_id'] == null)
+          _field(
+            'source_reference',
+            'Unique opening evidence reference (uppercase)',
+          )
+        else ...[
+          Text(
+            '${assetMap((f['cost_components'] as List).single)['name']}\nCost ${f['cost']} ${f['currency_code']}',
+          ),
+          const Text(
+            'Posting transfers this entire line from inventory to fixed assets.',
+          ),
+          TextButton(
+            onPressed: c.locked ? null : c.clearInventoryLine,
+            child: const Text('Use manual opening evidence'),
+          ),
+        ],
         _field('ownership', 'Ownership'),
         _field('in_service', 'In-service date (YYYY-MM-DD)'),
         Text('Entity currency ${f['currency_code']}'),
         const SizedBox(height: 12),
         _picker('location_id', 'asset location', 'locations'),
         _picker('custodian_id', 'custodian', 'custodians', nullable: true),
-        ..._components(),
-        const SizedBox(height: 16),
-        _field('opening_accumulated', 'Opening accumulated depreciation'),
+        if (f['inventory_line_id'] == null) ...[
+          ..._components(),
+          const SizedBox(height: 16),
+          _field('opening_accumulated', 'Opening accumulated depreciation'),
+        ],
         _picker('cost_account_id', 'asset cost account', 'asset'),
         _picker(
           'accumulated_account_id',
@@ -730,7 +784,8 @@ class _AssetsEditorState extends State<AssetsEditor> {
           'asset',
         ),
         _picker('impairment_account_id', 'impairment reserve account', 'asset'),
-        _picker('offset_account_id', 'opening equity account', 'equity'),
+        if (f['inventory_line_id'] == null)
+          _picker('offset_account_id', 'opening equity account', 'equity'),
       ],
       if (f.containsKey('posting_date'))
         _field('posting_date', 'Posting date (YYYY-MM-DD)'),
@@ -1072,7 +1127,11 @@ class _AssetPickerDialogState extends State<_AssetPickerDialog> {
                           ))
                             ListTile(
                               title: Text('${row.code} · ${row.name}'),
-                              subtitle: row.currency == null
+                              subtitle: row.cost != null
+                                  ? Text(
+                                      '${row.cost} ${widget.controller.providers?.currency} · ${row.received?.value}',
+                                    )
+                                  : row.currency == null
                                   ? null
                                   : Text(
                                       '${row.currency} · account version ${row.version}',

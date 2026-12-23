@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_domain.dart';
 import 'package:jentra_platform/jentra_platform.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'features/tenant/workspace_creation.dart';
 
@@ -673,13 +675,74 @@ final activeTenantContextProvider = Provider<TenantContext?>((ref) {
   return scope.toContext(actorId);
 });
 
+final companyBusinessDateProvider = FutureProvider.autoDispose<String?>((
+  ref,
+) async {
+  final gateway = ref.watch(foundationGatewayProvider);
+  final scope = ref.watch(activeTenantContextProvider);
+  if (gateway == null || !gateway.useWorkspaceScope || scope == null) {
+    return null;
+  }
+  final timer = Timer(const Duration(minutes: 1), () => ref.invalidateSelf());
+  ref.onDispose(timer.cancel);
+  await ref.watch(authSessionRevisionProvider.future);
+  return (await gateway.workspaceAccess(
+    scope.tenantId,
+    scope.legalEntityId,
+    scope.branchId,
+  )).businessDate;
+});
+
 final businessCapabilitiesProvider = FutureProvider<Set<String>>((ref) async {
   final context = ref.watch(activeTenantContextProvider);
   if (context == null) return const {};
   final gateway = ref.watch(foundationGatewayProvider);
   if (gateway != null) {
     await ref.watch(authSessionRevisionProvider.future);
-    return gateway.getCapabilities(context.tenantId);
+    final initial = await gateway.workspaceAccess(
+      context.tenantId,
+      context.legalEntityId,
+      context.branchId,
+    );
+    if (gateway.useWorkspaceScope && ref.mounted) {
+      // Avoid rebuilding active editors on an unchanged session. Re-read
+      // assignments outside this branch too, including after a mobile handoff.
+      var checking = false;
+      Future<void> verify() async {
+        if (checking || !ref.mounted) return;
+        checking = true;
+        try {
+          final next = await gateway.workspaceAccess(
+            context.tenantId,
+            context.legalEntityId,
+            context.branchId,
+          );
+          if (!ref.mounted) return;
+          if (next.revision != initial.revision ||
+              !setEquals(next.permissions, initial.permissions)) {
+            ref.invalidate(businessScopeProvider);
+          }
+        } on PostgrestException catch (error) {
+          if (!ref.mounted) return;
+          if (error.code == '42501') {
+            ref.invalidate(tenantListProvider);
+          } else {
+            ref.invalidateSelf();
+          }
+        } on Object {
+          if (ref.mounted) ref.invalidateSelf();
+        } finally {
+          checking = false;
+        }
+      }
+
+      final timer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => unawaited(verify()),
+      );
+      ref.onDispose(timer.cancel);
+    }
+    return initial.permissions;
   }
   return {
     // Preview navigation only; the quotation controller still requires a backend.

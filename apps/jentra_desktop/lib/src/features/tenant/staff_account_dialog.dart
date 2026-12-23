@@ -36,6 +36,7 @@ class _StaffAccountDialogState extends ConsumerState<StaffAccountDialog>
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   final _roles = <String>{};
+  bool _allCompanies = false;
   String _requestId = const Uuid().v4();
   bool _busy = false,
       _submitted = false,
@@ -136,6 +137,12 @@ class _StaffAccountDialogState extends ConsumerState<StaffAccountDialog>
     if (_roles.isEmpty) {
       setState(
         () => _error = 'Select at least one role for the assigned sections.',
+      );
+      return;
+    }
+    if (!_submitted && !_allCompanies) {
+      setState(
+        () => _error = 'Confirm group-wide access or use Invite staff for a narrower scope.',
       );
       return;
     }
@@ -364,12 +371,29 @@ class _StaffAccountDialogState extends ConsumerState<StaffAccountDialog>
                       onChanged: !editable
                           ? null
                           : (selected) => setState(() {
+                              _allCompanies = false;
                               if (selected == true) {
                                 _roles.add(role.id);
                               } else {
                                 _roles.remove(role.id);
                               }
                             }),
+                    ),
+                  if (!_submitted)
+                    CheckboxListTile(
+                      key: const ValueKey('staff-confirm-group'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Grant these roles across all companies and branches',
+                      ),
+                      subtitle: const Text(
+                        'Use Invite staff to limit access to a company or branch.',
+                      ),
+                      value: _allCompanies,
+                      onChanged: !editable || _roles.isEmpty
+                          ? null
+                          : (value) =>
+                                setState(() => _allCompanies = value == true),
                     ),
                   if (choices
                       .where((role) => role.data['code'] != 'tenant_owner')

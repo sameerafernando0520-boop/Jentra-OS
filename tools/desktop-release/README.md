@@ -23,6 +23,12 @@ Packaging uses the recorded snapshot's installer sources. It also includes the a
 
 Output is under `build/desktop-release/`. Keep `delivery.json`, `source-manifest.json`, build logs, Setup.exe and ZIP together when handing over a release. The source snapshot uses a short sibling `build/b......` directory to limit Windows path lengths.
 
+## Group pilot features
+
+Follow the [group rehearsal](../../docs/release/pilot/group-rehearsal.md) to compare the approved project with its installed backend. Supply `-BackendHistory <path>` to `build.ps1` and enable only the reviewed features. `-EnableOrganizationControl` covers delegated locations, group reporting, phone review and supplier payment controls. `-EnableFieldSales`, `-EnableOrderConfirmation` and `-EnableDeliveryConfirmation` depend on one another in that order. The development setting for organization controls also requires a matching history file.
+
+Check `identity.buildFeatures` and `identity.requiredBackend` in the prepared source manifest. The installer carries both lists in `release-manifest.json`. The history file is a local input and provides no proof of a live installation. Keep the release channel, approved production reference and signing checks in place.
+
 ## Install and update
 
 Double-click Setup.exe, or extract the ZIP and run `Install.cmd`. Setup runs per user, needs no administrator and creates a Start menu shortcut and Windows app registration. Runtime files install side by side under:

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_domain.dart';
+import 'package:jentra_platform/jentra_platform.dart'
+    show organizationControlCandidateEnabled;
 
 import '../../app_providers.dart';
 import '../operations/operational_controller.dart';
@@ -441,6 +443,11 @@ const _workflows = [
       'finance.payments.post',
       'finance.payments.allocate',
       'finance.payments.reverse',
+      if (organizationControlCandidateEnabled) ...[
+        'finance.payments.review',
+        'finance.payments.policy',
+        'finance.payments.limit',
+      ],
     ],
   ),
   _FinanceWorkflow(

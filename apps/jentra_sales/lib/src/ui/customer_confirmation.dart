@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../confirmation_controller.dart';
+import '../sales_language.dart';
 import 'components.dart';
 
 class CustomerConfirmationApp extends StatelessWidget {
   const CustomerConfirmationApp(this.controller, {super.key});
   final ConfirmationController controller;
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => SalesLocalizedApp(
     title: 'Jentra · Order response',
-    debugShowCheckedModeBanner: false,
+    darkTheme: salesTheme(Brightness.dark),
     theme: salesTheme(Brightness.light),
     home: CustomerConfirmationPage(controller),
   );
@@ -73,7 +74,10 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
     builder: (context, _) {
       final c = widget.controller;
       return Scaffold(
-        appBar: AppBar(title: const Text('Jentra · Order response')),
+        appBar: AppBar(
+          actions: const [SalesLanguageMenu()],
+          title: Text(context.sales('Jentra · Order response')),
+        ),
         body: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -87,7 +91,7 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      c.error!,
+                      context.sales(c.error!),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -96,27 +100,31 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
                 ...switch (c.stage) {
                   ConfirmationStage.start => [
                     Text(
-                      'Verify your email',
+                      context.sales('Verify your email'),
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Request a separate code at the email address authorized by the company. Opening this link does not accept an order.',
+                    Text(
+                      context.sales(
+                        'Request a separate code at the email address authorized by the company. Opening this link does not accept an order.',
+                      ),
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: c.busy ? null : c.requestCode,
-                      child: const Text('Send email code'),
+                      child: Text(context.sales('Send email code')),
                     ),
                   ],
                   ConfirmationStage.code => [
                     Text(
-                      'Check your email',
+                      context.sales('Check your email'),
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Enter the six-digit code sent separately to the authorized email address. If it does not arrive, contact the company.',
+                    Text(
+                      context.sales(
+                        'Enter the six-digit code sent separately to the authorized email address. If it does not arrive, contact the company.',
+                      ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -130,8 +138,8 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
                       autofillHints: const [AutofillHints.oneTimeCode],
                       enableSuggestions: false,
                       autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Email verification code',
+                      decoration: InputDecoration(
+                        labelText: context.sales('Email verification code'),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -143,36 +151,46 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
                               _code.clear();
                               await c.verify(code);
                             },
-                      child: const Text('Verify email code'),
+                      child: Text(context.sales('Verify email code')),
                     ),
                   ],
                   ConfirmationStage.review => _review(c),
                   ConfirmationStage.complete => [
                     Text(
                       c.recordedResponse == 'already recorded'
-                          ? 'Response already recorded'
-                          : 'Response recorded',
+                          ? context.sales('Response already recorded')
+                          : context.sales('Response recorded'),
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 16),
                     Text(switch (c.recordedResponse) {
-                      'accepted' => 'You accepted the reviewed terms.',
-                      'rejected' => 'You rejected the reviewed terms.',
-                      _ => 'A response has already been recorded for this request. Contact the company to confirm the details.',
+                      'accepted' => context.sales(
+                        'You accepted the reviewed terms.',
+                      ),
+                      'rejected' => context.sales(
+                        'You rejected the reviewed terms.',
+                      ),
+                      _ => context.sales(
+                        'A response has already been recorded for this request. Contact the company to confirm the details.',
+                      ),
                     }),
                     const SizedBox(height: 16),
-                    const Text(
-                      'The company will follow up about your order. Delivery acknowledgement remains separate.',
+                    Text(
+                      context.sales(
+                        'The company will follow up about your order. Delivery acknowledgement remains separate.',
+                      ),
                     ),
                   ],
                   ConfirmationStage.unavailable => [
                     Text(
-                      'Response unavailable',
+                      context.sales('Response unavailable'),
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'This link cannot be used here. It may have expired, changed, or be awaiting the company’s email service. Contact the company for a current request.',
+                    Text(
+                      context.sales(
+                        'This link cannot be used here. It may have expired, changed, or be awaiting the company’s email service. Contact the company for a current request.',
+                      ),
                     ),
                   ],
                 },
@@ -189,19 +207,23 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
     final address = _addressLines(terms['ship_to']).join('\n');
     return [
       Text(
-        'Review the order terms',
+        context.sales('Review the order terms'),
         style: Theme.of(context).textTheme.headlineMedium,
       ),
       const SizedBox(height: 16),
       Text('${offer['company']} · ${offer['customer']}'),
       if ((offer['reference'] as String? ?? '').isNotEmpty)
-        Text('Reference: ${offer['reference']}'),
-      Text('Ship to: $address'),
-      Text('Requested delivery: ${terms['requested_date']}'),
-      Text('Payment terms: ${terms['payment_terms_days']} days'),
-      Text('Delivery terms: ${terms['delivery_terms']}'),
-      Text('Offer valid until: ${offer['valid_until']}'),
-      Text('Order discount: ${offer['discount_percent']}%'),
+        Text('${context.sales('Reference')}: ${offer['reference']}'),
+      Text('${context.sales('Ship to')}: $address'),
+      Text(
+        '${context.sales('Requested delivery')}: ${terms['requested_date']}',
+      ),
+      Text(
+        '${context.sales('Payment terms')}: ${terms['payment_terms_days']} ${context.sales('days')}',
+      ),
+      Text('${context.sales('Delivery terms')}: ${terms['delivery_terms']}'),
+      Text('${context.sales('Offer valid until')}: ${offer['valid_until']}'),
+      Text('${context.sales('Order discount')}: ${offer['discount_percent']}%'),
       const SizedBox(height: 16),
       for (final line in offer['lines'] as List)
         Card(
@@ -219,39 +241,47 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
                 ),
                 if (line['line_discount_amount'] != null)
                   Text(
-                    'Line discount: $currency ${line['line_discount_amount']}',
+                    '${context.sales('Line discount')}: $currency ${line['line_discount_amount']}',
                   ),
                 if (line['header_discount_amount'] != null)
                   Text(
-                    'Allocated order discount: $currency ${line['header_discount_amount']}',
+                    '${context.sales('Allocated order discount')}: $currency ${line['header_discount_amount']}',
                   ),
-                Text('Tax: $currency ${line['tax_amount']}'),
-                Text('Line total: $currency ${line['line_total']}'),
                 Text(
-                  '${line['tax_name'] ?? 'Tax'}: ${line['tax_rate']}% · ${line['tax_inclusive'] == true ? 'included in unit price' : 'added to taxable amount'}',
+                  '${context.sales('Tax')}: $currency ${line['tax_amount']}',
+                ),
+                Text(
+                  '${context.sales('Line total')}: $currency ${line['line_total']}',
+                ),
+                Text(
+                  '${line['tax_name'] ?? context.sales('Tax')}: ${line['tax_rate']}% · ${line['tax_inclusive'] == true ? context.sales('included in unit price') : context.sales('added to taxable amount')}',
                 ),
               ],
             ),
           ),
         ),
-      for (final entry in const {
-        'subtotal': 'Subtotal',
-        'discount_total': 'Discount',
-        'tax_total': 'Tax',
-        'grand_total': 'Total',
+      for (final entry in {
+        'subtotal': context.sales('Subtotal'),
+        'discount_total': context.sales('Discount'),
+        'tax_total': context.sales('Tax'),
+        'grand_total': context.sales('Total'),
       }.entries)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text('${entry.value}: $currency ${totals[entry.key]}'),
         ),
       const SizedBox(height: 16),
-      const Text(
-        'Respond only if your company has authorized you to do so. This email check confirms access to the authorized address.',
+      Text(
+        context.sales(
+          'Respond only if your company has authorized you to do so. This email check confirms access to the authorized address.',
+        ),
       ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         value: _authorized,
-        title: Text('I am authorized to respond for ${offer['customer']}'),
+        title: Text(
+          '${context.sales('I am authorized to respond for')} ${offer['customer']}',
+        ),
         onChanged: c.busy || c.hasPending
             ? null
             : (value) => setState(() => _authorized = value ?? false),
@@ -262,15 +292,15 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
         maxLength: 500,
         minLines: 2,
         maxLines: 4,
-        decoration: const InputDecoration(
-          labelText: 'Response note (optional)',
+        decoration: InputDecoration(
+          labelText: context.sales('Response note (optional)'),
         ),
       ),
       const SizedBox(height: 16),
       if (c.hasPending)
         FilledButton(
           onPressed: c.busy ? null : c.retryOriginal,
-          child: const Text('Retry original response'),
+          child: Text(context.sales('Retry original response')),
         )
       else
         Wrap(
@@ -281,13 +311,13 @@ class _CustomerConfirmationPageState extends State<CustomerConfirmationPage>
               onPressed: !_authorized || c.busy
                   ? null
                   : () => c.respond('accept', _reason.text, _authorized),
-              child: const Text('Accept these terms'),
+              child: Text(context.sales('Accept these terms')),
             ),
             OutlinedButton(
               onPressed: !_authorized || c.busy
                   ? null
                   : () => c.respond('reject', _reason.text, _authorized),
-              child: const Text('Reject these terms'),
+              child: Text(context.sales('Reject these terms')),
             ),
           ],
         ),

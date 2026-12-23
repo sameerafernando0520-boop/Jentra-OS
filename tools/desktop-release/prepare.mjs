@@ -4,11 +4,15 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isReleaseBuildPath } from './source_boundaries.mjs';
+import { resolveFeatures } from './pilot_features.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const arguments_ = process.argv.slice(2);
-const financeOpeningImport = arguments_.at(-1) === '--finance-opening-import';
-if (financeOpeningImport) arguments_.pop();
+const firstOption = arguments_.findIndex((arg,i) => i >= 6 && arg.startsWith('--'));
+const options = firstOption < 0 ? [] : arguments_.splice(firstOption);
+const history = options.filter(flag => flag.startsWith('--backend-history='));
+if (new Set(options).size !== options.length || history.length > 1) throw Error('RELEASE_ARGUMENTS_INVALID');
+const financeOpeningImport = options.includes('--finance-opening-import');
 const [snapshotArgument, outputArgument, configArgument, channel, version, buildNumber, approvedProductionRef = ''] = arguments_;
 if (arguments_.length < 6 || arguments_.length > 7 || approvedProductionRef.startsWith('--') ||
     !snapshotArgument || !outputArgument || !configArgument || !['development', 'production'].includes(channel) ||
@@ -43,6 +47,14 @@ if (!key.startsWith('sb_publishable_')) {
   if (claims.role !== 'anon' || claims.ref !== projectRef) throw Error('PUBLIC_CONFIG_PUBLIC_KEY_REQUIRED');
 }
 if (channel === 'production' && (!approvedProductionRef || approvedProductionRef !== projectRef)) throw Error('EXPLICIT_APPROVED_PRODUCTION_REFERENCE_REQUIRED');
+const requested = options.filter(flag => flag !== '--finance-opening-import' && !history.includes(flag));
+// Keep accepting the development setting, but apply the same compatibility
+// checks and manifest requirements as the explicit build switch.
+if (config.JENTRA_ORGANIZATION_CONTROL_CANDIDATE === 'true' && !requested.includes('--organization-control')) {
+  requested.push('--organization-control');
+}
+const pilot = await resolveFeatures('desktop', projectRef, requested,
+  history[0]?.slice('--backend-history='.length));
 
 const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -86,7 +98,7 @@ for (const file of inputs) {
 }
 // Bind compile-time features to the source identity, so enabled and disabled
 // bundles cannot share an installer release ID for otherwise identical input.
-const buildFeatures = { FINANCE_OPENING_IMPORT_ENABLED: financeOpeningImport };
+const buildFeatures = { FINANCE_OPENING_IMPORT_ENABLED: financeOpeningImport, ...pilot.defines };
 const featureBytes = Buffer.from(JSON.stringify(buildFeatures) + '\n');
 await writeFile(path.join(snapshot, 'build-features.json'), featureBytes);
 buildFiles.push({ path: 'build-features.json', bytes: featureBytes.length, sha256: sha256(featureBytes) });
@@ -94,7 +106,7 @@ buildFiles.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 const sourceSha256 = sha256(Buffer.from(buildFiles.map(file => `${file.path}:${file.sha256}\n`).join('')));
 const revision = git(['rev-parse', 'HEAD']).trim();
 const preparedAtUtc = new Date().toISOString();
-const identity = { version: `${version}+${buildNumber}`, versionName: version, buildNumber: Number(buildNumber), revision, buildFeatures,
+const identity = { version: `${version}+${buildNumber}`, versionName: version, buildNumber: Number(buildNumber), revision, buildFeatures, requiredBackend: pilot.required,
   sourceSha256, preparedAtUtc, channel, projectRef, sourceDirty: git(['status', '--porcelain', '--untracked-files=normal', '--', 'apps/jentra_desktop/lib', 'apps/jentra_desktop/windows', 'apps/jentra_desktop/pubspec.yaml', 'packages/jentra_domain/lib', 'packages/jentra_platform/lib', 'packages/jentra_design_system/lib', 'tools/desktop-release']).trim().length > 0,
   releaseId: `${version}-${buildNumber}-${channel}-${sourceSha256.slice(0, 12)}`, applicationProductName: channel === 'development' ? 'Jentra OS Development' : 'Jentra OS' };
 const defines = { ...config, ...buildFeatures, SUPABASE_PROJECT_REF: projectRef,

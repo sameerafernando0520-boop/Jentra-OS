@@ -43,14 +43,19 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
   }
 
   Future<void> _request() async {
-    await Navigator.of(context).push<void>(
+    final draft = widget.employee.leaveDraft;
+    final sent = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => EmployeeLeaveRequestScreen(
-          controller: c,
-          draft: widget.employee.leaveDraft,
-        ),
+        builder: (_) => EmployeeLeaveRequestScreen(controller: c, draft: draft),
       ),
     );
+    if (!mounted) return;
+    // Retain the exact draft after cancellation, failure or a lost response.
+    if (sent == true &&
+        draft != null &&
+        identical(widget.employee.leaveDraft, draft)) {
+      await widget.employee.discardLeaveDraft();
+    }
     if (mounted) await _reload();
   }
 
@@ -121,6 +126,8 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
         children: [
           EmployeeHeading(s('leaveHistory'), large: true),
           Text(s('leaveApprovalCopy')),
+          if (widget.employee.leaveDraft != null)
+            EmployeeMessage(title: s('notSubmitted'), message: s('leaveCopy')),
           EmployeeServiceFeedback(controller: c),
           FilledButton.icon(
             key: const Key('employee-submit-leave'),
@@ -261,9 +268,9 @@ class _EmployeeLeaveRequestScreenState
   String? _policyId;
   EmployeeFailure? _error;
   bool _balanceBusy = false;
-  bool _range = false;
+  late bool _range = widget.draft != null;
   late DateTime _firstDay = DateTime(_start.year, _start.month, _start.day);
-  late DateTime _lastDay = _firstDay;
+  late DateTime _lastDay = widget.draft?.endDate ?? _firstDay;
   EmployeeSelfServiceController get c => widget.controller;
   DateTime _initialStart() {
     final now = employeeWorkplaceTime(
@@ -286,7 +293,7 @@ class _EmployeeLeaveRequestScreenState
   @override
   void initState() {
     super.initState();
-    _policyId = policies.firstOrNull?.id;
+    _policyId = widget.draft == null ? policies.firstOrNull?.id : null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _balance();
     });
@@ -370,7 +377,7 @@ class _EmployeeLeaveRequestScreenState
           'reason': _reason.text.trim(),
         },
       });
-      if (mounted && sent) Navigator.of(context).pop();
+      if (mounted && sent) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (mounted) setState(() => _error = employeeFailure(error));
     } finally {
@@ -419,7 +426,7 @@ class _EmployeeLeaveRequestScreenState
           'reason': _reason.text.trim(),
         },
       });
-      if (mounted && sent) Navigator.of(context).pop();
+      if (mounted && sent) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (mounted) setState(() => _error = employeeFailure(error));
     } finally {
@@ -439,6 +446,11 @@ class _EmployeeLeaveRequestScreenState
         body: EmployeePageBody(
           children: [
             Text(s('leaveApprovalCopy')),
+            if (widget.draft != null)
+              EmployeeMessage(
+                title: s('notSubmitted'),
+                message: s('leaveCopy'),
+              ),
             EmployeeServiceFeedback(controller: c),
             if (_error != null)
               EmployeeMessage(

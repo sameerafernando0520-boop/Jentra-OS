@@ -1,4 +1,6 @@
 import 'package:jentra_domain/jentra_stock_opening.dart';
+import 'package:jentra_platform/jentra_platform.dart'
+    show organizationControlCandidateEnabled;
 import 'package:flutter/material.dart';
 
 final class JentraDestination {
@@ -291,6 +293,11 @@ List<JentraDestination> visibleJentraDestinations(Set<String>? capabilities) {
         'finance.payments.post',
         'finance.payments.allocate',
         'finance.payments.reverse',
+        if (organizationControlCandidateEnabled) ...{
+          'finance.payments.review',
+          'finance.payments.policy',
+          'finance.payments.limit',
+        },
         'inventory.catalog.manage',
       }.any(capabilities.contains);
   final canOpenFinance =
@@ -307,6 +314,11 @@ List<JentraDestination> visibleJentraDestinations(Set<String>? capabilities) {
         'finance.payments.post',
         'finance.payments.allocate',
         'finance.payments.reverse',
+        if (organizationControlCandidateEnabled) ...{
+          'finance.payments.review',
+          'finance.payments.policy',
+          'finance.payments.limit',
+        },
         'procurement.bills.view',
         'procurement.bills.manage',
         'procurement.bills.post',

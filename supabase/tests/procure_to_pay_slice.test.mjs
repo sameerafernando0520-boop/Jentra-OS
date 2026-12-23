@@ -12,6 +12,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { allowLegacySelfServiceFixtures, applySqlFiles, openIsolatedDatabase, pendingInstall } from "./isolated_database.mjs";
+import { exercisePaymentPolicy } from "./supplier_payment_policy.assertions.mjs";
+import { exerciseAssetSource } from "./asset_sources.assertions.mjs";
 
 const states = ["draft", "submitted", "approved", "rejected", "posted", "settled", "fulfilled", "closed", "cancelled", "reversed"];
 const approvalFlow = extra => ({
@@ -54,7 +56,8 @@ test("Phase 5 procure-to-pay and inventory slice on the installed state", async 
   const actAs = async (user, session) => {
     await db.exec("reset role");
     await db.query("select set_config('request.jwt.claims',$1,true)",
-      [JSON.stringify({ sub: user, role: "authenticated", aal: "aal2", session_id: session })]);
+      [JSON.stringify({ sub: user, role: "authenticated", aal: "aal2", session_id: session,
+        amr: [{method:"totp",timestamp:Math.floor(Date.now()/1000)}] })]);
     await db.exec("set local role authenticated");
   };
   const refuses = async (label, code, work) => {
@@ -107,10 +110,7 @@ test("Phase 5 procure-to-pay and inventory slice on the installed state", async 
       ({ tenant_id: tenant, legal_entity_id: entity, branch_id: branch } = await value(`select api.bootstrap_tenant('Slice Supply',
         'slice-supply','Slice Supply Company','SSC','Head Office','HQ','Asia/Colombo','LKR',$1)`, [randomUUID()]));
       await system();
-      // The Colombo business date runs up to 5h30 ahead of UTC. Receipt allocation
-      // and supplier payments still refuse dates after the UTC date (owner decision in
-      // the Phase 5 plan), so date the slice on the earlier of the two.
-      today = await value("select least(core.legal_entity_business_date($1,$2),(clock_timestamp() at time zone 'UTC')::date)::text", [tenant, entity]);
+      today = await value("select core.legal_entity_business_date($1,$2)::text", [tenant, entity]);
       const by = ids.buyer;
       await db.query("insert into core.memberships(id,tenant_id,user_id,status) values($1,$2,$3,'active')",
         [ids.approverMembership, tenant, ids.approver]);
@@ -223,6 +223,11 @@ test("Phase 5 procure-to-pay and inventory slice on the installed state", async 
       assert.deepEqual(await journalFor(ids.receipt), { "SLICE-GRNI": [0, 350], "SLICE-INVENTORY": [350, 0] });
     });
 
+    await step("assets: capitalize an intact purchase receipt, reconcile and reverse the exact movement", async () => {
+      await exerciseAssetSource({ db, value, buyer, approver, system, rpc, stock, refuses, tenant, entity,
+        branch, ids, today, account, journalFor });
+    });
+
     await step("supplier bill: matched to the receipt, one payable, cannot post twice", async () => {
       await buyer();
       const billLine = (line_id, receipt_line_id, quantity, unit_price) => ({ line_id, receipt_line_id, quantity, unit_price,
@@ -239,6 +244,9 @@ test("Phase 5 procure-to-pay and inventory slice on the installed state", async 
       assert.deepEqual(await journalFor(ids.bill), { "SLICE-GRNI": [350, 0], "SLICE-PAYABLE": [0, 350] });
       assert.deepEqual(await stock(ids.plain, ids.main), { quantity: "6.000000", value: "300.000000" }, "the bill does not add stock value");
     });
+
+    await step("payment limits: net credits, dated FX, retroactive holds, independent review and transfer recovery", () =>
+      exercisePaymentPolicy({ db, value, tenant, entity, branch, ids, today, actAs, buyer, approver, system, rpc, refuses, journalCount }));
 
     await step("payment: proposed, refused to its author, approved by another user, posted once", async () => {
       await buyer();
@@ -311,8 +319,7 @@ test("Phase 5 procure-to-pay and inventory slice on the installed state", async 
 
     await step("count: a shortage is approved by another user and posted once", async () => {
       await buyer();
-      const countDate = await value("select (current_timestamp at time zone 'UTC')::date::text");
-      const draft = await rpc("upsert_stock_count", { id: ids.count, warehouse_id: ids.main, document_date: countDate,
+      const draft = await rpc("upsert_stock_count", { id: ids.count, warehouse_id: ids.main, document_date: today,
         reason: "Cycle count", offset_account_id: account.count_variance,
         lines: [{ line_id: randomUUID(), product_id: ids.plain, counted_quantity: "2", empty_unit_cost: "0" }] });
       const submitted = await rpc("transition_stock_count", { document_id: ids.count, action: "submit", reason: "Counted" }, draft.entity.version);

@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:jentra_domain/jentra_field_sales.dart';
 
 import '../field_sales_controller.dart';
+import '../sales_language.dart';
 import 'components.dart';
 
 final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
-String? _validDate(String? value) {
+String? _validDate(BuildContext context, String? value) {
   final text = (value ?? '').trim();
   if (text.isEmpty) return null;
   final parsed = DateTime.tryParse(text);
-  return !_datePattern.hasMatch(text) || parsed == null
-      ? 'Use a date such as 2026-11-20, or leave it empty.'
+  return !_datePattern.hasMatch(text) ||
+          parsed == null ||
+          parsed.toIso8601String().substring(0, 10) != text
+      ? context.sales('Use a date such as 2026-11-20, or leave it empty.')
       : null;
 }
 
@@ -32,9 +35,9 @@ class FieldVisitsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     if (!c.visitsAvailable) {
-      return const SalesEmpty(
-        'Visits are not enabled yet',
-        'Your company has not switched on visit recording.',
+      return SalesEmpty(
+        context.sales('Visits are not enabled yet'),
+        context.sales('Your company has not switched on visit recording.'),
       );
     }
     final open = c.visits
@@ -60,9 +63,11 @@ class FieldVisitsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionTitle('Check your last visit update'),
-                const Text(
-                  'Its outcome is still unconfirmed. Check it before recording anything else; it will not be sent again automatically.',
+                SectionTitle(context.sales('Check your last visit update')),
+                Text(
+                  context.sales(
+                    'Its outcome is still unconfirmed. Check it before recording anything else; it will not be sent again automatically.',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -71,18 +76,18 @@ class FieldVisitsPage extends StatelessWidget {
                   children: [
                     FilledButton(
                       onPressed: c.busy ? null : () => c.reconcileVisit(),
-                      child: const Text('Check visit update'),
+                      child: Text(context.sales('Check visit update')),
                     ),
                     OutlinedButton(
                       onPressed: c.busy
                           ? null
                           : () => c.reconcileVisit(retry: true),
-                      child: const Text('Retry visit update'),
+                      child: Text(context.sales('Retry visit update')),
                     ),
                     if (c.canDiscardPendingVisit)
                       TextButton(
                         onPressed: c.busy ? null : c.discardVisit,
-                        child: const Text('Clear if not received'),
+                        child: Text(context.sales('Clear if not received')),
                       ),
                   ],
                 ),
@@ -98,14 +103,14 @@ class FieldVisitsPage extends StatelessWidget {
                 ? null
                 : () => _plan(context),
             icon: const Icon(Icons.event_available_outlined),
-            label: const Text('Plan a visit'),
+            label: Text(context.sales('Plan a visit')),
           ),
         ),
         const SizedBox(height: 16),
         if (c.visits.isEmpty)
-          const SalesEmpty(
-            'No visits yet',
-            'Plan a visit to one of your assigned customers.',
+          SalesEmpty(
+            context.sales('No visits yet'),
+            context.sales('Plan a visit to one of your assigned customers.'),
           ),
         for (final visit in [...open, ...closed])
           Padding(
@@ -115,26 +120,31 @@ class FieldVisitsPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    visit['customer_name'] as String? ?? 'Assigned customer',
+                    visit['customer_name'] as String? ??
+                        context.sales('Assigned customer'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${_stateLabels[visit['state']] ?? visit['state']} · ${visit['purpose']}',
+                    '${context.sales(_stateLabels[visit['state']] ?? 'Contact your company')} · ${visit['purpose']}',
                   ),
                   if (visit['planned_for'] != null)
-                    Text('Planned for ${visit['planned_for']}'),
+                    Text(
+                      '${context.sales('Planned for')} ${visit['planned_for']}',
+                    ),
                   if (visit['check_in_location'] != null)
-                    const Text('Location added at check in'),
+                    Text(context.sales('Location added at check in')),
                   if (visit['outcome'] != null)
-                    Text('Outcome: ${visit['outcome']}'),
+                    Text('${context.sales('Outcome')}: ${visit['outcome']}'),
                   if (visit['next_action'] != null)
                     Text(
-                      'Next: ${visit['next_action']}'
-                      '${visit['next_action_due'] == null ? '' : ' by ${visit['next_action_due']}'}',
+                      '${context.sales('Next')}: ${visit['next_action']}'
+                      '${visit['next_action_due'] == null ? '' : ' ${context.sales('by')} ${visit['next_action_due']}'}',
                     ),
                   if (visit['cancel_reason'] != null)
-                    Text('Cancelled: ${visit['cancel_reason']}'),
+                    Text(
+                      '${context.sales('Cancelled')}: ${visit['cancel_reason']}',
+                    ),
                   if (visit['state'] == 'planned' ||
                       visit['state'] == 'checked_in') ...[
                     const SizedBox(height: 12),
@@ -147,20 +157,20 @@ class FieldVisitsPage extends StatelessWidget {
                             onPressed: locked
                                 ? null
                                 : () => _checkIn(context, visit),
-                            child: const Text('Check in'),
+                            child: Text(context.sales('Check in')),
                           ),
                         if (visit['state'] == 'checked_in')
                           FilledButton(
                             onPressed: locked
                                 ? null
                                 : () => _complete(context, visit),
-                            child: const Text('Complete visit'),
+                            child: Text(context.sales('Complete visit')),
                           ),
                         OutlinedButton(
                           onPressed: locked
                               ? null
                               : () => _cancel(context, visit),
-                          child: const Text('Cancel visit'),
+                          child: Text(context.sales('Cancel visit')),
                         ),
                       ],
                     ),
@@ -246,7 +256,7 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Plan a visit'),
+    title: Text(context.sales('Plan a visit')),
     content: SingleChildScrollView(
       child: Form(
         key: _form,
@@ -256,7 +266,7 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
             DropdownButtonFormField<String>(
               initialValue: _customer,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Customer'),
+              decoration: InputDecoration(labelText: context.sales('Customer')),
               items: [
                 for (final c in widget.customers)
                   DropdownMenuItem(
@@ -268,24 +278,25 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
                   ),
               ],
               onChanged: (value) => setState(() => _customer = value),
-              validator: (value) =>
-                  value == null ? 'Choose an assigned customer.' : null,
+              validator: (value) => value == null
+                  ? context.sales('Choose an assigned customer.')
+                  : null,
             ),
             TextFormField(
               controller: _purpose,
               maxLength: 500,
-              decoration: const InputDecoration(labelText: 'Purpose'),
+              decoration: InputDecoration(labelText: context.sales('Purpose')),
               validator: (value) => (value ?? '').trim().isEmpty
-                  ? 'Say why you are visiting.'
+                  ? context.sales('Say why you are visiting.')
                   : null,
             ),
             TextFormField(
               controller: _date,
-              decoration: const InputDecoration(
-                labelText: 'Planned date (optional)',
+              decoration: InputDecoration(
+                labelText: context.sales('Planned date (optional)'),
                 hintText: 'YYYY-MM-DD',
               ),
-              validator: _validDate,
+              validator: (value) => _validDate(context, value),
             ),
           ],
         ),
@@ -294,7 +305,7 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Back'),
+        child: Text(context.sales('Back')),
       ),
       FilledButton(
         onPressed: () {
@@ -307,7 +318,7 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
             ));
           }
         },
-        child: const Text('Plan visit'),
+        child: Text(context.sales('Plan visit')),
       ),
     ],
   );
@@ -317,18 +328,20 @@ class _LocationChoiceDialog extends StatelessWidget {
   const _LocationChoiceDialog();
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Add your location to this check in?'),
-    content: const Text(
-      'Your position is read once, now, and kept with this visit. It is never tracked between visits.',
+    title: Text(context.sales('Add your location to this check in?')),
+    content: Text(
+      context.sales(
+        'Your position is read once, now, and kept with this visit. It is never tracked between visits.',
+      ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context, false),
-        child: const Text('Check in without location'),
+        child: Text(context.sales('Check in without location')),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, true),
-        child: const Text('Check in with location'),
+        child: Text(context.sales('Check in with location')),
       ),
     ],
   );
@@ -370,7 +383,7 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Complete this visit'),
+    title: Text(context.sales('Complete this visit')),
     content: SingleChildScrollView(
       child: Form(
         key: _form,
@@ -380,28 +393,28 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
             TextFormField(
               controller: _outcome,
               maxLength: 2000,
-              decoration: const InputDecoration(labelText: 'Outcome'),
+              decoration: InputDecoration(labelText: context.sales('Outcome')),
               validator: (value) => (value ?? '').trim().isEmpty
-                  ? 'Record what came of the visit.'
+                  ? context.sales('Record what came of the visit.')
                   : null,
             ),
             TextFormField(
               controller: _next,
               maxLength: 1000,
-              decoration: const InputDecoration(
-                labelText: 'Next action (optional)',
+              decoration: InputDecoration(
+                labelText: context.sales('Next action (optional)'),
               ),
             ),
             TextFormField(
               controller: _due,
-              decoration: const InputDecoration(
-                labelText: 'Next action date (optional)',
+              decoration: InputDecoration(
+                labelText: context.sales('Next action date (optional)'),
                 hintText: 'YYYY-MM-DD',
               ),
               validator: (value) =>
-                  _validDate(value) ??
+                  _validDate(context, value) ??
                   ((value ?? '').trim().isNotEmpty && _next.text.trim().isEmpty
-                      ? 'Add the next action for this date.'
+                      ? context.sales('Add the next action for this date.')
                       : null),
             ),
             if (widget.canLocate)
@@ -409,8 +422,8 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
                 value: _withLocation,
                 onChanged: (value) =>
                     setState(() => _withLocation = value ?? false),
-                title: const Text('Add my current location'),
-                subtitle: const Text('Read once, now. Never tracked.'),
+                title: Text(context.sales('Add my current location')),
+                subtitle: Text(context.sales('Read once, now. Never tracked.')),
                 contentPadding: EdgeInsets.zero,
               ),
           ],
@@ -420,7 +433,7 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Back'),
+        child: Text(context.sales('Back')),
       ),
       FilledButton(
         onPressed: () {
@@ -437,7 +450,7 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
             );
           }
         },
-        child: const Text('Complete visit'),
+        child: Text(context.sales('Complete visit')),
       ),
     ],
   );
@@ -461,21 +474,22 @@ class _CancelVisitDialogState extends State<_CancelVisitDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Cancel this visit?'),
+    title: Text(context.sales('Cancel this visit?')),
     content: Form(
       key: _form,
       child: TextFormField(
         controller: _reason,
         maxLength: 500,
-        decoration: const InputDecoration(labelText: 'Reason'),
-        validator: (value) =>
-            (value ?? '').trim().isEmpty ? 'Say why it is cancelled.' : null,
+        decoration: InputDecoration(labelText: context.sales('Reason')),
+        validator: (value) => (value ?? '').trim().isEmpty
+            ? context.sales('Say why it is cancelled.')
+            : null,
       ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Keep visit'),
+        child: Text(context.sales('Keep visit')),
       ),
       FilledButton(
         onPressed: () {
@@ -483,7 +497,7 @@ class _CancelVisitDialogState extends State<_CancelVisitDialog> {
             Navigator.pop(context, _reason.text.trim());
           }
         },
-        child: const Text('Cancel visit'),
+        child: Text(context.sales('Cancel visit')),
       ),
     ],
   );

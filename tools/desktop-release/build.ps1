@@ -7,6 +7,11 @@ param(
   [string]$FlutterRoot = 'C:\src\flutter',
   [string]$ApprovedProductionProjectRef,
   [switch]$EnableFinanceOpeningImport,
+  [switch]$EnableOrganizationControl,
+  [switch]$EnableFieldSales,
+  [switch]$EnableOrderConfirmation,
+  [switch]$EnableDeliveryConfirmation,
+  [string]$BackendHistory,
   [switch]$PrepareOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -23,6 +28,11 @@ $output = Join-Path $repo ('build\desktop-release\' + $Version + '-' + $BuildNum
 $prepareArguments = @($snapshot, $output, ([IO.Path]::GetFullPath($PublicConfigPath)), $Channel, $Version, [string]$BuildNumber)
 if ($ApprovedProductionProjectRef) { $prepareArguments += $ApprovedProductionProjectRef }
 if ($EnableFinanceOpeningImport) { $prepareArguments += '--finance-opening-import' }
+if ($EnableOrganizationControl) { $prepareArguments += '--organization-control' }
+if ($EnableFieldSales) { $prepareArguments += '--field-sales' }
+if ($EnableOrderConfirmation) { $prepareArguments += '--order-confirmation' }
+if ($EnableDeliveryConfirmation) { $prepareArguments += '--delivery-confirmation' }
+if ($BackendHistory) { $prepareArguments += '--backend-history=' + [IO.Path]::GetFullPath($BackendHistory) }
 & node (Join-Path $PSScriptRoot 'prepare.mjs') @prepareArguments
 if ($LASTEXITCODE -ne 0) { throw 'SOURCE_PREPARATION_FAILED' }
 if ($PrepareOnly) { Write-Output ('Prepared: ' + $output); exit 0 }

@@ -95,10 +95,15 @@ test("Phase 5 order-to-cash slice on the installed state", async t => {
         'Head Office','HQ','Asia/Colombo','LKR',$1)`, [randomUUID()]);
       ({ tenant_id: tenant, legal_entity_id: entity, branch_id: branch } = scope);
       await system();
-      // The Colombo business date runs up to 5h30 ahead of UTC. Receipt allocation
-      // and supplier payments still refuse dates after the UTC date (owner decision in
-      // the Phase 5 plan), so date the slice on the earlier of the two.
-      today = await value("select least(core.legal_entity_business_date($1,$2),(clock_timestamp() at time zone 'UTC')::date)::text", [tenant, entity]);
+      today = await value("select core.legal_entity_business_date($1,$2)::text", [tenant, entity]);
+      // Fixed instants keep the month boundary covered in daytime CI runs.
+      for (const [instant, expected] of [
+        ['2026-08-31 18:29:59+00', '2026-08-31'],
+        ['2026-08-31 18:30:00+00', '2026-09-01'],
+      ]) {
+        assert.equal(await value("select core.legal_entity_business_date($1,$2,$3)::text",
+          [tenant, entity, instant]), expected);
+      }
       const by = ids.seller;
       await db.query("insert into core.memberships(id,tenant_id,user_id,status) values($1,$2,$3,'active')",
         [ids.approverMembership, tenant, ids.approver]);
@@ -259,6 +264,10 @@ test("Phase 5 order-to-cash slice on the installed state", async t => {
       const receiptItem = await value("select id from finance.open_items where source_id=$1", [ids.receipt]);
       const invoiceItem = await value("select id from finance.open_items where source_id=$1", [ids.invoice]);
       await seller();
+      const tomorrow = await value("select ($1::date + 1)::text", [today]);
+      await refuses("future allocations stay blocked", "22023", () => rpc("allocate_customer_receipt",
+        { source_open_item_id: receiptItem, posting_date: tomorrow,
+          allocations: [{ target_open_item_id: invoiceItem, source_amount: "600", transaction_amount: "600" }] }));
       await rpc("allocate_customer_receipt", { source_open_item_id: receiptItem, posting_date: today,
         allocations: [{ target_open_item_id: invoiceItem, source_amount: "600", transaction_amount: "600" }] });
       await system();

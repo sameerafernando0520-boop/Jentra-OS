@@ -576,14 +576,38 @@ final class AssetOpening {
 }
 
 final class AssetPicker {
+  static const inventoryKinds = {'purchase_sources', 'stock_sources'};
   AssetPicker.fromJson(Map<String, Object?> row, this.kind)
     : id = calendarUuid(row['id']),
       code = assetCode(row['code']),
       name = assetText(row['name'], 160),
+      cost = row['cost'] as String?,
+      offsetAccountId = assetOptionalId(row['offset_account_id']),
+      received = row['received'] == null
+          ? null
+          : CivilDate.parse(row['received'] as String),
       currency = row['currency_code'] as String?,
       version = row['version'] == null
           ? null
           : workforceInteger(row['version'], positive: true) {
+    if (inventoryKinds.contains(kind)) {
+      calendarFields(row, {
+        'id',
+        'code',
+        'name',
+        'cost',
+        'offset_account_id',
+        'received',
+      });
+      if (code != (kind == 'purchase_sources' ? 'PURCHASE' : 'STOCK') ||
+          cost == null ||
+          offsetAccountId == null ||
+          received == null ||
+          assetAmount(cost!, 'XXX') == Money.zero('XXX')) {
+        throw const FormatException('Incomplete inventory evidence.');
+      }
+      return;
+    }
     calendarFields(row, {
       'id',
       'code',
@@ -602,6 +626,8 @@ final class AssetPicker {
     }
   }
   final String id, code, name, kind;
+  final String? cost, offsetAccountId;
+  final CivilDate? received;
   final String? currency;
   final int? version;
 }
@@ -692,6 +718,7 @@ final class AssetCommands {
       ..._base,
       'proposal_id',
       'source_id',
+      'inventory_line_id',
       'source_reference',
       'code',
       'name',
@@ -776,6 +803,9 @@ final class AssetCommands {
     calendarUuid(p['id']);
     assetText(p['reason'], 1000);
     var required = allow;
+    if (action == 'opening' && !p.containsKey('inventory_line_id')) {
+      required = allow.difference({'inventory_line_id'});
+    }
     if (action == 'propose') {
       required = {
         ..._base,
@@ -833,6 +863,25 @@ final class AssetCommands {
       final cost = assetAmount(p['cost'] as String, 'XXX');
       final accum = assetAmount(p['opening_accumulated'] as String, 'XXX');
       components(p['cost_components'], cost);
+      if (p.containsKey('inventory_line_id')) {
+        final parts = p['cost_components'] as List;
+        final code = assetMap(parts.first)['code'];
+        if (parts.length != 1 ||
+            !{'PURCHASE', 'STOCK'}.contains(code) ||
+            p['source_reference'] !=
+                '$code:${p['inventory_line_id']}:${p['source_id']}'
+                    .toUpperCase() ||
+            accum != Money.zero('XXX') ||
+            {
+              p['cost_account_id'],
+              p['accumulated_account_id'],
+              p['impairment_account_id'],
+            }.contains(p['offset_account_id'])) {
+          throw const FormatException(
+            'Choose intact stock and separate asset accounts.',
+          );
+        }
+      }
       final book = assetMap(p['book']);
       calendarFields(book, assetBookInputFields);
       _bookInput(

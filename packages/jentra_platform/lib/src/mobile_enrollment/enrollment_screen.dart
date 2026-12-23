@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'enrollment_api.dart';
 import 'enrollment_controller.dart';
 
+part 'enrollment_strings.dart';
+
 /// Plain-language text for the codes the edge function returns.
 String enrollmentMessage(EnrollmentFailure failure) {
   final until = failure.lockedUntil?.toLocal();
@@ -49,7 +51,7 @@ String enrollmentMessage(EnrollmentFailure failure) {
 }
 
 /// Shared department login → details → own request status → sign-in.
-class MobileEnrollmentScreen extends StatelessWidget {
+class MobileEnrollmentScreen extends StatefulWidget {
   const MobileEnrollmentScreen({
     required this.controller,
     required this.appName,
@@ -65,37 +67,76 @@ class MobileEnrollmentScreen extends StatelessWidget {
   final String employeeNumberLabel;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(appName)),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                ...switch (controller.stage) {
-                  EnrollmentStage.login => [_Login(this)],
-                  EnrollmentStage.form => [_Details(this)],
-                  EnrollmentStage.status => _status(context),
-                  EnrollmentStage.working || EnrollmentStage.signedIn => [
-                    if (controller.failure == null)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else ...[
-                      _Failure(controller.failure!),
-                      FilledButton(
-                        onPressed: controller.busy ? null : controller.start,
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ],
-                },
+  State<MobileEnrollmentScreen> createState() => _EnrollmentState();
+}
+
+class _EnrollmentState extends State<MobileEnrollmentScreen> {
+  Locale? locale;
+  EnrollmentController get controller => widget.controller;
+  String get appName => widget.appName;
+  String get departmentLabel => widget.departmentLabel;
+
+  @override
+  Widget build(BuildContext context) => Localizations.override(
+    context: context,
+    locale: locale,
+    child: ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(appName),
+          actions: [
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.language),
+              tooltip: _tr(context, 'Language', 'භාෂාව', 'மொழி'),
+              initialValue: Localizations.localeOf(context).languageCode,
+              onSelected: (value) => setState(() => locale = Locale(value)),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'en', child: Text('English')),
+                PopupMenuItem(value: 'si', child: Text('සිංහල')),
+                PopupMenuItem(value: 'ta', child: Text('தமிழ்')),
               ],
+            ),
+          ],
+        ),
+        bottomNavigationBar: controller.busy
+            ? const LinearProgressIndicator()
+            : null,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  ...switch (controller.stage) {
+                    EnrollmentStage.login => [_Login(widget)],
+                    EnrollmentStage.form => [_Details(widget)],
+                    EnrollmentStage.status => _status(context),
+                    EnrollmentStage.working || EnrollmentStage.signedIn => [
+                      if (controller.failure == null)
+                        const Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else ...[
+                        _Failure(controller.failure!),
+                        FilledButton(
+                          onPressed: controller.busy ? null : controller.start,
+                          child: Text(
+                            _tr(
+                              context,
+                              'Try again',
+                              'නැවත උත්සාහ කරන්න',
+                              'மீண்டும் முயலவும்',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  },
+                ],
+              ),
             ),
           ),
         ),
@@ -108,25 +149,54 @@ class MobileEnrollmentScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final (title, body) = switch (s?.status) {
       'approved' when s!.signInReady => (
-        'Approved',
-        'Your manager approved this phone. You can open $appName.',
+        _tr(context, 'Approved', 'අනුමතයි', 'அங்கீகரிக்கப்பட்டது'),
+        _tr(
+          context,
+          'Your manager approved this phone. You can open $appName.',
+          'මෙම දුරකථනය අනුමත කර ඇත. දැන් $appName විවෘත කරන්න.',
+          'இந்தத் தொலைபேசிக்கு அனுமதி கிடைத்தது. $appName திறக்கலாம்.',
+        ),
       ),
       'approved' => (
-        'Approved',
-        'Your manager approved this phone. Access is still being set up; '
-            'check again shortly.',
+        _tr(context, 'Approved', 'අනුමතයි', 'அங்கீகரிக்கப்பட்டது'),
+        _tr(
+          context,
+          'Your manager approved this phone. Access is being set up. Check again shortly.',
+          'අනුමතයි. ප්‍රවේශය සකසමින් පවතී. මඳ වේලාවකින් නැවත බලන්න.',
+          'அனுமதி கிடைத்தது. அணுகல் தயாராகிறது. சிறிது நேரத்தில் மீண்டும் பார்க்கவும்.',
+        ),
       ),
       'returned' => (
-        'Changes needed',
-        'Your manager asked you to correct your details.',
+        _tr(context, 'Changes needed', 'වෙනස්කම් අවශ්‍යයි', 'திருத்தம் தேவை'),
+        _tr(
+          context,
+          'Your manager asked you to correct your details.',
+          'ඔබේ විස්තර නිවැරදි කරන ලෙස කළමනාකරු ඉල්ලා ඇත.',
+          'உங்கள் விவரங்களைத் திருத்துமாறு மேலாளர் கேட்டுள்ளார்.',
+        ),
       ),
       'rejected' => (
-        'Not approved',
-        'Your manager did not approve this request.',
+        _tr(context, 'Not approved', 'අනුමත කර නැත', 'அங்கீகரிக்கப்படவில்லை'),
+        _tr(
+          context,
+          'Your manager did not approve this request.',
+          'කළමනාකරු මෙම ඉල්ලීම අනුමත කළේ නැත.',
+          'மேலாளர் இந்தக் கோரிக்கையை அங்கீகரிக்கவில்லை.',
+        ),
       ),
       _ => (
-        'Waiting for approval',
-        'Your $departmentLabel manager will check your name, photo and this phone.',
+        _tr(
+          context,
+          'Waiting for approval',
+          'අනුමැතිය බලාපොරොත්තුවෙන්',
+          'அங்கீகாரத்திற்குக் காத்திருக்கிறது',
+        ),
+        _tr(
+          context,
+          'Your $departmentLabel manager will check your name, photo and this phone.',
+          'ඔබේ $departmentLabel කළමනාකරු නම, ඡායාරූපය හා දුරකථනය පරීක්ෂා කරනු ඇත.',
+          'உங்கள் $departmentLabel மேலாளர் பெயர், படம் மற்றும் தொலைபேசியைச் சரிபார்ப்பார்.',
+        ),
       ),
     };
     return [
@@ -139,14 +209,17 @@ class MobileEnrollmentScreen extends StatelessWidget {
       Text(body),
       if (s != null) ...[
         const SizedBox(height: 16),
-        Text('Name: ${s.displayName}'),
-        if (s.branchName != null) Text('Branch: ${s.branchName}'),
+        Text('${_tr(context, 'Name', 'නම', 'பெயர்')}: ${s.displayName}'),
+        if (s.branchName != null)
+          Text('${_tr(context, 'Branch', 'ශාඛාව', 'கிளை')}: ${s.branchName}'),
         if (s.note != null && s.note!.isNotEmpty) ...[
           const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text('Note from your manager: ${s.note}'),
+              child: Text(
+                '${_tr(context, 'Note from your manager', 'කළමනාකරුගේ සටහන', 'மேலாளர் குறிப்பு')}: ${s.note}',
+              ),
             ),
           ),
         ],
@@ -157,25 +230,48 @@ class MobileEnrollmentScreen extends StatelessWidget {
         FilledButton(
           key: const Key('enrollment.signIn'),
           onPressed: controller.busy ? null : controller.signIn,
-          child: Text('Open $appName'),
+          child: Text(
+            _tr(
+              context,
+              'Open $appName',
+              '$appName විවෘත කරන්න',
+              '$appName திறக்கவும்',
+            ),
+          ),
         ),
       if (s?.status == 'returned')
         FilledButton(
           key: const Key('enrollment.resubmit'),
           onPressed: controller.busy ? null : controller.resubmit,
-          child: const Text('Correct and send again'),
+          child: Text(
+            _tr(
+              context,
+              'Correct and send again',
+              'නිවැරදි කර නැවත යවන්න',
+              'திருத்தி மீண்டும் அனுப்பவும்',
+            ),
+          ),
         ),
       if (s?.status == 'rejected')
         FilledButton(
           key: const Key('enrollment.startOver'),
           onPressed: controller.busy ? null : controller.startOver,
-          child: const Text('Start a new request'),
+          child: Text(
+            _tr(
+              context,
+              'Start a new request',
+              'නව ඉල්ලීමක් අරඹන්න',
+              'புதிய கோரிக்கையைத் தொடங்கவும்',
+            ),
+          ),
         ),
       const SizedBox(height: 8),
       OutlinedButton(
         key: const Key('enrollment.refresh'),
         onPressed: controller.busy ? null : controller.refresh,
-        child: const Text('Check again'),
+        child: Text(
+          _tr(context, 'Check again', 'නැවත බලන්න', 'மீண்டும் பார்க்கவும்'),
+        ),
       ),
     ];
   }
@@ -187,10 +283,13 @@ class _Failure extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(
-      enrollmentMessage(failure),
-      key: const Key('enrollment.failure'),
-      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        _failureText(context, failure),
+        key: const Key('enrollment.failure'),
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
     ),
   );
 }
@@ -226,26 +325,44 @@ class _LoginState extends State<_Login> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Set up this phone',
+          _tr(
+            context,
+            'Set up this phone',
+            'මෙම දුරකථනය සකසන්න',
+            'இந்தத் தொலைபேசியை அமைக்கவும்',
+          ),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 8),
         Text(
-          'Enter the $dept login your manager gave you. It only lets this phone '
-          'send your details for approval.',
+          _tr(
+            context,
+            'Enter the $dept login your manager gave you. It only lets this phone send your details for approval.',
+            'කළමනාකරු ලබා දුන් $dept පිවිසුම භාවිත කරන්න. එමඟින් අනුමැතිය සඳහා ඔබේ විස්තර යැවිය හැක.',
+            'மேலாளர் வழங்கிய $dept உள்நுழைவைப் பயன்படுத்தவும். இது உங்கள் விவரங்களை ஒப்புதலுக்கு அனுப்ப மட்டுமே உதவும்.',
+          ),
         ),
         if (c.revoked) ...[
           const SizedBox(height: 12),
-          const Text(
-            'Access for this phone was removed. Enter the department login to '
-            'send a new request.',
-            key: Key('enrollment.revoked'),
+          Text(
+            _tr(
+              context,
+              'Access for this phone was removed. Enter the department login to send a new request.',
+              'මෙම දුරකථනයේ ප්‍රවේශය ඉවත් කර ඇත. නව ඉල්ලීමක් සඳහා නැවත පිවිසෙන්න.',
+              'அணுகல் நீக்கப்பட்டது. புதிய கோரிக்கைக்கு மீண்டும் உள்நுழையவும்.',
+            ),
+            key: const Key('enrollment.revoked'),
           ),
         ],
         if (c.hasUnsentSubmission) ...[
           const SizedBox(height: 12),
-          const Text(
-            'Your last request was not confirmed. Enter the login to send it again.',
+          Text(
+            _tr(
+              context,
+              'Your last request was not confirmed. Enter the login to send it again.',
+              'පසුගිය ඉල්ලීම තහවුරු වී නැත. නැවත යැවීමට පිවිසෙන්න.',
+              'முந்தைய கோரிக்கை உறுதியாகவில்லை. மீண்டும் அனுப்ப உள்நுழையவும்.',
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -253,22 +370,46 @@ class _LoginState extends State<_Login> {
           key: const Key('enrollment.username'),
           controller: _username,
           autocorrect: false,
-          decoration: InputDecoration(labelText: '$dept username'),
+          enabled: !c.busy,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: _tr(
+              context,
+              '$dept username',
+              '$dept පරිශීලක නාමය',
+              '$dept பயனர் பெயர்',
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
           key: const Key('enrollment.password'),
           controller: _password,
           obscureText: true,
-          decoration: InputDecoration(labelText: '$dept password'),
+          enabled: !c.busy,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: _tr(
+              context,
+              '$dept password',
+              '$dept මුරපදය',
+              '$dept கடவுச்சொல்',
+            ),
+          ),
           onSubmitted: (_) => _send(),
         ),
         if (c.failure != null) _Failure(c.failure!),
         const SizedBox(height: 16),
         FilledButton(
           key: const Key('enrollment.continue'),
-          onPressed: c.busy ? null : _send,
-          child: const Text('Continue'),
+          onPressed:
+              c.busy || _username.text.trim().isEmpty || _password.text.isEmpty
+              ? null
+              : _send,
+          child: Text(_tr(context, 'Continue', 'ඉදිරියට', 'தொடரவும்')),
         ),
       ],
     );
@@ -314,7 +455,10 @@ class _DetailsState extends State<_Details> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Your details', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          _tr(context, 'Your details', 'ඔබේ විස්තර', 'உங்கள் விவரங்கள்'),
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         if (ticket != null && ticket.organization.isNotEmpty)
           Text(ticket.organization),
         const SizedBox(height: 12),
@@ -322,7 +466,7 @@ class _DetailsState extends State<_Details> {
           key: const Key('enrollment.purposeNotice'),
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(ticket?.purposeNotice ?? ''),
+            child: _notice(context, ticket?.purposeNotice ?? ''),
           ),
         ),
         const SizedBox(height: 12),
@@ -330,13 +474,20 @@ class _DetailsState extends State<_Details> {
           key: const Key('enrollment.displayName'),
           controller: _name,
           maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Your name'),
+          enabled: !c.busy,
+          decoration: InputDecoration(
+            labelText: _tr(context, 'Your name', 'ඔබේ නම', 'உங்கள் பெயர்'),
+          ),
           onChanged: (_) => setState(() {}),
         ),
         DropdownButtonFormField<String>(
           key: const Key('enrollment.branch'),
           initialValue: _branch,
-          decoration: const InputDecoration(labelText: 'Branch'),
+          isExpanded: true,
+          itemHeight: null,
+          decoration: InputDecoration(
+            labelText: _tr(context, 'Branch', 'ශාඛාව', 'கிளை'),
+          ),
           items: [
             for (final b in ticket?.branches ?? const <EnrollmentBranch>[])
               DropdownMenuItem(
@@ -348,14 +499,19 @@ class _DetailsState extends State<_Details> {
                 ),
               ),
           ],
-          onChanged: (value) => setState(() => _branch = value),
+          onChanged: c.busy ? null : (value) => setState(() => _branch = value),
         ),
         const SizedBox(height: 12),
         TextField(
           key: const Key('enrollment.employeeNumber'),
           controller: _employeeNumber,
           decoration: InputDecoration(
-            labelText: widget.screen.employeeNumberLabel,
+            labelText: _tr(
+              context,
+              widget.screen.employeeNumberLabel,
+              'සේවක අංකය (විකල්ප)',
+              'பணியாளர் எண் (விருப்பம்)',
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -363,8 +519,14 @@ class _DetailsState extends State<_Details> {
           key: const Key('enrollment.mobile'),
           controller: _mobile,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
-            labelText: 'Mobile number (optional)',
+          enabled: !c.busy,
+          decoration: InputDecoration(
+            labelText: _tr(
+              context,
+              'Mobile number (optional)',
+              'ජංගම අංකය (විකල්ප)',
+              'கைபேசி எண் (விருப்பம்)',
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -388,7 +550,19 @@ class _DetailsState extends State<_Details> {
                 onPressed: c.busy ? null : c.choosePhoto,
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: Text(
-                  c.photo == null ? 'Add a photo of you' : 'Change photo',
+                  c.photo == null
+                      ? _tr(
+                          context,
+                          'Add a photo of you',
+                          'ඔබේ ඡායාරූපයක් එක් කරන්න',
+                          'உங்கள் படத்தைச் சேர்க்கவும்',
+                        )
+                      : _tr(
+                          context,
+                          'Change photo',
+                          'ඡායාරූපය වෙනස් කරන්න',
+                          'படத்தை மாற்றவும்',
+                        ),
                 ),
               ),
             ),
@@ -408,10 +582,20 @@ class _DetailsState extends State<_Details> {
                 ),
           child: Text(
             c.busy
-                ? 'Sending…'
+                ? _tr(context, 'Sending…', 'යවමින්…', 'அனுப்புகிறது…')
                 : c.hasUnsentSubmission
-                ? 'Send again'
-                : 'Send for approval',
+                ? _tr(
+                    context,
+                    'Send again',
+                    'නැවත යවන්න',
+                    'மீண்டும் அனுப்பவும்',
+                  )
+                : _tr(
+                    context,
+                    'Send for approval',
+                    'අනුමැතිය සඳහා යවන්න',
+                    'அங்கீகாரத்திற்கு அனுப்பவும்',
+                  ),
           ),
         ),
       ],

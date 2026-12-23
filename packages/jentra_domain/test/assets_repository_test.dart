@@ -47,6 +47,39 @@ Map<String, Object?> bookWire() => {
   'currency_code': 'LKR',
 };
 void main() {
+  test('stock and purchase pickers bind source, account and exact cost', () {
+    final wire = {
+      'id': assetId,
+      'code': 'PURCHASE',
+      'name': 'Goods receipt 42',
+      'received': '2026-08-01',
+      'cost': '300.000000',
+      'offset_account_id': bookId,
+    };
+    final line = AssetPicker.fromJson(wire, 'purchase_sources');
+    expect(line.cost, '300.000000');
+    expect(line.offsetAccountId, bookId);
+    expect(
+      () => AssetPicker.fromJson(wire, 'stock_sources'),
+      throwsFormatException,
+    );
+    final stock = {...wire, 'code': 'STOCK'};
+    expect(
+      AssetPicker.fromJson(stock, 'stock_sources').received?.value,
+      '2026-08-01',
+    );
+    expect(
+      () => AssetPicker.fromJson({...stock, 'cost': '0'}, 'stock_sources'),
+      throwsFormatException,
+    );
+    expect(
+      () => AssetPicker.fromJson({
+        ...stock,
+        'offset_account_id': null,
+      }, 'stock_sources'),
+      throwsFormatException,
+    );
+  });
   test('asset register proves cost/depreciation/impairment conservation', () {
     final row = AssetRecord.fromJson(assetWire());
     expect(row.carrying.toDecimalString(), '500.000000');

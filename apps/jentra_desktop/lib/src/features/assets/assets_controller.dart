@@ -28,6 +28,7 @@ const assetDefiniteFailures = {
   'STATE_CONFLICT',
   'IDENTITY_EXISTS',
   'ASSET_SOURCE_ALREADY_OWNED',
+  'ASSET_SOURCE_UNAVAILABLE',
   'PERIOD_CLOSED',
   'ASSET_REBOOK_AFTER_REVERSAL_REQUIRED',
   'ASSET_DEPENDENT_EFFECT_BLOCKS_REVERSAL',
@@ -628,6 +629,51 @@ final class AssetsController extends ChangeNotifier {
     _epoch++;
     message = null;
   });
+  void chooseInventoryLine(AssetPicker line) {
+    if (locked ||
+        !current ||
+        !online ||
+        action != 'opening' ||
+        !AssetPicker.inventoryKinds.contains(line.kind)) {
+      return;
+    }
+    form = {
+      ...form!,
+      'inventory_line_id': line.id,
+      'source_reference': '${line.code}:${line.id}:${form!['source_id']}'
+          .toUpperCase(),
+      'cost': line.cost,
+      'opening_accumulated': '0',
+      'offset_account_id': line.offsetAccountId,
+      'cost_components': [
+        {'code': line.code, 'name': line.name, 'amount': line.cost},
+      ],
+    };
+    _epoch++;
+    _notify();
+  }
+
+  void clearInventoryLine() {
+    if (locked ||
+        !current ||
+        action != 'opening' ||
+        form?['inventory_line_id'] == null) {
+      return;
+    }
+    form = <String, Object?>{
+      ...form!,
+      'source_reference': '',
+      'cost': '',
+      'opening_accumulated': '0',
+      'offset_account_id': null,
+      'cost_components': [
+        {'code': 'OPENING', 'name': 'Opening cost', 'amount': ''},
+      ],
+    }..remove('inventory_line_id');
+    _epoch++;
+    _notify();
+  }
+
   void update(String field, Object? value) {
     if (locked ||
         form == null ||
@@ -637,6 +683,7 @@ final class AssetsController extends ChangeNotifier {
           'id',
           'proposal_id',
           'source_id',
+          'inventory_line_id',
           'book_id',
           'effect_id',
           'digest',

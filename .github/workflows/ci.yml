@@ -65,15 +65,18 @@ jobs:
         working-directory: apps/jentra_employee
         run: flutter test --no-pub -r expanded
 
-      - name: Test encrypted employee browser storage in Chrome
-        working-directory: apps/jentra_employee
-        run: flutter test --no-pub --platform chrome test/employee_storage_browser_test.dart -r expanded
+      - name: Test Sales against shared platform changes
+        working-directory: apps/jentra_sales
+        run: flutter test --no-pub -r expanded
 
       - name: Install Node.js
         uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
+
+      - name: Test desktop and employee browser storage in Chrome
+        run: node tools/desktop-web/test-storage.mjs
 
       - name: Install isolated PostgreSQL test runtime
         run: >-
@@ -113,11 +116,12 @@ jobs:
 
       - name: Test organization control and combined candidate installs
         run: >-
-          node --test
+          node --test --test-concurrency=1
           supabase/tests/candidate_versions.test.mjs
           supabase/tests/finance_opening_write_guards.test.mjs
           supabase/tests/organization_identity.test.mjs
           supabase/tests/organization_lifecycle.test.mjs
+          supabase/tests/department_branch_scope.test.mjs
           supabase/tests/combined_candidate_install.test.mjs
           supabase/tests/combined_field_sales_staged.test.mjs
           supabase/tests/combined_candidate_pgtap.test.mjs
@@ -128,11 +132,12 @@ jobs:
           supabase/tests/field_sales_order_to_receipt_slice.test.mjs
           supabase/tests/assurance_analytics_reconciliation.test.mjs
           supabase/tests/first_period_close_rehearsal.test.mjs
+          supabase/tests/group_pilot_demo.test.mjs
           supabase/tests/wave5_project_url.test.mjs
 
       - name: Rehearse the first production migration and the backup fixture
         run: |
-          node --test tools/release-rehearsal/migration-rehearsal.test.mjs tools/release-rehearsal/backup-restore-local.test.mjs
+          node --test --test-concurrency=1 tools/release-rehearsal/*.test.mjs
           node tools/release-rehearsal/migration-rehearsal.mjs --report build/release-rehearsal/migration-report.json
 
       - name: Upload migration rehearsal report
@@ -214,6 +219,20 @@ jobs:
         working-directory: apps/jentra_desktop
         run: flutter test --no-pub -r expanded
 
+      - name: Test delegated locations, head-office decisions and company reporting
+        working-directory: apps/jentra_desktop
+        run: >-
+          flutter test --no-pub -r expanded
+          --dart-define=JENTRA_ORGANIZATION_CONTROL_CANDIDATE=true
+          test/workspace_scope_refresh_test.dart
+          test/enrollment_management_test.dart
+          test/company_comparison_test.dart
+          test/organization_branch_scope_test.dart
+          test/staff_account_dialog_test.dart
+          test/supplier_payment_policy_test.dart
+          test/supplier_payment_workspace_test.dart
+          test/desktop_completion_test.dart
+
       - name: Test desktop opening balances with the feature enabled
         working-directory: apps/jentra_desktop
         run: >-
@@ -230,6 +249,9 @@ jobs:
 
       - name: Verify the employee release build's explicit environment and project checks
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/employee/tests/release_configuration_test.ps1
+
+      - name: Verify Android pilot switches and manifest against a synthetic ledger
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android/pilot_features_test.ps1
 
   employee-android:
     name: Employee Android release compilation (development identity)

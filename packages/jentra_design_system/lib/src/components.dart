@@ -243,31 +243,95 @@ class JentraSectionHeader extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: Column(
+  Widget build(BuildContext context) {
+    final heading = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        if (description case final description?) ...[
+          const SizedBox(height: JentraSpacing.x1),
+          Text(
+            description,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.jentraColors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    );
+    if (trailing == null) return heading;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth ||
+            constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(320)) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading,
+              const SizedBox(height: JentraSpacing.x2),
+              trailing!,
+            ],
+          );
+        }
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ),
-            if (description case final description?) ...[
-              const SizedBox(height: JentraSpacing.x1),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: context.jentraColors.textSecondary,
-                ),
-              ),
-            ],
+            Expanded(child: heading),
+            trailing!,
           ],
-        ),
+        );
+      },
+    );
+  }
+}
+
+/// Preserve the complete, already formatted value when a report gets narrow.
+class JentraReportValue extends StatelessWidget {
+  const JentraReportValue(this.label, this.value, {super.key});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: JentraSpacing.x1),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final amount = Text(
+            value,
+            textAlign: TextAlign.end,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
+          final scale = MediaQuery.textScalerOf(context);
+          if (!constraints.hasBoundedWidth ||
+              constraints.maxWidth < scale.scale(220) ||
+              scale.scale(value.length * 9.0) > constraints.maxWidth / 2) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(label), amount],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(label)),
+              const SizedBox(width: JentraSpacing.x2),
+              Flexible(child: amount),
+            ],
+          );
+        },
       ),
-      ?trailing,
-    ],
+    ),
   );
 }
 

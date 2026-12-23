@@ -180,9 +180,22 @@ final class SupabaseReceivablesGateway implements ReceivablesRepository {
           : 'COMMAND_REJECTED';
       throw ReceivableFailure(
         code,
-        definite
-            ? error.message
-            : 'Connection interrupted. Retry the saved command.',
+        !definite
+            ? 'Connection interrupted. Retry the saved command.'
+            : switch (code) {
+                'FUTURE_POSTING_DATE' =>
+                  'Choose a date on or before the company business date.',
+                'PERIOD_CLOSED' ||
+                'POSTING_PERIOD_CLOSED' ||
+                'FISCAL_PERIOD_CLOSED' =>
+                  'This accounting period is closed. Select a date in an open period.',
+                'PERMISSION_DENIED' =>
+                  'You no longer have access to this action. Refresh your workspace.',
+                'VERSION_CONFLICT' =>
+                  'This record has changed. Refresh it before continuing.',
+                _ =>
+                  'The entry could not be posted. Check the date and remaining amounts.',
+              },
         definite: definite,
       );
     }

@@ -157,6 +157,23 @@ export async function exercise(db,checks){
  const decide=async(user,id,decision,extra={})=>{const v=extra.version??await version(id);await as(user);
   return scalar('select api.mobile_enrollment_decide($1,$2,$3,$4,$5,$6)',[id,decision,v,extra.note??null,extra.employee??null,extra.branch??null]);};
  const branchQueue=await queue(ids.branchHr);
+ const page=(branch,time=null,id=null,request=null)=>scalar(
+  "select api.mobile_enrollment_review_page($1,'employee',$2,$3,'pending',$4,$5,$6)",[t,e,branch,request,time,id]);
+ const roster=(request,version,query)=>scalar('select api.mobile_enrollment_roster($1,$2,$3)',[request,version,query]);
+ const [start,...rest]=await page(A);
+ assert.deepEqual([start,...rest],branchQueue);
+ assert.deepEqual(await page(A,start.submitted_at,start.request_id),rest);
+ assert.deepEqual(await page(A,null,null,fromB.request_id),[]);
+ await reject('the review page refuses another branch','42501',()=>page(B),'ENROLLMENT_FORBIDDEN');
+ await reject('roster search requires access to the request branch','42501',()=>roster(fromB.request_id,1,'ENR'),'ENROLLMENT_FORBIDDEN');
+ await reject('roster search refuses stale requests','40001',()=>roster(start.request_id,0,'ENR'),'ENROLLMENT_VERSION_CONFLICT');
+ const matches=await roster(start.request_id,start.version,'enr');
+ assert.deepEqual(matches.map(m=>m.id),[ids.e1,ids.e2]);
+ assert.deepEqual(Object.keys(matches[0]).sort(),['code','display_name','exact_match','id']);
+ await as(ids.owner,'aal1');
+ await reject('roster search needs MFA','42501',()=>roster(start.request_id,start.version,'ENR'),'ENROLLMENT_MFA_REQUIRED');
+ await reject('the review page needs MFA','42501',()=>page(A),'ENROLLMENT_MFA_REQUIRED');
+ await as(ids.branchHr);
  check('a branch reviewer sees only their branch requests',
   branchQueue.length===3&&branchQueue.every(x=>x.branch_id===A)&&!branchQueue.some(x=>x.request_id===fromB.request_id));
  check('the queue never carries photo paths, keys or secrets',
