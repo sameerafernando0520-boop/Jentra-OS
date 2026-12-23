@@ -63,6 +63,46 @@ Five sequential database reads per case, including JavaScript decoding. The earl
 
 The two-company statement query took 5.53 ms median and 7.74 ms maximum. With balance access it took 9.23 ms and 12.07 ms. The saved account source took 3.74 ms and 5.44 ms. These are small synthetic ledgers. The measurements exclude rendering, network latency, cold launch and concurrent reviewers.
 
+## Rerun on 23 December 2026
+
+The work was committed as `094ea5f0` and the test groups that CI runs were repeated on that commit on the same Windows computer. The corrections below follow it, and only the suites they touch were run again. The sections above describe the earlier working tree.
+
+| Found | Cause | Correction and result |
+| --- | --- | --- |
+| A limit change could cancel a payment being posted at the same moment | The change took the group lock before the proposals. Posting takes them in the other order, so PostgreSQL stopped the payment with `40P01 deadlock detected`. No payment was recorded and Desktop asked for a retry. | `20261221000200` now locks the open proposals first. The native PostgreSQL 17 race failed before the change and passed after it, in both orders. A proposal created in the instant between the two locks can still cause a retry. |
+| 42 Sales messages could appear in English for Sinhala and Tamil users | They had no entry in the translation table. Two also carried a reference number, which could never match. | Wording added, with the reference kept. A test now fails when a message a rep can see has none. **A native speaker has not reviewed the wording.** |
+| The period close rehearsal failed between 00:00 and 05:30 in Colombo | Its future payment used tomorrow in UTC, which is already today for the company | The test uses the company date. It failed shortly after midnight and passed at 00:24 the same night. The payment rule was correct. |
+| The Employee payslip journey failed | After sending the question, the confirmation notice moved the button below the visible area | The test scrolls to the button. The app was not changed. |
+| The connected demo was not part of CI | It was missing from the listed files | Added to the combined candidate step. That CI step has not run on GitHub. |
+
+| Suite | On `094ea5f0` | After the corrections |
+| --- | --- | --- |
+| Desktop default, organization controls, opening balances | 2,475 passed with 2 skipped, 58 passed, 14 passed | Not affected |
+| Employee | 236 passed, 1 failed | 237 passed |
+| Sales | 151 passed | 153 passed |
+| Platform, domain, design system | 1,367, 619 and 12 passed | Not affected |
+| Browser storage, Windows installer, Employee and Android script checks | Passed | Not affected |
+| Edge, worker and release tooling | 584 passed | The 24 affected tooling tests passed |
+| Database suites | 71 of 73 passed. One failed on the date above. The other could not find the pgTAP template. | 73 passed, including 368 pgTAP assertions with the pinned template |
+| Release rehearsal | 14 passed | 14 passed |
+| Native PostgreSQL race and connected demo | Passed in one order | Passed in both orders |
+| Format and analysis | No issues in the workspace | No issues in Sales and Employee |
+
+The native race runs on Windows from `tools/release-rehearsal/native-pilot.mjs` with a temporary PostgreSQL 17 cluster that it removes afterwards. It is not part of CI.
+
+### Android demo
+
+`scripts/android/build_demo.ps1` built x86_64 development packages from the corrected tree: Employee 0.5.1+10 and Sales 0.1.5+6. The script checked both package names, the processor type and the development signatures. They ran on a Pixel 7a emulator with Android 16, with Wi-Fi and mobile data off and synthetic data only.
+
+| App | Observed on the emulator |
+| --- | --- |
+| Employee | Opened the October payslip, sent a question to HR that carried its calculation reference, and saw the confirmation above the same payslip. Signing out left no pay details on screen, and the demo reopened. |
+| Sales | The login screen appeared in English and Sinhala, and switching back worked. **The sample workspace was not opened**, because the emulator session ended first. Tamil was not checked on the emulator. |
+
+- The Employee app blocks screenshots by design, so its screens were checked through their accessibility labels. No one has looked at the Employee layout on a device, and the "Synthetic data only" banner did not appear among those labels.
+- The computer has 8 GB of memory and was close to full. Android reported unresponsive system apps and one launch took 36 seconds. Nothing here measures speed.
+- An emulator is not a phone. Camera, push messages, screen readers and the [phone cases](../../release/pilot/pilot-cases.md) still need physical devices.
+
 ## Before staff rollout
 
 1. The release lead compares the actual ledger and feature manifest, runs CI on a single revision, checks dependencies and secrets, and verifies the signed packages, updates and rollback.

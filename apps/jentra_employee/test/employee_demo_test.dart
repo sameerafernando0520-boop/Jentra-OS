@@ -106,7 +106,14 @@ void main() {
       expect(payload.containsKey('employee_id'), isFalse);
       expect(controller.selfService.confirmed, isTrue);
       expect(controller.selfService.pending, isNull);
-      expect(find.text(strings('payQuestion')), findsOneWidget);
+      // Back on the payslip. The confirmation notice can push the button below
+      // the fold, so scroll to it.
+      expect(find.byKey(const Key('employee-case-subject')), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text(strings('payQuestion')),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
 
       // The actor stream changes while the private payslip is still open.
       await account.signOut();

@@ -72,6 +72,12 @@ language plpgsql as $$ declare r boolean; begin
 // Preserve age_seconds, role and assurance-level negative cases.
 const fixtureClock = "extract(epoch from clock_timestamp())::bigint-age_seconds";
 
+// The pending settlement candidate refuses future dates by the company's date.
+// "Tomorrow" in UTC is already today in Colombo between midnight and 05:30.
+const fixtureTomorrow = "pg_temp.proposal('future-payment','50')||jsonb_build_object('document_date',((clock_timestamp() at time zone 'UTC')::date+1)::text)";
+const companyTomorrow = fixtureTomorrow.replace("(clock_timestamp() at time zone 'UTC')::date",
+  "core.legal_entity_business_date(pg_temp.fid('tenant'),pg_temp.fid('entity'),clock_timestamp())");
+
 // Runs after the fixture, in its transaction and with its helpers.
 const rehearsal = `
 reset role;
@@ -236,7 +242,9 @@ test("Phase 5 first period close rehearsal (installed + pending)", async t => {
     const fixture = (await readFile(new URL("wave3_representative_read_plans_installed_test.sql", import.meta.url), "utf8"))
       .replaceAll("\r\n", "\n").replace(/create extension if not exists pgtap[^;]*;/g, "").replace(/rollback;\s*$/, "");
     assert.ok(fixture.includes(fixtureClock));
-    await db.exec(fixture.replace(fixtureClock, "extract(epoch from now())::bigint-age_seconds"));
+    assert.ok(fixture.includes(fixtureTomorrow));
+    await db.exec(fixture.replace(fixtureClock, "extract(epoch from now())::bigint-age_seconds")
+      .replace(fixtureTomorrow, () => companyTomorrow));
     await checkCompanyComparison(db,fixture);
     await db.exec(rehearsal);
     results = (await db.query("select ok, description, detail from public.tap_results order by n")).rows;

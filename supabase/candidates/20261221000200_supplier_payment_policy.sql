@@ -179,9 +179,10 @@ create or replace view api.payment_proposals with(security_invoker=true) as
  sales.flow_exact_json(to_jsonb(p))||jsonb_build_object('payment_policy',finance.payment_policy_detail(p.id)) detail
  from procurement.payment_proposals p;
 
--- The same lock order is used in the command below. Configuration writes hold
--- the exclusive group lock without locking proposals. Submissions and posts
--- lock the proposal then take the shared group lock until the transaction ends.
+-- Every path locks proposals first and the group second. Submissions, reviews
+-- and posts lock one proposal, then share the group lock until the transaction
+-- ends. Configuration writes lock the open proposals, then hold the group lock
+-- exclusively, because their history and checks reference those proposals.
 create function finance.enforce_supplier_payment_policy()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare a finance.payment_checks%rowtype; detail jsonb; configured boolean;
@@ -355,6 +356,10 @@ begin
   v_id:=p_legal_entity_id;
   if (p_payload->>'id')::uuid is distinct from v_id then
    raise exception using errcode='22023',message='LEGAL_ENTITY_SCOPE_INVALID'; end if;
+  -- Wait here for a payment already in progress. Taking the group lock first
+  -- would deadlock with it.
+  perform 1 from procurement.payment_proposals where tenant_id=p_tenant_id
+   and status in ('draft','pending_approval','approved') order by id for key share;
   perform pg_advisory_xact_lock(hashtextextended('payment.policy:'||p_tenant_id::text,0));
   select * into g from finance.payment_policies where tenant_id=p_tenant_id;
   v_before:=api.supplier_payment_policy(p_tenant_id,p_legal_entity_id,p_branch_id);

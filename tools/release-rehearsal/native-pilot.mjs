@@ -65,6 +65,15 @@ async function asActor(db, user, session) {
   await db.exec("set local role authenticated");
 }
 
+async function waitsFor(db, waiting, holding) {
+  for (let i = 0; i < 80; i++) {
+    const { rows } = await db.query("select $1::integer = any(pg_blocking_pids($2)) as blocked", [holding.pid, waiting.pid]);
+    if (rows[0].blocked) return true;
+    await delay(50);
+  }
+  return false;
+}
+
 async function checkRace(db, port, context) {
   const {tenant, entity, branch, proposalId, proposalVersion, recorder, recorderSession,
     limitManager, limitManagerSession, policyVersion} = context;
@@ -73,23 +82,39 @@ async function checkRace(db, port, context) {
   await db.exec("commit");
   const policy = await connect(port);
   const payment = await connect(port);
-  await asActor(policy, limitManager, limitManagerSession);
-  await asActor(payment, recorder, recorderSession);
-  const changed = await policy.query(
+  const changeLimit = () => policy.query(
     "select api.payment_policy_command($1,$2,$3,$4,$5,now(),$6,$7) as result",
     [...ids, randomUUID(), randomUUID(), {
       id: entity, policy_action: "company", maximum: "6000", reason: "Synthetic concurrency check",
     }, policyVersion]);
-  const posting = payment.query(
+  const post = () => payment.query(
     "select api.post_supplier_payment($1,$2,$3,$4,$5,now(),$6,$7)",
     [...ids, randomUUID(), randomUUID(), {document_id: proposalId, reference: "DEMO-RACE"}, proposalVersion])
     .then(() => ({ posted: true }), error => ({ code: error.code, message: error.message }));
-  let blocked = false;
-  for (let i = 0; i < 80; i++) {
-    const { rows } = await db.query("select $1::integer = any(pg_blocking_pids($2)) as blocked", [policy.pid, payment.pid]);
-    if (rows[0].blocked) { blocked = true; break; }
-    await delay(50);
-  }
+
+  // Posting locks its proposal first. A limit change that starts at that
+  // moment must wait for the payment, not deadlock with it.
+  await asActor(payment, recorder, recorderSession);
+  await payment.exec("reset role");
+  await payment.query("select id from procurement.payment_proposals where id=$1 for update", [proposalId]);
+  await payment.exec("set local role authenticated");
+  await asActor(policy, limitManager, limitManagerSession);
+  const waitingChange = changeLimit()
+    .then(() => ({ changed: true }), error => ({ code: error.code, message: error.message }));
+  const changeWaited = await waitsFor(db, policy, payment);
+  const first = await post();
+  await payment.exec("rollback");
+  const second = await waitingChange;
+  await policy.exec("rollback");
+  assert.ok(changeWaited, "The limit change never waited on the payment. Result " + JSON.stringify(second));
+  assert.deepEqual([first, second], [{ posted: true }, { changed: true }]);
+  console.log("A limit change waited for a payment that had already started, without a deadlock.");
+
+  await asActor(policy, limitManager, limitManagerSession);
+  await asActor(payment, recorder, recorderSession);
+  const changed = await changeLimit();
+  const posting = post();
+  const blocked = await waitsFor(db, payment, policy);
   await policy.exec("commit");
   const outcome = await posting;
   await payment.exec("rollback");
@@ -145,6 +170,10 @@ async function run() {
     assert.ok(tested, "Did not reach the concurrent payment.");
     console.log(JSON.stringify(summary));
     console.log("PASS. Concurrent payment and multi-company demo completed.");
+  } catch (error) {
+    // Report this first. Stopping the server can also fail and hide it.
+    console.error("FAILED.", error.code ?? error.name, error.message);
+    throw error;
   } finally {
     await Promise.allSettled([...clients].map(client => client.end()));
     if (started) execute("pg_ctl", ["-D",data,"-m","fast","-w","stop"]);

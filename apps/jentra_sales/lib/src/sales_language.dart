@@ -3,9 +3,19 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'sales_translations.dart';
 
+/// A message may end with the reference of the saved command it is about.
+final _reference = RegExp(r'^(.+) Reference (\S+)\.$');
+
 String salesText(String language, String source) {
   final copy = salesTranslations[source];
-  if (copy == null) return source;
+  if (copy == null) {
+    final parts = _reference.firstMatch(source);
+    if (parts == null || !salesTranslations.containsKey(parts[1])) {
+      return source;
+    }
+    return '${salesText(language, parts[1]!)} '
+        '${salesText(language, 'Reference')} ${parts[2]}.';
+  }
   return switch (language) {
     'si' => copy.$1,
     'ta' => copy.$2,
