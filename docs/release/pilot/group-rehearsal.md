@@ -22,7 +22,7 @@ Use August 2026 for the saved-report examples and the current company date for s
 
 1. Export the intended project's migration ledger and match versions **and** names against this checkout. Use the [first release runbook](../first-release-runbook.md) for separately approved prerequisites. Keep the payroll, tax and opening balance approvals separate.
 2. Rehearse on a copy and compare location grants, pending proposals, reserved bills, credits, journals and private file visibility. The settlement change checks the exact installed routine bodies and stops on drift. Keep the original functions and the reviewed candidate versions with the rehearsal.
-3. Evaluate the following **pending** candidates in order. Never reapply a file recorded in the ledger or treat a successful local test as permission to change a hosted database.
+3. Evaluate the following **pending** candidates in order. All six have been on the development project since 24 December 2026 ([installation record](../../verification/dev-install-20261224/installation-record.json)). They remain pending for production. Never reapply a file recorded in the ledger or treat a successful local test as permission to change a hosted database.
 
 | File under `supabase/candidates` | Verification |
 | --- | --- |

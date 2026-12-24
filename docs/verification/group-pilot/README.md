@@ -1,6 +1,6 @@
 # Jentra group pilot verification
 
-**Local rehearsal, 21 December 2026.** Engineering tested an uncommitted working tree on `codex/jentra-system-pilot` based on `80bb40e40bacd33e2c257d97a6ea233fef6840d0`. The [pilot runbook](../../release/pilot/group-rehearsal.md) contains the roles, release order and steps to repeat. No production release, staff acceptance or hosted installation is recorded here.
+**Local rehearsal, 21 December 2026.** Engineering tested an uncommitted working tree on `codex/jentra-system-pilot` based on `80bb40e40bacd33e2c257d97a6ea233fef6840d0`. The [pilot runbook](../../release/pilot/group-rehearsal.md) contains the roles, release order and steps to repeat. No production release, staff acceptance or hosted installation is recorded here. The six candidates were installed on the development project on 24 December 2026 ([installation record](../dev-install-20261224/installation-record.json)).
 
 | Local inputs | Version or scope |
 | --- | --- |
