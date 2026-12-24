@@ -1,0 +1,79 @@
+{
+  "kind": "installation-record",
+  "target": "development project xpdoufauvrbdmxgngetv, the only Jentra project in the Supabase organization (no separate production project exists)",
+  "installedOn": "2026-12-24",
+  "recordedOn": "2026-12-24",
+  "method": "Supabase connector apply_migration, one candidate at a time, each the exact candidate text at cd7df2d8; after each, md5 and length of the stored statements compared with the candidate with CR removed",
+  "approvedBy": "owner, in session: all six candidates approved by name for the development project, in this order, after the read-only comparison and local rehearsal",
+  "ledger": {
+    "migrationsBefore": 175,
+    "migrationsAfter": 181,
+    "lastBefore": "20261216190236_finance_opening_reversal"
+  },
+  "contentCheck": "6 of 6 installed statements equal their candidates byte for byte (LF line endings)",
+  "installed": [
+    {
+      "version": "20261224041126",
+      "name": "settlement_business_dates",
+      "candidate": "20261221000100_settlement_business_dates.sql",
+      "ledgerMd5": "d60dd2d10fa4d6e54d1ef8a7ad510f44",
+      "length": 4171
+    },
+    {
+      "version": "20261224043503",
+      "name": "supplier_payment_policy",
+      "candidate": "20261221000200_supplier_payment_policy.sql",
+      "ledgerMd5": "565e6e65606f8e4d44f0e9bf94e9d27f",
+      "length": 29910
+    },
+    {
+      "version": "20261224051628",
+      "name": "manager_locations",
+      "candidate": "20261221000300_manager_locations.sql",
+      "ledgerMd5": "24900a75e19ff3cc511a0c06779368ac",
+      "length": 23901
+    },
+    {
+      "version": "20261224051710",
+      "name": "group_reporting",
+      "candidate": "20261221000400_group_reporting.sql",
+      "ledgerMd5": "bd27e0f6cbd10c4088909b1d94d77ba1",
+      "length": 8536
+    },
+    {
+      "version": "20261224051732",
+      "name": "enrollment_review",
+      "candidate": "20261221000500_enrollment_review.sql",
+      "ledgerMd5": "0e5abdbc50afba81669fd0ced9c12c4d",
+      "length": 3483
+    },
+    {
+      "version": "20261224051833",
+      "name": "asset_sources",
+      "candidate": "20261221000600_asset_sources.sql",
+      "ledgerMd5": "0ed9d1b656a6d6af0e8953b04ee1ace8",
+      "length": 17673
+    }
+  ],
+  "preInstallChecks": {
+    "ledger": "175 entries, newest 20261216190236; none of the six present; no other active session",
+    "guardedRoutines": "all 23 routines whose exact text the candidates check (19 for settlement_business_dates, 4 for asset_sources) matched",
+    "catalogue": "11,408 objects compared with a local rebuild of the tracked migrations and the nine 16 December candidates: identical apart from the differences in knownCatalogueDifferences",
+    "rehearsal": "the six applied in order on that local rebuild without errors",
+    "data": "dev held no tenant or company, so no existing record was changed"
+  },
+  "postInstallChecks": {
+    "catalogue": "11,527 objects compared with the local rebuild after the six: 199 of 203 schema and kind groups identical; the other four differ only as knownCatalogueDifferences describes (633 other api functions identical; finance, inventory and sales index definitions identical once names are removed; the three assurance functions identical once comments are removed)",
+    "paymentPolicy": "payment_policies, payment_company_limits, payment_policy_rates, payment_checks and payment_limit_history have RLS enabled and forced; the 3 payment_policy permissions exist",
+    "managerLocations": "core.organization_manager_locations has RLS enabled and forced, and its organization write guard trigger and policy",
+    "groupReporting": "finance.balances.view exists; the 3 new api functions exist",
+    "enrollmentReview": "the 2 new api functions exist",
+    "indexes": "no invalid index",
+    "securityAdvisor": "the only new findings are the 10 new api functions that signed-in users may execute as SECURITY DEFINER, as intended (510 to 520); 60 tables with RLS and no policy, 6 functions executable by anon and the leaked-password setting are unchanged"
+  },
+  "knownCatalogueDifferences": "present before this install and unchanged by it: generated names of some long finance, inventory and sales indexes (local PostgreSQL 18, dev PostgreSQL 17); comments missing on dev in api.assurance_engagement, api.assurance_export_manifest and api.assurance_test_command. The backup_20261118 schema exists only on dev and was left out of the comparison.",
+  "notInstalled": [],
+  "edgeFunctionsAndSecrets": "none needed; nothing was deployed or changed",
+  "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
+  "repositoryCopies": "none. All six stay in supabase/candidates; copies go into supabase/migrations only when each is approved for production (runbook step 3.5). The dev ledger therefore holds fifteen versions the repository does not track (these six and the nine of 16 December), besides the known Wave 5 difference."
+}

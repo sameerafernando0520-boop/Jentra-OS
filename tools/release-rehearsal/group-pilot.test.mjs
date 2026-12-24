@@ -15,18 +15,12 @@ const changes = [
   "20261221000600_asset_sources.sql",
 ];
 
-test("the recorded development install maps to the nine earlier candidates in order", async () => {
-  const record = JSON.parse(await readFile(new URL(
-    "docs/verification/dev-install-20261216/installation-record.json", root), "utf8"));
-  const { migrationsBefore, migrationsAfter, lastBefore } = record.ledger;
-  const earlier = (await readdir(new URL("supabase/migrations/", root)))
-    .filter(file => file.endsWith(".sql") && file <= lastBefore + ".sql").sort();
-  assert.equal(earlier.length, migrationsBefore);
-  assert.equal(earlier.at(-1), lastBefore + ".sql");
-  assert.equal(migrationsBefore + record.installed.length, migrationsAfter);
+const installRecord = async date => JSON.parse(await readFile(new URL(
+  "docs/verification/dev-install-" + date + "/installation-record.json", root), "utf8"));
+
+async function checkInstalled(rows, previous) {
   const sources = new Set();
-  let previous = parseVersioned(earlier.at(-1)).version;
-  for (const row of record.installed) {
+  for (const row of rows) {
     assert.match(row.version, /^\d{14}$/);
     assert.ok(row.version > previous);
     previous = row.version;
@@ -40,7 +34,30 @@ test("the recorded development install maps to the nine earlier candidates in or
     assert.equal(sql.length, row.length, row.candidate);
     assert.equal(createHash("md5").update(sql).digest("hex"), row.ledgerMd5, row.candidate);
   }
+  return previous;
+}
+
+test("the recorded development install maps to the nine earlier candidates in order", async () => {
+  const record = await installRecord("20261216");
+  const { migrationsBefore, migrationsAfter, lastBefore } = record.ledger;
+  const earlier = (await readdir(new URL("supabase/migrations/", root)))
+    .filter(file => file.endsWith(".sql") && file <= lastBefore + ".sql").sort();
+  assert.equal(earlier.length, migrationsBefore);
+  assert.equal(earlier.at(-1), lastBefore + ".sql");
+  assert.equal(migrationsBefore + record.installed.length, migrationsAfter);
+  const previous = await checkInstalled(record.installed, parseVersioned(earlier.at(-1)).version);
   assert.ok(changes.every(file => parseVersioned(file).version > previous));
+});
+
+test("the recorded pilot install continues that ledger with the six pilot candidates in order", async () => {
+  const last = (await installRecord("20261216")).installed.at(-1);
+  const record = await installRecord("20261224");
+  const { migrationsBefore, migrationsAfter, lastBefore } = record.ledger;
+  assert.equal(migrationsBefore, (await installRecord("20261216")).ledger.migrationsAfter);
+  assert.equal(lastBefore, last.version + "_" + last.name);
+  assert.equal(migrationsBefore + record.installed.length, migrationsAfter);
+  assert.deepEqual(record.installed.map(row => row.candidate), changes);
+  await checkInstalled(record.installed, last.version);
 });
 
 test("the group pilot installs without selecting pending payroll, tax or opening candidates",

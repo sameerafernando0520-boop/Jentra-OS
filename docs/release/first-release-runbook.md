@@ -101,6 +101,22 @@ All nine stay in the pending list below for production.
 | 10 | `20261215100000_finance_opening_import.sql` | `20261216185953` | Schema and permissions only; no opening batch exists. Real balances after F2. |
 | 11 | `20261215101000_finance_opening_reversal.sql` | `20261216190236` | With #10. |
 
+### Candidates installed on dev on 24 December 2026
+
+Installed on the development project through the Supabase connector, each approved by name by the
+owner (`docs/verification/dev-install-20261224/installation-record.json`). Like the 16 December
+candidates they are **not** copied into `supabase/migrations` until each is approved for production
+(step 3.5), and all six stay in the pending list below. They need no Vault secret or Edge Function.
+
+| # | Candidate | Dev version | Note |
+|---|---|---|---|
+| 15 | `20261221000100_settlement_business_dates.sql` | `20261224041126` | Changes 19 existing routines; stops if any of them is not the reviewed text. |
+| 16 | `20261221000200_supplier_payment_policy.sql` | `20261224043503` | No limit applies until a group sets one. |
+| 17 | `20261221000300_manager_locations.sql` | `20261224051628` | Needs #16. |
+| 18 | `20261221000400_group_reporting.sql` | `20261224051710` | Needs #16. |
+| 19 | `20261221000500_enrollment_review.sql` | `20261224051732` | Mobile pilot. |
+| 20 | `20261221000600_asset_sources.sql` | `20261224051833` | Changes 4 existing asset routines; stops if any of them is not the reviewed text. |
+
 ### Pending candidates, in install order
 
 The rehearsal applies them in this order, which is version order. Every pending candidate is newer
@@ -117,6 +133,14 @@ than the newest tracked migration, so the CLI accepts each in its own position.
 | 9 | `20261215095000_wave5_project_url.sql` | Wave 5 project URL PR | On dev since 16 December. Set the Vault secret `jentra_project_url` first (step 3.7). Needed before Wave 5 is switched on in production; resolves B1. |
 | 10 | `20261215100000_finance_opening_import.sql` | base (#44) | On dev since 16 December. Production needs the opening AR/AP reconciliation sign-off (Finance acceptance F2). |
 | 11 | `20261215101000_finance_opening_reversal.sql` | base (#44) | On dev since 16 December. Install with #10. |
+| 15 | `20261221000100_settlement_business_dates.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. |
+| 16 | `20261221000200_supplier_payment_policy.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. Finance chooses the limits. |
+| 17 | `20261221000300_manager_locations.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. Install after #16. |
+| 18 | `20261221000400_group_reporting.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. Install after #16. |
+| 19 | `20261221000500_enrollment_review.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. |
+| 20 | `20261221000600_asset_sources.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. |
+
+#15–#20 install without #1–#5, #9–#11 and #14 (`tools/release-rehearsal/group-pilot.test.mjs`).
 
 PRs #45, #46 and #50 add no candidates.
 
