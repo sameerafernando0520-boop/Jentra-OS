@@ -97,10 +97,13 @@ The native race runs on Windows from `tools/release-rehearsal/native-pilot.mjs` 
 | App | Observed on the emulator |
 | --- | --- |
 | Employee | Opened the October payslip, sent a question to HR that carried its calculation reference, and saw the confirmation above the same payslip. Signing out left no pay details on screen, and the demo reopened. |
-| Sales | The login screen appeared in English and Sinhala, and switching back worked. **The sample workspace was not opened**, because the emulator session ended first. Tamil was not checked on the emulator. |
+| Sales, 23 December | The login screen appeared in English and Sinhala, and switching back worked. The session ended before the sample workspace was opened. |
+| Sales, 24 December | The same package, with no Sales code changed since it was built, on the same emulator with no network. The sample workspace opened, and Today, Customers, Orders, Catalogue, Visits and Deliveries showed sample data. An order with no customer, no product or a zero quantity was refused. A 12 + 2 item order reviewed at LKR 22,300.00, was saved as a local draft, survived a full close and reopen, warned before discarding a change, and was removed. A visit was completed, the dark appearance worked, and leaving the preview left no sample data on screen. The login screen also appeared in Tamil. |
 
 - The Employee app blocks screenshots by design, so its screens were checked through their accessibility labels. No one has looked at the Employee layout on a device, and the "Synthetic data only" banner did not appear among those labels.
 - The computer has 8 GB of memory and was close to full. Android reported unresponsive system apps and one launch took 36 seconds. Nothing here measures speed.
+- The Sales sample workspace is in English only. With Tamil selected, the login screen is translated but the sample workspace is not, and none of its screens use the translation table, so Sinhala should behave the same way (not opened). The signed-in company workspace does use the table; it was not opened here, because that needs a company account and a network.
+- The Sales screens were checked through their accessibility labels and a colour check, not by eye. No layout review was done.
 - An emulator is not a phone. Camera, push messages, screen readers and the [phone cases](../../release/pilot/pilot-cases.md) still need physical devices.
 
 ## Before staff rollout
