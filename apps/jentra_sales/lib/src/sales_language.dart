@@ -82,7 +82,8 @@ class _SalesLocalizedAppState extends State<SalesLocalizedApp> {
 }
 
 class SalesLanguageMenu extends StatelessWidget {
-  const SalesLanguageMenu({super.key});
+  const SalesLanguageMenu({this.color, super.key});
+  final Color? color;
   @override
   Widget build(BuildContext context) {
     final app = context.findAncestorStateOfType<_SalesLocalizedAppState>();
@@ -90,6 +91,7 @@ class SalesLanguageMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       tooltip: context.sales('Language'),
       initialValue: Localizations.localeOf(context).languageCode,
+      iconColor: color,
       icon: const Icon(Icons.language),
       onSelected: (code) => app.changeLanguage(code),
       itemBuilder: (_) => const [

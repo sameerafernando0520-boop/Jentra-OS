@@ -1,107 +1,110 @@
 ---
 name: Jentra Sales
-description: Existing Jentra Flow identity adapted for field sales on phones, tablets and desktop browsers.
+description: The "Blocks" look of the Jentra mobile apps, used by Jentra Sales and Jentra Employee.
 colors:
-  navigation-navy: "#061B31"
-  action-blue: "#0064D9"
-  canvas: "#F4F7FA"
-  panel: "#FFFFFF"
-  text-primary: "#10283F"
-  text-secondary: "#5B6D7E"
-typography:
-  headline:
-    fontFamily: Manrope
-    fontSize: 28px
-    fontWeight: 700
-    lineHeight: 1.25
-    letterSpacing: -0.8px
-  body:
-    fontFamily: Manrope
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 1.5
+  ink: "#061B31"
+  lime: "#A6F26B"
+  blue: "#0058C2"
+  teal: "#00756C"
+  cyan: "#BDEFF7"
+  canvas: "#EEF3F8"
+  row: "#FFFFFF"
+  field: "#E3EBF3"
+  text-secondary: "#4E6275"
 rounded:
-  control: 8px
-  panel: 14px
+  tile: 28px
+  row: 20px
+  button: 18px
+  icon: 16px
 spacing:
-  small: 8px
-  standard: 16px
-  section: 24px
-  desktop-gutter: 32px
+  gap: 8px
+  phone-gutter: 12px
+  wide-gutter: 24px
 components:
   button-primary:
-    backgroundColor: "{colors.action-blue}"
-    textColor: "{colors.panel}"
-    rounded: "{rounded.control}"
-    padding: 14px 20px
-  panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.panel}"
-    padding: 24px
+    backgroundColor: "{colors.ink}"
+    textColor: "#FFFFFF"
+    rounded: "{rounded.button}"
+    height: 56px
+  navigation-bar:
+    backgroundColor: "{colors.ink}"
+    selectedColor: "{colors.lime}"
 ---
 
-# Jentra Sales design system
+# Jentra Sales design
 
 ## Overview
 
-This documents the implemented app, using the established Jentra Flow brand.
-It introduces no new brand identity. The app helps a representative find a
-customer, prepare an order and follow the next distinct business step.
-The current release explicitly separates sample preview activity from live sales.
+The owner chose this look, called Blocks, on 26 December 2026. Every job owns one
+solid colour, and that colour follows the person into the job. The app helps a
+representative find a customer, prepare an order and follow the next step. Sample
+preview activity stays clearly separate from live sales.
 
-## Colors
+The Flutter source is authoritative: `blocks.dart` in `jentra_design_system`
+(theme, colours, tiles, headers and navigation bar) and `lib/src/ui/components.dart`
+in this app. Desktop does not use Blocks.
 
-The native Flutter source remains authoritative: shared `JentraTheme`, semantic
-tokens, `ui/components.dart` and supplied brand artwork. Navy anchors navigation;
-blue indicates the primary action. Status color always accompanies text.
-Dark appearance uses the shared dark canvas, panel and semantic status colors.
-No gradient, glass effect or decorative chart sits behind commercial amounts.
+## Colours
 
-## Typography
+| Colour | Jobs in Sales |
+| --- | --- |
+| Blue | Orders and building an order |
+| Teal | Visits |
+| Navy | Order review, order details and deliveries |
+| Lime | Customers, sign-in, and the next step |
+| Cyan | Drafts, catalogue and adding a product |
 
-Bundled Manrope is used throughout, with the existing Sinhala/Tamil font
-fallbacks. Those fonts do not imply translated product copy. Body text is 14–15
-logical pixels; page headings are 28. Quantity and money values retain full
-exact decimal representations. Text wraps and grows at 200 percent scaling.
+- White text stands on blue, teal and navy. Navy text stands on lime and cyan.
+  Every text pair has a contrast of at least 4.5 in light and dark appearance.
+- The main button is navy on the canvas and on bright blocks. It is lime on dark
+  blocks and in dark appearance.
+- Amber is only for warnings and for the preview line. A status always has an icon
+  and words; colour is never the only signal.
+- Blocks are flat. There are no gradients, shadows or outlines behind amounts.
+
+## Type
+
+Manrope is bundled, with Noto Sans Sinhala and Noto Sans Tamil as fallbacks.
+Headings, times and counts are large and heavy; amounts use fixed-width digits and
+are never rounded. Text may grow to 200 percent. Headings, which start large, stop
+at 150 percent, and get smaller before a long Sinhala or Tamil word would break.
 
 ## Layout
 
-Below 700 logical pixels use Today, Customers, Orders and More in a bottom bar.
-At 700 and above use an 84-pixel rail with visible captions. At 1180 and above, with normal text scale,
-use a 232-pixel labeled sidebar. Main content is capped at 1560 pixels with
-16-pixel phone and 32-pixel wider gutters. Customer lists pair with detail when
-the content area is at least 820 pixels. Phone metrics use two columns when
-readable; enlarged text reflows to one. Order editing and review scroll, while
-primary footer controls remain reachable. Long phone dialogs are full-screen.
-Leaving an edited order requires an explicit discard decision; review clearly
-states that the draft is not saved until the save operation succeeds.
-
-## Elevation & Depth
-
-Panels are flat Material surfaces with subtle boundaries. Material owns panel
-paint so ink/focus feedback remains visible. Elevation is reserved for dialogs,
-menus and snackbars. The next-visit navy panel establishes focus without charts.
-
-## Shapes
-
-Controls use 8-pixel corners, panels 14 and status labels 6. The original Jentra
-symbol and wordmark keep their proportions and source artwork. Buttons provide
-at least a 48-pixel minimum target; enlarged text may increase their height.
+- Below 700 logical pixels: a coloured top bar and page heading, white rows that
+  overlap the colour by 24 pixels, and the floating navigation bar.
+- The page ends above the navigation bar, so a focused row or field is never hidden
+  behind it. When all names do not fit, only the current page shows its name.
+- From 700: a navy rail with a lime mark on the current page. From 1180, with normal
+  text size, the rail shows its names beside the icons. Rows stop at 1560 pixels.
+- Customers show a list and a detail side by side when there are 820 pixels.
+- Details and forms open as a sheet: full screen on a phone, a dialog when wide. The
+  sheet's title and buttons stay in place while its body scrolls.
+- Leaving an edited order asks first. Review says that the draft is not saved yet.
 
 ## Components
 
-`SalesPanel`, `PageHeading`, `SectionTitle`, `StatusPill`, `CustomerAvatar`,
-`ProductIcon`, `SalesNotice`, `SalesEmpty` and the shared dialog helper provide
-the local component vocabulary. Business state, source freshness and recovery
-remain explicit. `Customer response`, `Company decision` and `Delivery` are three
-separate records. Discount entry is a request and cannot change the selling price.
+- `SalesPageBody`: one page with its heading, optional main button, and rows.
+- `SalesSheet`: a detail or form with a fixed heading and footer.
+- `SalesPanel`, `SalesLink`: a flat row, and a row that opens something.
+- `SalesFact`, `SalesAmount`, `StatusPill`: a labelled value, a big amount, a status.
+- `OrderStates`: customer response, company decision and delivery, always as three
+  separate facts.
+- `SalesInitials`, `ProductIcon`, `SalesNotice`, `SalesEmpty`.
+- Shared: `JentraBlockTile`, `JentraBlockHeader`, `JentraBlockOverlap`,
+  `JentraBlockDay`, `JentraBlockLogo`, `JentraBlockNavigationBar`.
 
-## Do's and Don'ts
+Text inside a block must use a context below that block, for example with a
+`Builder`, so it takes the block's text colour. A sheet or dialog does the opposite:
+open it with `salesDialog`, so it keeps the page's colours.
 
-- Reuse the shared brand assets, semantic theme and exact domain arithmetic.
-- Keep preview labels visible; never replace denied live data with sample data.
-- Label local drafts as local and require a confirmed storage write before success.
-- Keep final tax, credit, stock and commercial totals tied to authoritative review.
-- Do not imply that fonts, a build or a screenshot prove translated, accessible
-  physical-device or company-accepted behavior.
+## Rules
+
+- Touch targets are at least 48 pixels. Decorative pictures are hidden from screen
+  readers.
+- Keep the preview line visible. Never replace refused live data with sample data.
+- Label local drafts as local, and confirm the write before saying they are saved.
+- A discount is a request. It never changes the selling price on screen.
+- Final tax, credit, stock and totals come only from the online review.
+- Every message in the live workspace needs Sinhala and Tamil wording. The fonts, a
+  build or a picture do not prove that a native speaker or a real phone checked it.

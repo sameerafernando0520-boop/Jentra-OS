@@ -59,170 +59,124 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
             textScale < 1.5;
         final form = Center(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(box.maxWidth < 600 ? 24 : 48),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 410),
+              constraints: const BoxConstraints(maxWidth: 480),
               child: AutofillGroup(
                 child: Form(
                   key: _form,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
                     children: [
-                      const Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: SalesLanguageMenu(),
-                      ),
-                      if (!wide) ...[
-                        JentraBrandLockup(
-                          size: 38,
-                          inverse:
-                              Theme.of(context).brightness == Brightness.dark,
-                        ),
-                        const SizedBox(height: 40),
-                      ],
-                      Text(
-                        'JENTRA SALES',
-                        style: TextStyle(
-                          fontSize: 12,
-                          letterSpacing: 2,
-                          fontWeight: FontWeight.w800,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          context.sales('Your next great\nsale starts here.'),
-                          style: Theme.of(context).textTheme.headlineLarge
-                              ?.copyWith(
-                                fontSize: 34,
-                                fontWeight: FontWeight.w800,
-                                height: 1.15,
-                                letterSpacing: -1,
+                      _Welcome(logo: !wide),
+                      SalesPanel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.text,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              textCapitalization: TextCapitalization.none,
+                              autofillHints: const [AutofillHints.username],
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: context.sales(
+                                  'Username or work email',
+                                ),
+                                hintText: context.sales(
+                                  'company_sales or you@company.com',
+                                ),
+                                prefixIcon: Icon(Icons.alternate_email),
                               ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        context.sales(
-                          'Use your Jentra OS work account. Your company controls access to customers and orders.',
-                        ),
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.text,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        textCapitalization: TextCapitalization.none,
-                        autofillHints: const [AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: context.sales('Username or work email'),
-                          hintText: context.sales(
-                            'company_sales or you@company.com',
-                          ),
-                          prefixIcon: Icon(Icons.alternate_email),
-                        ),
-                        validator: (value) {
-                          final login = value?.trim() ?? '';
-                          final valid = login.contains('@')
-                              ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                    .hasMatch(login)
-                              : RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$')
-                                    .hasMatch(login.toLowerCase());
-                          return valid
-                              ? null
-                              : context.sales(
-                                  'Enter your username or work email.',
-                                );
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: !_visible,
-                        autofillHints: const [AutofillHints.password],
-                        enableSuggestions: false,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) {
-                          if (!widget.controller.busy) _submit();
-                        },
-                        decoration: InputDecoration(
-                          labelText: context.sales('Password'),
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _visible
-                                ? context.sales('Hide password')
-                                : context.sales('Show password'),
-                            onPressed: () =>
-                                setState(() => _visible = !_visible),
-                            icon: Icon(
-                              _visible
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
+                              validator: (value) {
+                                final login = value?.trim() ?? '';
+                                final valid = login.contains('@')
+                                    ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                          .hasMatch(login)
+                                    : RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$')
+                                          .hasMatch(login.toLowerCase());
+                                return valid
+                                    ? null
+                                    : context.sales(
+                                        'Enter your username or work email.',
+                                      );
+                              },
                             ),
-                          ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _password,
+                              obscureText: !_visible,
+                              autofillHints: const [AutofillHints.password],
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) {
+                                if (!widget.controller.busy) _submit();
+                              },
+                              decoration: InputDecoration(
+                                labelText: context.sales('Password'),
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  tooltip: _visible
+                                      ? context.sales('Hide password')
+                                      : context.sales('Show password'),
+                                  onPressed: () =>
+                                      setState(() => _visible = !_visible),
+                                  icon: Icon(
+                                    _visible
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                  ),
+                                ),
+                              ),
+                              validator: (v) => v == null || v.isEmpty
+                                  ? context.sales('Enter your password.')
+                                  : null,
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: widget.controller.busy
+                                    ? null
+                                    : _submit,
+                                child: Text(
+                                  widget.controller.busy
+                                      ? context.sales('Please wait…')
+                                      : context.sales(
+                                          'Sign in to your company',
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        validator: (v) => v == null || v.isEmpty
-                            ? context.sales('Enter your password.')
-                            : null,
                       ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: widget.controller.busy ? null : _submit,
-                          child: Text(
-                            widget.controller.busy
-                                ? context.sales('Please wait…')
-                                : context.sales('Sign in to your company'),
-                          ),
-                        ),
-                      ),
-                      if (widget.controller.notice != null) ...[
-                        const SizedBox(height: 20),
+                      if (widget.controller.notice != null)
                         SalesNotice(context.sales(widget.controller.notice!)),
-                      ],
-                      const SizedBox(height: 28),
-                      Center(
-                        child: Text(
-                          context.sales('NEW TO JENTRA SALES?'),
-                          style: TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: widget.controller.busy
-                              ? null
-                              : widget.controller.enterPreview,
-                          icon: const Icon(Icons.play_circle_outline, size: 20),
-                          label: Text(context.sales('Explore the preview')),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       Text(
-                        context.sales(
-                          'Try the complete interface with sample data. Preview changes never create real orders.',
-                        ),
+                        context.sales('NEW TO JENTRA SALES?'),
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: Theme.of(context).textTheme.labelMedium,
                       ),
-                      const SizedBox(height: 36),
-                      Center(
+                      OutlinedButton.icon(
+                        onPressed: widget.controller.busy
+                            ? null
+                            : widget.controller.enterPreview,
+                        icon: const Icon(Icons.play_circle_outline, size: 22),
+                        label: Text(context.sales('Explore the preview')),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'Jentra Sales',
+                          context.sales(
+                            'Try the complete interface with sample data. Preview changes never create real orders.',
+                          ),
+                          textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
@@ -236,7 +190,13 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
         return SafeArea(
           child: Row(
             children: [
-              if (wide) Expanded(child: _WelcomePanel()),
+              if (wide)
+                const Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(12, 12, 0, 12),
+                    child: _WelcomePanel(),
+                  ),
+                ),
               Expanded(child: form),
             ],
           ),
@@ -246,116 +206,150 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
   );
 }
 
-class _WelcomePanel extends StatelessWidget {
+/// What the app is for, on the lime of a next step.
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.logo});
+  final bool logo;
   @override
-  Widget build(BuildContext context) => Container(
-    color: salesNavy,
-    padding: const EdgeInsets.all(56),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const JentraBrandLockup(size: 40, inverse: true),
-        const Spacer(),
-        const Text(
-          'Less admin.\nMore connections.',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 48,
-            height: 1.15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1.5,
-          ),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'From the first conversation to the final delivery,\nkeep every next step in view.',
-          style: TextStyle(color: Color(0xFFACBECE), fontSize: 17, height: 1.6),
-        ),
-        const SizedBox(height: 44),
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF102E49),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF23435F)),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+  Widget build(BuildContext context) {
+    final page = Theme.of(context);
+    return JentraBlockTile(
+      block: JentraBlock.lime,
+      padding: const EdgeInsets.fromLTRB(22, 14, 12, 24),
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Icon(Icons.check_circle_outline, color: Color(0xFF73DBBC)),
-                  SizedBox(width: 12),
-                  Text(
-                    'EVERY STEP, CONNECTED',
-                    style: TextStyle(
-                      color: Color(0xFFACBECE),
-                      fontSize: 11,
-                      letterSpacing: 1.6,
+                  if (logo)
+                    const Expanded(
+                      child: JentraBlockLogo(block: JentraBlock.lime, size: 32),
+                    ),
+                  // The menu opens over the page, so it keeps the page's colours.
+                  Theme(
+                    data: page,
+                    child: const SalesLanguageMenu(
+                      color: JentraBlockColors.ink,
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: 24),
-              _WelcomeStep(
-                Icons.people_outline,
-                'Know your customers',
-                'Your assigned portfolio, always in focus.',
+            ),
+            const SizedBox(height: 36),
+            Text(
+              'JENTRA SALES',
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: JentraBlockColors.ink, letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 4),
+            JentraBlockHeading(
+              context.sales('Your next great\nsale starts here.'),
+              style: Theme.of(context).textTheme.headlineLarge
+                  ?.copyWith(fontSize: 40, letterSpacing: -1.5),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Text(
+                context.sales(
+                  'Use your Jentra OS work account. Your company controls access to customers and orders.',
+                ),
               ),
-              SizedBox(height: 24),
-              _WelcomeStep(
-                Icons.receipt_long_outlined,
-                'Build better orders',
-                'Clear prices, careful review, fewer loose ends.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WelcomePanel extends StatelessWidget {
+  const _WelcomePanel();
+  @override
+  Widget build(BuildContext context) => Material(
+    color: context.jentraBlocks.fill(JentraBlock.navy),
+    borderRadius: BorderRadius.circular(28),
+    child: JentraBlockScope(
+      block: JentraBlock.navy,
+      child: Padding(
+        padding: const EdgeInsets.all(48),
+        child: Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const JentraBlockLogo(block: JentraBlock.navy, size: 40),
+              const Spacer(),
+              Text(
+                'Less admin.\nMore connections.',
+                style: Theme.of(context).textTheme.displayLarge
+                    ?.copyWith(fontSize: 52, letterSpacing: -2),
               ),
-              SizedBox(height: 24),
-              _WelcomeStep(
-                Icons.local_shipping_outlined,
-                'Follow through',
-                'Customer response, company review and delivery.',
+              const SizedBox(height: 20),
+              Text(
+                'From the first conversation to the final delivery,\nkeep every next step in view.',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+              const SizedBox(height: 40),
+              const Column(
+                spacing: 20,
+                children: [
+                  _WelcomeStep(
+                    JentraBlock.lime,
+                    Icons.people_outline,
+                    'Know your customers',
+                    'Your assigned portfolio, always in focus.',
+                  ),
+                  _WelcomeStep(
+                    JentraBlock.blue,
+                    Icons.receipt_long_outlined,
+                    'Build better orders',
+                    'Clear prices, careful review, fewer loose ends.',
+                  ),
+                  _WelcomeStep(
+                    JentraBlock.teal,
+                    Icons.local_shipping_outlined,
+                    'Follow through',
+                    'Customer response, company review and delivery.',
+                  ),
+                ],
+              ),
+              const Spacer(),
             ],
           ),
         ),
-        const Spacer(),
-        const Text(
-          'BUILT FOR THE WAY YOU SELL.',
-          style: TextStyle(
-            color: Color(0xFFACBECE),
-            fontSize: 11,
-            letterSpacing: 2,
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }
 
 class _WelcomeStep extends StatelessWidget {
-  const _WelcomeStep(this.icon, this.title, this.description);
+  const _WelcomeStep(this.block, this.icon, this.title, this.description);
+  final JentraBlock block;
   final IconData icon;
   final String title, description;
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Icon(icon, color: const Color(0xFF68B7FF), size: 24),
+      Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: context.jentraBlocks.fill(block),
+          borderRadius: BorderRadius.circular(17),
+        ),
+        child: Icon(icon, color: JentraBlockColors.on(block), size: 26),
+      ),
       const SizedBox(width: 16),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              description,
-              style: const TextStyle(color: Color(0xFFACBECE), fontSize: 12),
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(description, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),

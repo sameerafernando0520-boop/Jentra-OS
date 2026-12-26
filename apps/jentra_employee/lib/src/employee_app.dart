@@ -147,7 +147,16 @@ class _EmployeeAppState extends State<EmployeeApp> with WidgetsBindingObserver {
                     constraints: BoxConstraints(
                       maxHeight: constraints.maxHeight * .6,
                     ),
-                    child: SingleChildScrollView(child: widget.mfaPanel!),
+                    child: Material(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: SafeArea(
+                        bottom: false,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: widget.mfaPanel!,
+                        ),
+                      ),
+                    ),
                   ),
                 if (controller.notice != null)
                   ConstrainedBox(
@@ -158,6 +167,7 @@ class _EmployeeAppState extends State<EmployeeApp> with WidgetsBindingObserver {
                       maxHeight: constraints.maxHeight * .3,
                     ),
                     child: Material(
+                      color: Theme.of(context).scaffoldBackgroundColor,
                       child: SafeArea(
                         bottom: false,
                         child: SingleChildScrollView(
@@ -294,47 +304,30 @@ class _EmployeeAppState extends State<EmployeeApp> with WidgetsBindingObserver {
               ),
               EmployeePhase.signedOut when widget.enrollment != null =>
                 widget.enrollment!,
-              EmployeePhase.unconfigured || EmployeePhase.signedOut => Stack(
-                children: [
-                  EmployeeSignInScreen(
-                    connected: controller.phase != EmployeePhase.unconfigured,
-                    busy:
-                        controller.busy ||
-                        (widget.accountActions?.busy ?? false),
-                    error: controller.error != null
-                        ? s.failure(controller.error!)
-                        : widget.accountActions?.failure == null
-                        ? null
-                        : EmployeeAccountStrings(context)
-                              .failure(widget.accountActions!.failure!),
-                    notice: widget.accountActions?.notice == null
-                        ? null
-                        : EmployeeAccountStrings(context)
-                              .notice(widget.accountActions!.notice!),
-                    onSignIn: controller.signIn,
-                    onRequestRecovery: controller.canRecoverManagedPassword
-                        ? controller.requestManagedPasswordReset
-                        : null,
-                    onResetPassword: controller.canRecoverManagedPassword
-                        ? controller.resetManagedPassword
-                        : null,
-                    onGoogle: widget.accountActions?.google,
-                    onResendConfirmation: widget.accountActions?.resend,
-                  ),
-                  SafeArea(
-                    child: Align(
-                      alignment: Alignment.topRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8, top: 16),
-                        child: IconButton(
-                          tooltip: s('settings'),
-                          onPressed: () => _settings(context),
-                          icon: const Icon(Icons.tune),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              EmployeePhase.unconfigured ||
+              EmployeePhase.signedOut => EmployeeSignInScreen(
+                connected: controller.phase != EmployeePhase.unconfigured,
+                busy: controller.busy || (widget.accountActions?.busy ?? false),
+                error: controller.error != null
+                    ? s.failure(controller.error!)
+                    : widget.accountActions?.failure == null
+                    ? null
+                    : EmployeeAccountStrings(context)
+                          .failure(widget.accountActions!.failure!),
+                notice: widget.accountActions?.notice == null
+                    ? null
+                    : EmployeeAccountStrings(context)
+                          .notice(widget.accountActions!.notice!),
+                onSignIn: controller.signIn,
+                onRequestRecovery: controller.canRecoverManagedPassword
+                    ? controller.requestManagedPasswordReset
+                    : null,
+                onResetPassword: controller.canRecoverManagedPassword
+                    ? controller.resetManagedPassword
+                    : null,
+                onGoogle: widget.accountActions?.google,
+                onResendConfirmation: widget.accountActions?.resend,
+                onSettings: () => _settings(context),
               ),
             };
           },

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/employee_gateway.dart';
@@ -52,10 +53,12 @@ class _EmployeeAttendanceBodyState extends State<EmployeeAttendanceBody> {
       final s = EmployeeStrings.of(context);
       return EmployeePageBody(
         onRefresh: _reload,
-        children: [
-          EmployeeHeading(s('attendanceTitle'), large: true),
+        block: JentraBlock.blue,
+        title: s('attendanceTitle'),
+        header: [
+          const SizedBox(height: 8),
           Text(s('attendanceCopy')),
-          EmployeeServiceFeedback(controller: c),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: c.actionBusy || c.pending != null
                 ? null
@@ -63,40 +66,34 @@ class _EmployeeAttendanceBodyState extends State<EmployeeAttendanceBody> {
             icon: const Icon(Icons.add_task_outlined),
             label: Text(s('attendanceCapture')),
           ),
-          EmployeeServiceListState(
-            controller: c,
-            service: EmployeeService.attendance,
-          ),
+        ],
+        children: [
+          if (serviceFeedbackVisible(c)) EmployeeServiceFeedback(controller: c),
+          if (serviceStateVisible(c, EmployeeService.attendance))
+            EmployeeServiceListState(
+              controller: c,
+              service: EmployeeService.attendance,
+            ),
           for (final row
               in c.pages[EmployeeService.attendance]?.items ??
                   <EmployeeServiceRecord>[])
-            EmployeeSurface(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${serviceDate(selfMap(row.values['revision'])['start_local'], s, time: true)} – ${serviceDate(selfMap(row.values['revision'])['end_local'], s, time: true)}',
-                  ),
-                  const SizedBox(height: 8),
-                  EmployeeStatus(s(row.text('status', max: 80))),
-                  TextButton(
-                    onPressed: c.actionBusy || c.pending != null
-                        ? null
-                        : () => _request(row),
-                    child: Text(s('attendanceCorrection')),
-                  ),
-                ],
-              ),
+            _AttendanceRow(
+              row: row,
+              onCorrect: c.actionBusy || c.pending != null
+                  ? null
+                  : () => _request(row),
             ),
-          EmployeeServiceMore(
-            controller: c,
-            service: EmployeeService.attendance,
-          ),
-          EmployeeHeading(s('attendanceRequests')),
-          EmployeeServiceListState(
-            controller: c,
-            service: EmployeeService.attendanceRequests,
-          ),
+          if (serviceMoreVisible(c, EmployeeService.attendance))
+            EmployeeServiceMore(
+              controller: c,
+              service: EmployeeService.attendance,
+            ),
+          EmployeeSectionHeader(title: s('attendanceRequests')),
+          if (serviceStateVisible(c, EmployeeService.attendanceRequests))
+            EmployeeServiceListState(
+              controller: c,
+              service: EmployeeService.attendanceRequests,
+            ),
           for (final row
               in c.pages[EmployeeService.attendanceRequests]?.items ??
                   <EmployeeServiceRecord>[])
@@ -104,11 +101,8 @@ class _EmployeeAttendanceBodyState extends State<EmployeeAttendanceBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  EmployeeStatus(
-                    s(row.text('status', max: 80)),
-                    warning: row.values['status'] == 'pending_evidence',
-                  ),
-                  const SizedBox(height: 8),
+                  EmployeeStatus.record(row.text('status', max: 80), s),
+                  const SizedBox(height: 6),
                   Text(
                     serviceDate(
                       row.values['observed_at'],
@@ -116,7 +110,9 @@ class _EmployeeAttendanceBodyState extends State<EmployeeAttendanceBody> {
                       time: true,
                       zone: c.currentIdentity()?.workspace.timeZone,
                     ),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  const SizedBox(height: 2),
                   Text(row.text('reason', max: 1000)),
                   if (row.values['resolution'] != null) ...[
                     const SizedBox(height: 12),
@@ -142,14 +138,72 @@ class _EmployeeAttendanceBodyState extends State<EmployeeAttendanceBody> {
                 ],
               ),
             ),
-          EmployeeServiceMore(
-            controller: c,
-            service: EmployeeService.attendanceRequests,
-          ),
+          if (serviceMoreVisible(c, EmployeeService.attendanceRequests))
+            EmployeeServiceMore(
+              controller: c,
+              service: EmployeeService.attendanceRequests,
+            ),
         ],
       );
     },
   );
+}
+
+/// One recorded shift: the day, its status, and the times as the main figure.
+class _AttendanceRow extends StatelessWidget {
+  const _AttendanceRow({required this.row, required this.onCorrect});
+  final EmployeeServiceRecord row;
+  final VoidCallback? onCorrect;
+  @override
+  Widget build(BuildContext context) {
+    final s = EmployeeStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    final start = selfMap(row.values['revision'])['start_local'];
+    final end = selfMap(row.values['revision'])['end_local'];
+    final sameDay = serviceSameDay(start, end);
+    return EmployeeSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              if (sameDay)
+                Text(
+                  serviceDate(start, s),
+                  style: text.labelMedium?.copyWith(
+                    color: context.jentraColors.textSecondary,
+                  ),
+                ),
+              EmployeeStatus.record(row.text('status', max: 80), s),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sameDay
+                ? '${serviceTime(start, s)} – ${serviceTime(end, s)}'
+                : '${serviceDate(start, s, time: true)} – ${serviceDate(end, s, time: true)}',
+            style: (sameDay ? text.headlineMedium : text.titleLarge)?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Transform.translate(
+              offset: const Offset(-12, 0),
+              child: TextButton(
+                onPressed: onCorrect,
+                child: Text(s('attendanceCorrection')),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class EmployeeAttendanceRequestScreen extends StatefulWidget {
@@ -223,7 +277,9 @@ class _EmployeeAttendanceRequestScreenState
     builder: (context, _) {
       final s = EmployeeStrings.of(context);
       return Scaffold(
-        appBar: AppBar(
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.blue,
           title: Text(
             s(
               widget.entry == null
@@ -233,63 +289,73 @@ class _EmployeeAttendanceRequestScreenState
           ),
         ),
         body: EmployeePageBody(
-          children: [
+          block: JentraBlock.blue,
+          header: [
             Text(s('attendanceCopy')),
+            const SizedBox(height: 6),
             Text(
               '${s('requestZone')}: ${c.currentIdentity()?.workspace.timeZone ?? ''}',
             ),
-            EmployeeServiceFeedback(controller: c),
+          ],
+          children: [
+            if (serviceFeedbackVisible(c))
+              EmployeeServiceFeedback(controller: c),
             if (_error != null)
               EmployeeMessage(
                 title: employeeServiceFailure(_error!, s),
                 error: true,
               ),
-            Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: c.actionBusy
-                        ? null
-                        : () async {
-                            final value = await pickEmployeeWallTime(
-                              context,
-                              _observed,
-                              firstDate: _workplaceNow.subtract(
-                                const Duration(days: 31),
-                              ),
-                              lastDate: _workplaceNow,
-                            );
-                            if (mounted && value != null) {
-                              setState(() => _observed = value);
-                            }
-                          },
-                    icon: const Icon(Icons.schedule),
-                    label: Text(
-                      '${s('observedAt')}: ${serviceDate(_observed.toIso8601String(), s, time: true)}',
+            EmployeeSurface(
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: c.actionBusy
+                          ? null
+                          : () async {
+                              final value = await pickEmployeeWallTime(
+                                context,
+                                _observed,
+                                firstDate: _workplaceNow.subtract(
+                                  const Duration(days: 31),
+                                ),
+                                lastDate: _workplaceNow,
+                              );
+                              if (mounted && value != null) {
+                                setState(() => _observed = value);
+                              }
+                            },
+                      icon: const Icon(Icons.schedule),
+                      label: Text(
+                        '${s('observedAt')}: ${serviceDate(_observed.toIso8601String(), s, time: true)}',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _reason,
-                    enabled: !c.actionBusy,
-                    minLines: 3,
-                    maxLines: 6,
-                    maxLength: 1000,
-                    decoration: InputDecoration(labelText: s('requestReason')),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? s('requestInvalid')
-                        : null,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: c.actionBusy || c.pending != null
-                        ? null
-                        : _submit,
-                    child: Text(s('requestSend')),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _reason,
+                      enabled: !c.actionBusy,
+                      minLines: 3,
+                      maxLines: 6,
+                      maxLength: 1000,
+                      decoration: InputDecoration(
+                        labelText: s('requestReason'),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? s('requestInvalid')
+                          : null,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: c.actionBusy || c.pending != null
+                          ? null
+                          : _submit,
+                      child: Text(s('requestSend')),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

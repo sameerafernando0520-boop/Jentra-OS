@@ -34,7 +34,8 @@ void main() {
     await tester.tap(find.byKey(const Key('employee-nav-leave')));
     await tester.pumpAndSettle();
     expect(find.text('My leave requests'), findsOneWidget);
-    expect(find.text('Submitted'), findsOneWidget);
+    // Both requests now fit in the first view.
+    expect(find.text('Submitted'), findsNWidgets(2));
     await tester.scrollUntilVisible(
       find.text('Prepare a leave draft'),
       180,
@@ -47,6 +48,7 @@ void main() {
       find.byKey(const Key('employee-more-pay')),
       180,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('employee-more-pay')));
     await tester.pumpAndSettle();
     expect(find.text('My payslips'), findsOneWidget);

@@ -113,12 +113,17 @@ class _EmployeeShellState extends State<EmployeeShell> {
     if (person == null) return const SizedBox.shrink();
     final compact =
         MediaQuery.textScalerOf(context).scale(14) > 20 || s.language != 'en';
+    final block = switch (_destination) {
+      'work' => JentraBlock.blue,
+      'leave' => JentraBlock.teal,
+      'pay' => JentraBlock.navy,
+      _ => null,
+    };
     return Scaffold(
-      appBar: AppBar(
-        title: JentraBrandLockup(
-          size: 28,
-          inverse: Theme.of(context).brightness == Brightness.dark,
-        ),
+      appBar: jentraBlockAppBar(
+        context,
+        block: block,
+        title: JentraBlockLogo(block: block),
         actions: [
           IconButton(
             key: const Key('employee-refresh'),
@@ -172,71 +177,40 @@ class _EmployeeShellState extends State<EmployeeShell> {
           EmployeeMessage(title: s.failure(controller.error!), error: true),
         if (controller.hasPendingCommand)
           EmployeePendingAction(controller: controller),
-        EmployeeSurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.mark_email_unread_outlined, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(child: EmployeeHeading(s('upNext'))),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (controller.reviewsLoading) const LinearProgressIndicator(),
-              if (controller.reviewsError != null)
-                Text(s.failure(controller.reviewsError!)),
-              if (!controller.reviewsLoading && controller.reviewsError == null)
-                EmployeeStatus(
-                  toAcknowledge > 0
-                      ? '${s('reviewActions')}: $toAcknowledge'
-                      : s('noActions'),
-                  icon: toAcknowledge > 0
-                      ? Icons.mark_email_unread_outlined
-                      : Icons.check_circle_outline,
-                ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                key: const Key('employee-open-reviews'),
-                onPressed: _reviews,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                iconAlignment: IconAlignment.end,
-                label: Text(s('reviews')),
-              ),
-            ],
+        JentraBlockTile(
+          block: JentraBlock.lime,
+          icon: Icons.rate_review_outlined,
+          iconSize: 112,
+          label: Text(
+            s('upNext'),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: JentraBlockColors.ink),
+          ),
+          child: _NextStep(
+            count: toAcknowledge,
+            loading: controller.reviewsLoading,
+            failure: controller.reviewsError == null
+                ? null
+                : s.failure(controller.reviewsError!),
+            onOpen: _reviews,
           ),
         ),
         if (controller.leaveDraft != null)
-          EmployeeActionTile(
-            title: s('draftSummary'),
-            subtitle: s('notSubmitted'),
-            icon: Icons.edit_note_rounded,
+          JentraBlockTile(
+            block: JentraBlock.cyan,
+            radius: 22,
+            padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
             onTap: _draft,
+            child: _BlockRow(
+              icon: Icons.edit_note_rounded,
+              title: s('draftSummary'),
+              subtitle: s('notSubmitted'),
+            ),
           ),
-        EmployeeSectionHeader(title: s('teamServices')),
-        EmployeeServiceGroup(
-          children: [
-            EmployeeServiceRow(
-              key: const Key('employee-home-leave'),
-              title: s('leave'),
-              subtitle: s('leaveShortcut'),
-              icon: Icons.event_available_outlined,
-              onTap: () => setState(() => _destination = 'leave'),
-            ),
-            EmployeeServiceRow(
-              title: s('pay'),
-              subtitle: s('payShortcut'),
-              icon: Icons.receipt_long_outlined,
-              onTap: () => setState(() => _destination = 'pay'),
-            ),
-            EmployeeServiceRow(
-              title: s('hrHelp'),
-              subtitle: s('helpShortcut'),
-              icon: Icons.contact_support_outlined,
-              onTap: _help,
-            ),
-          ],
+        _ServiceTiles(
+          onLeave: () => setState(() => _destination = 'leave'),
+          onPay: () => setState(() => _destination = 'pay'),
+          onHelp: _help,
         ),
       ],
     );
@@ -247,11 +221,19 @@ class _EmployeeShellState extends State<EmployeeShell> {
     return EmployeePageBody(
       onRefresh: controller.refresh,
       children: [
-        EmployeeHeading(s('activity'), large: true),
-        Text(
-          s('activityCopy'),
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: context.jentraColors.textSecondary),
+        EmployeeInset(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              EmployeeHeading(s('activity'), large: true),
+              const SizedBox(height: 6),
+              Text(
+                s('activityCopy'),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: context.jentraColors.textSecondary),
+              ),
+            ],
+          ),
         ),
         if (controller.hasPendingCommand)
           EmployeePendingAction(controller: controller),
@@ -319,6 +301,7 @@ class _EmployeeShellState extends State<EmployeeShell> {
             key: Key('employee-activity-review-${review.id}'),
             title: employeeReviewPeriod(review, s.language),
             subtitle: s(review.status),
+            block: JentraBlock.lime,
             icon: review.canAcknowledge
                 ? Icons.mark_email_unread_outlined
                 : Icons.fact_check_outlined,
@@ -332,40 +315,46 @@ class _EmployeeShellState extends State<EmployeeShell> {
 
   Widget _more(EmployeeStrings s, EmployeeIdentity person) => EmployeePageBody(
     children: [
-      EmployeeHeading(s('more'), large: true),
+      EmployeeInset(child: EmployeeHeading(s('more'), large: true)),
       EmployeeSectionHeader(title: s('teamServices')),
       EmployeeActionTile(
         title: s('profile'),
         icon: Icons.person_outline,
+        block: JentraBlock.lime,
         onTap: () => _open(EmployeeProfileScreen(controller: controller)),
       ),
       EmployeeActionTile(
         title: s('reviews'),
         icon: Icons.fact_check_outlined,
+        block: JentraBlock.lime,
         onTap: _reviews,
       ),
       EmployeeActionTile(
         key: const Key('employee-more-leave'),
         title: s('leave'),
         icon: Icons.event_available_outlined,
+        block: JentraBlock.teal,
         onTap: () => setState(() => _destination = 'leave'),
       ),
       EmployeeActionTile(
         key: const Key('employee-more-work'),
         title: s('work'),
         icon: Icons.calendar_month_outlined,
+        block: JentraBlock.blue,
         onTap: () => setState(() => _destination = 'work'),
       ),
       EmployeeActionTile(
         key: const Key('employee-more-pay'),
         title: s('pay'),
         icon: Icons.receipt_long_outlined,
+        block: JentraBlock.navy,
         onTap: () => setState(() => _destination = 'pay'),
       ),
       EmployeeActionTile(
         key: const Key('employee-more-documents'),
         title: s('documents'),
         icon: Icons.folder_outlined,
+        block: JentraBlock.cyan,
         onTap: () => _open(
           EmployeePrivateServiceScreen(
             controller: controller.selfService,
@@ -377,6 +366,7 @@ class _EmployeeShellState extends State<EmployeeShell> {
         key: const Key('employee-more-cases'),
         title: s('casesTitle'),
         icon: Icons.forum_outlined,
+        block: JentraBlock.cyan,
         onTap: () => _open(
           EmployeePrivateServiceScreen(
             controller: controller.selfService,
@@ -387,14 +377,16 @@ class _EmployeeShellState extends State<EmployeeShell> {
       EmployeeActionTile(
         title: s('inboxTitle'),
         icon: Icons.inbox_outlined,
+        block: JentraBlock.cyan,
         onTap: _inbox,
       ),
       EmployeeActionTile(
         title: s('hrHelp'),
         icon: Icons.contact_support_outlined,
+        block: JentraBlock.cyan,
         onTap: _help,
       ),
-      EmployeeHeading(s('account')),
+      EmployeeSectionHeader(title: s('account')),
       EmployeeActionTile(
         key: const Key('employee-settings'),
         title: s('settings'),
@@ -443,118 +435,201 @@ class _EmployeeNavigation extends StatelessWidget {
       'activity': Icons.history_rounded,
       'more': Icons.grid_view_outlined,
     };
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.jentraColors.panel,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: context.jentraColors.border.withValues(alpha: .6),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: context.jentraColors.textPrimary.withValues(alpha: .08),
-                blurRadius: 24,
-                offset: const Offset(0, 6),
-              ),
-            ],
+    return JentraBlockNavigationBar(
+      selected: destinations.indexOf(effective),
+      onSelected: (index) => onSelected(destinations[index]),
+      destinations: [
+        for (final value in destinations)
+          JentraBlockDestination(
+            key: Key('employee-nav-$value'),
+            icon: icons[value]!,
+            label: s(value),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final value in destinations)
-                    Expanded(
-                      child: Semantics(
-                        selected: value == effective,
-                        button: true,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            key: Key('employee-nav-$value'),
-                            onTap: () => onSelected(value),
-                            borderRadius: BorderRadius.circular(20),
-                            child: AnimatedContainer(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 180),
-                              decoration: BoxDecoration(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 64,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 10,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: value == effective
-                                              ? context.jentraColors.infoSurface
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          icons[value],
-                                          size: 22,
-                                          color: value == effective
-                                              ? context.jentraColors.action
-                                              : context
-                                                    .jentraColors
-                                                    .textSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        s(value),
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(
-                                              fontSize: 12,
-                                              fontWeight: value == effective
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                              color: value == effective
-                                                  ? context.jentraColors.action
-                                                  : context
-                                                        .jentraColors
-                                                        .textSecondary,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+      ],
+    );
+  }
+}
+
+/// How many reviews wait for the employee, as the largest thing on Home.
+class _NextStep extends StatelessWidget {
+  const _NextStep({
+    required this.count,
+    required this.loading,
+    required this.failure,
+    required this.onOpen,
+  });
+  final int count;
+  final bool loading;
+  final String? failure;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final s = EmployeeStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: LinearProgressIndicator(),
+          )
+        else if (failure != null)
+          Text(failure!)
+        else if (count == 0)
+          Text(s('noActions'), style: text.headlineSmall)
+        else
+          Semantics(
+            label: '${s('reviewActions')}: $count',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$count',
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.2),
+                  style: text.displayLarge?.copyWith(fontSize: 96, height: 1),
+                ),
+                JentraBlockHeading(
+                  s('reviewActions'),
+                  style: text.headlineSmall,
+                ),
+              ],
             ),
           ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          key: const Key('employee-open-reviews'),
+          onPressed: onOpen,
+          icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+          iconAlignment: IconAlignment.end,
+          label: Text(s('reviews')),
         ),
+      ],
+    );
+  }
+}
+
+class _BlockRow extends StatelessWidget {
+  const _BlockRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+  final IconData icon;
+  final String title, subtitle;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 26),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: IconTheme.of(context).color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 8),
+      const Icon(Icons.chevron_right_rounded, size: 24),
+    ],
+  );
+}
+
+/// Leave, pay and help as unequal tiles, or under each other for large text.
+class _ServiceTiles extends StatelessWidget {
+  const _ServiceTiles({
+    required this.onLeave,
+    required this.onPay,
+    required this.onHelp,
+  });
+  final VoidCallback onLeave, onPay, onHelp;
+  @override
+  Widget build(BuildContext context) {
+    final s = EmployeeStrings.of(context);
+    Widget title(String value, {bool big = false}) => Builder(
+      builder: (context) => Text(
+        value,
+        style: big
+            ? Theme.of(context).textTheme.headlineSmall
+            : Theme.of(context).textTheme.titleMedium,
+      ),
+    );
+    final leave = JentraBlockTile(
+      key: const Key('employee-home-leave'),
+      block: JentraBlock.teal,
+      icon: Icons.event_available_outlined,
+      iconSize: 96,
+      onTap: onLeave,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          title(s('leave'), big: true),
+          const SizedBox(height: 2),
+          Text(s('leaveShortcut')),
+        ],
+      ),
+    );
+    JentraBlockTile small(
+      JentraBlock block,
+      IconData icon,
+      String label,
+      VoidCallback onTap,
+    ) => JentraBlockTile(
+      block: block,
+      icon: icon,
+      iconSize: 56,
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 14, 14, 0),
+      onTap: onTap,
+      child: title(label),
+    );
+    final pay = small(
+      JentraBlock.navy,
+      Icons.receipt_long_outlined,
+      s('pay'),
+      onPay,
+    );
+    final help = small(
+      JentraBlock.cyan,
+      Icons.contact_support_outlined,
+      s('hrHelp'),
+      onHelp,
+    );
+    if (context.jentraLargeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [leave, pay, help],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Expanded(flex: 13, child: leave),
+          Expanded(
+            flex: 10,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Expanded(child: pay),
+                Expanded(child: help),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -588,7 +663,7 @@ class EmployeeWorkspacePicker extends StatelessWidget {
       appBar: AppBar(title: Text(s('switchWorkspace'))),
       body: EmployeePageBody(
         children: [
-          Text(s('workspaceCopy')),
+          EmployeeInset(child: Text(s('workspaceCopy'))),
           for (final workspace in controller.workspaces)
             EmployeeActionTile(
               title: workspace.tenantName,

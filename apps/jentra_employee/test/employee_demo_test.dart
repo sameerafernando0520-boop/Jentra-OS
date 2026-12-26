@@ -70,11 +70,11 @@ void main() {
       final net = find.text("${strings('payNet')}: LKR 90,000.00");
       expect(net, findsOneWidget);
       await open(find.byKey(const Key('employee-payslip-$selfRecordId')));
-      expect(
-        find.text("${strings('payGross')}: LKR 100,000.00"),
-        findsOneWidget,
-      );
-      expect(net, findsOneWidget);
+      expect(find.text(strings('payGross')), findsOneWidget);
+      // The one earning in the fixture is the whole gross pay.
+      expect(find.text('LKR 100,000.00'), findsNWidgets(2));
+      expect(find.text(strings('payNet')), findsOneWidget);
+      expect(find.text('LKR 90,000.00'), findsOneWidget);
       await open(find.text(strings('payQuestion')));
       expect(find.textContaining(selfSecondId), findsOneWidget);
 
