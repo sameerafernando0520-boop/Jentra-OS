@@ -83,6 +83,25 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a tight navigation bar never makes an item too narrow', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var named = 0;
+    for (var width = 290.0; width <= 430; width += 7) {
+      tester.view.physicalSize = Size(width, 640);
+      await tester.pumpWidget(bar(['A', 'Customer', 'B', 'C', 'D']));
+      await tester.pumpAndSettle();
+      if (find.text('Customer').evaluate().isNotEmpty) named++;
+      for (final item in find.byType(InkWell).evaluate()) {
+        expect(item.size!.width, greaterThanOrEqualTo(48), reason: '$width');
+      }
+    }
+    // Both layouts were seen: with every name, and with the current one only.
+    expect(named, inExclusiveRange(0, 21));
+  });
+
   testWidgets('a heading gets smaller before it breaks a long word', (
     tester,
   ) async {

@@ -783,7 +783,14 @@ class JentraBlockNavigationBar extends StatelessWidget {
     // The gaps give way first. When the names still cannot fit whole, only the
     // current page shows its name.
     final width = math.min(560, MediaQuery.sizeOf(context).width) - 36;
-    final compact = room.fold(0, (sum, value) => sum + value) > width * 1.12;
+    final total = room.fold(0, (sum, value) => sum + value);
+    final compact = total > width * 1.12;
+    // Every item keeps 48; only the room that a longer name adds gives way.
+    final least = 48 * room.length;
+    final give = total > width
+        ? math.max(0, width - least) / (total - least)
+        : 1;
+    int share(int index) => 4800 + ((room[index] - 48) * 100 * give).floor();
 
     return Stack(
       clipBehavior: Clip.none,
@@ -834,7 +841,7 @@ class JentraBlockNavigationBar extends StatelessWidget {
                                     (width - 48 * (destinations.length - 1))
                                         .floor(),
                                   )
-                                : room[i],
+                                : share(i),
                             child: _BlockNavigationItem(
                               destination: destinations[i],
                               selected: i == selected,
