@@ -782,15 +782,21 @@ class JentraBlockNavigationBar extends StatelessWidget {
     ];
     // The gaps give way first. When the names still cannot fit whole, only the
     // current page shows its name.
-    final width = math.min(560, MediaQuery.sizeOf(context).width) - 36;
+    final width =
+        math.min(
+          560,
+          MediaQuery.sizeOf(context).width -
+              MediaQuery.paddingOf(context).horizontal,
+        ) -
+        36;
     final total = room.fold(0, (sum, value) => sum + value);
-    final compact = total > width * 1.12;
-    // Every item keeps 48; only the room that a longer name adds gives way.
     final least = 48 * room.length;
-    final give = total > width
-        ? math.max(0, width - least) / (total - least)
-        : 1;
+    final compact = least > width || total > width * 1.12;
+    // Every item keeps 48; only the room that a longer name adds gives way.
+    final give = total > width ? (width - least) / (total - least) : 1;
     int share(int index) => 4800 + ((room[index] - 48) * 100 * give).floor();
+    // A split-screen window can be too narrow for one row of full-size items.
+    final perRow = math.max(1, math.min(room.length, width ~/ 48));
 
     return Stack(
       clipBehavior: Clip.none,
@@ -827,32 +833,45 @@ class JentraBlockNavigationBar extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.all(6),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < destinations.length; i++)
-                          Expanded(
-                            flex: compact && i != selected
-                                ? 48
-                                : compact
-                                ? math.max(
-                                    48,
-                                    (width - 48 * (destinations.length - 1))
-                                        .floor(),
-                                  )
-                                : share(i),
-                            child: _BlockNavigationItem(
-                              destination: destinations[i],
-                              selected: i == selected,
-                              showLabel: !compact || i == selected,
-                              scaler: scaler,
-                              style: style,
-                              onTap: () => onSelected(i),
-                            ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (
+                        var first = 0;
+                        first < destinations.length;
+                        first += perRow
+                      )
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (
+                                var i = first;
+                                i < math.min(first + perRow, room.length);
+                                i++
+                              )
+                                Expanded(
+                                  flex: compact && i != selected
+                                      ? 48
+                                      : compact
+                                      ? math.max(
+                                          48,
+                                          (width - 48 * (perRow - 1)).floor(),
+                                        )
+                                      : share(i),
+                                  child: _BlockNavigationItem(
+                                    destination: destinations[i],
+                                    selected: i == selected,
+                                    showLabel: !compact || i == selected,
+                                    scaler: scaler,
+                                    style: style,
+                                    onTap: () => onSelected(i),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),

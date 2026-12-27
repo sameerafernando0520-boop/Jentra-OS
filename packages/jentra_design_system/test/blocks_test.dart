@@ -41,19 +41,23 @@ void main() {
     });
   }
 
-  Widget bar(List<String> names) => MaterialApp(
-    theme: jentraBlocksTheme(Brightness.light),
-    home: Scaffold(
-      bottomNavigationBar: JentraBlockNavigationBar(
-        selected: 0,
-        onSelected: (_) {},
-        destinations: [
-          for (final name in names)
-            JentraBlockDestination(icon: Icons.circle_outlined, label: name),
-        ],
-      ),
-    ),
-  );
+  Widget bar(List<String> names, [ValueChanged<int>? onSelected]) =>
+      MaterialApp(
+        theme: jentraBlocksTheme(Brightness.light),
+        home: Scaffold(
+          bottomNavigationBar: JentraBlockNavigationBar(
+            selected: 0,
+            onSelected: onSelected ?? (_) {},
+            destinations: [
+              for (final name in names)
+                JentraBlockDestination(
+                  icon: Icons.circle_outlined,
+                  label: name,
+                ),
+            ],
+          ),
+        ),
+      );
 
   testWidgets('the navigation bar keeps every name and a full touch target', (
     tester,
@@ -100,6 +104,40 @@ void main() {
     }
     // Both layouts were seen: with every name, and with the current one only.
     expect(named, inExclusiveRange(0, 21));
+  });
+
+  testWidgets('a split-screen window keeps every item at a full size', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final inset in [0.0, 40.0]) {
+      tester.view.padding = FakeViewPadding(left: inset);
+      for (final names in [
+        ['A', 'B', 'C', 'D', 'E'],
+        ['Today', 'Customers', 'Orders', 'Visits', 'More'],
+      ]) {
+        for (var width = 200.0; width <= 340; width += 7) {
+          final reason = '$names, $width wide, $inset inset';
+          tester.view.physicalSize = Size(width, 640);
+          final taps = <int>[];
+          await tester.pumpWidget(bar(names, taps.add));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: reason);
+          final items = find.byType(InkWell);
+          expect(items, findsNWidgets(5), reason: reason);
+          for (var i = 0; i < 5; i++) {
+            final box = tester.getRect(items.at(i));
+            expect(box.width, greaterThanOrEqualTo(48), reason: reason);
+            expect(box.height, greaterThanOrEqualTo(48), reason: reason);
+            expect(box.left, greaterThanOrEqualTo(inset), reason: reason);
+            expect(box.right, lessThanOrEqualTo(width), reason: reason);
+            await tester.tap(items.at(i));
+          }
+          expect(taps, [0, 1, 2, 3, 4], reason: reason);
+        }
+      }
+    }
   });
 
   testWidgets('a heading gets smaller before it breaks a long word', (
