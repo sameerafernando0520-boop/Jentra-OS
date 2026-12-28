@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/employee_self_service.dart';
@@ -7,6 +8,9 @@ import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
 import 'employee_service_common.dart';
 import 'employee_surfaces.dart';
+
+JentraBlock _serviceBlock(EmployeeService service) =>
+    service == EmployeeService.payslips ? JentraBlock.navy : JentraBlock.cyan;
 
 class EmployeePrivateServiceScreen extends StatelessWidget {
   const EmployeePrivateServiceScreen({
@@ -18,9 +22,8 @@ class EmployeePrivateServiceScreen extends StatelessWidget {
   final EmployeeService service;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(EmployeeStrings.of(context)(employeeServiceTitle(service))),
-    ),
+    // The page itself starts with its name as a large heading.
+    appBar: jentraBlockAppBar(context, block: _serviceBlock(service)),
     body: EmployeePrivateServiceBody(controller: controller, service: service),
   );
 }
@@ -104,19 +107,28 @@ class _EmployeePrivateServiceBodyState
       final service = widget.service;
       return EmployeePageBody(
         onRefresh: () => c.load(service),
-        children: [
-          EmployeeHeading(s(employeeServiceTitle(service)), large: true),
-          if (service == EmployeeService.payslips)
-            EmployeeMessage(title: s('paySynthetic'), warning: true),
-          if (service == EmployeeService.documents) Text(s('documentsCopy')),
-          EmployeeServiceFeedback(controller: c),
-          if (service == EmployeeService.cases)
+        block: _serviceBlock(service),
+        title: s(employeeServiceTitle(service)),
+        header: [
+          if (service == EmployeeService.documents) ...[
+            const SizedBox(height: 8),
+            Text(s('documentsCopy')),
+          ],
+          if (service == EmployeeService.cases) ...[
+            const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: c.actionBusy || c.pending != null ? null : _case,
               icon: const Icon(Icons.add_comment_outlined),
               label: Text(s('caseCreate')),
             ),
-          EmployeeServiceListState(controller: c, service: service),
+          ],
+        ],
+        children: [
+          if (service == EmployeeService.payslips)
+            EmployeeMessage(title: s('paySynthetic'), warning: true),
+          if (serviceFeedbackVisible(c)) EmployeeServiceFeedback(controller: c),
+          if (serviceStateVisible(c, service))
+            EmployeeServiceListState(controller: c, service: service),
           for (final row
               in c.pages[service]?.items ?? <EmployeeServiceRecord>[])
             switch (service) {
@@ -124,6 +136,7 @@ class _EmployeePrivateServiceBodyState
                 key: Key('employee-case-${row.id}'),
                 title: row.text('subject', max: 160),
                 subtitle: s(row.text('status', max: 80)),
+                block: JentraBlock.cyan,
                 icon: Icons.forum_outlined,
                 onTap: () => _open(row),
               ),
@@ -133,6 +146,7 @@ class _EmployeePrivateServiceBodyState
                     '${serviceDate(row.values['start_date'], s)} – ${serviceDate(row.values['end_date_exclusive'], s)}',
                 subtitle:
                     '${s('payNet')}: ${payslipAmount(row.values['net'], row.text('currency_code', max: 3), s)}',
+                block: JentraBlock.navy,
                 icon: Icons.receipt_long_outlined,
                 onTap: () => _open(row),
               ),
@@ -159,7 +173,8 @@ class _EmployeePrivateServiceBodyState
               ),
               _ => const SizedBox.shrink(),
             },
-          EmployeeServiceMore(controller: c, service: service),
+          if (serviceMoreVisible(c, service))
+            EmployeeServiceMore(controller: c, service: service),
         ],
       );
     },
@@ -230,15 +245,19 @@ class _EmployeePrivateDetailScreenState
     );
   }
 
-  List<Widget> _case(EmployeeServiceRecord row, EmployeeStrings s) => [
-    EmployeeHeading(row.text('subject', max: 160), large: true),
-    EmployeeStatus(s(row.text('status', max: 80))),
+  List<Widget> _caseHeader(EmployeeServiceRecord row, EmployeeStrings s) => [
+    const SizedBox(height: 10),
+    EmployeeStatus.record(row.text('status', max: 80), s),
+    const SizedBox(height: 4),
     Text(
       row.values['owner_user_id'] == null ? s('caseNoOwner') : s('caseOwner'),
     ),
-    EmployeeHeading(s('caseMessages')),
+  ];
+
+  List<Widget> _case(EmployeeServiceRecord row, EmployeeStrings s) => [
     for (final value in row.values['messages']! as List)
       EmployeeSurface(
+        tint: selfMap(value)['author_kind'] == 'employee',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -250,80 +269,132 @@ class _EmployeePrivateDetailScreenState
               ),
               style: Theme.of(context).textTheme.labelLarge,
             ),
-            Text(serviceDate(selfMap(value)['created_at'], s, time: true)),
+            Text(
+              serviceDate(selfMap(value)['created_at'], s, time: true),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 8),
             Text(selfText(selfMap(value)['body'], max: 4000)),
           ],
         ),
       ),
     if (!{'closed', 'resolved'}.contains(row.values['status'])) ...[
-      TextField(
-        key: const Key('employee-case-reply'),
-        controller: _reply,
-        enabled: !c.actionBusy,
-        minLines: 3,
-        maxLines: 8,
-        maxLength: 4000,
-        decoration: InputDecoration(labelText: s('caseMessage')),
-      ),
-      FilledButton(
-        onPressed: c.actionBusy || c.pending != null ? null : () => _send(row),
-        child: Text(s('caseReply')),
-      ),
-    ] else
-      Text(s('caseClosed')),
-    EmployeeHeading(s('caseHistory')),
-    for (final value in row.values['history']! as List)
-      Text(
-        '${serviceDate(selfMap(value)['created_at'], s, time: true)} · ${s(selfText(selfMap(value)['status'], max: 80))}',
-      ),
-  ];
-  List<Widget> _payslip(EmployeeServiceRecord row, EmployeeStrings s) => [
-    EmployeeMessage(title: s('paySynthetic'), warning: true),
-    EmployeeHeading(
-      '${serviceDate(row.values['start_date'], s)} – ${serviceDate(row.values['end_date_exclusive'], s)}',
-      large: true,
-    ),
-    Text(
-      '${s('payIssued')}: ${serviceDate(row.values['issued_at'], s, time: true)}',
-    ),
-    EmployeeSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final field in const [
-            ('gross', 'payGross'),
-            ('deductions', 'payDeductions'),
-            ('net', 'payNet'),
-            ('employer_cost', 'payEmployer'),
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                '${s(field.$2)}: ${payslipAmount(row.values[field.$1], row.text('currency_code', max: 3), s)}',
-              ),
-            ),
-        ],
-      ),
-    ),
-    EmployeeHeading(s('payComponents')),
-    for (final line in row.values['lines']! as List)
       EmployeeSurface(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(selfText(selfMap(line)['code'], max: 80)),
-            Text(
-              payslipAmount(
-                selfMap(line)['amount'],
-                row.text('currency_code', max: 3),
-                s,
-              ),
+            TextField(
+              key: const Key('employee-case-reply'),
+              controller: _reply,
+              enabled: !c.actionBusy,
+              minLines: 3,
+              maxLines: 8,
+              maxLength: 4000,
+              decoration: InputDecoration(labelText: s('caseMessage')),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: c.actionBusy || c.pending != null
+                  ? null
+                  : () => _send(row),
+              child: Text(s('caseReply')),
             ),
           ],
         ),
       ),
-    Text('${s('payRevision')}: ${row.values['payslip_revision_id']}'),
+    ] else
+      EmployeeInset(child: Text(s('caseClosed'))),
+    EmployeeSectionHeader(title: s('caseHistory')),
+    EmployeeSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final value in row.values['history']! as List)
+            EmployeeFact(
+              serviceDate(selfMap(value)['created_at'], s, time: true),
+              s(selfText(selfMap(value)['status'], max: 80)),
+            ),
+        ],
+      ),
+    ),
+  ];
+  String _amount(EmployeeServiceRecord row, Object? value, EmployeeStrings s) =>
+      payslipAmount(value, row.text('currency_code', max: 3), s);
+
+  List<Widget> _payslipHeader(EmployeeServiceRecord row, EmployeeStrings s) => [
+    // The warning keeps its own colours on the dark header.
+    Theme(
+      data: Theme.of(context),
+      child: EmployeeMessage(title: s('paySynthetic'), warning: true),
+    ),
+    const SizedBox(height: 16),
+    Text(
+      '${serviceDate(row.values['start_date'], s)} – ${serviceDate(row.values['end_date_exclusive'], s)}',
+    ),
+    const SizedBox(height: 12),
+    _PayAmount(
+      label: s('payNet'),
+      amount: _amount(row, row.values['net'], s),
+      large: true,
+    ),
+    const SizedBox(height: 8),
+    Text(
+      '${s('payIssued')}: ${serviceDate(row.values['issued_at'], s, time: true)}',
+    ),
+  ];
+
+  List<Widget> _payslip(EmployeeServiceRecord row, EmployeeStrings s) => [
+    Builder(
+      builder: (context) {
+        final pair = [
+          for (final field in const [
+            ('gross', 'payGross'),
+            ('deductions', 'payDeductions'),
+          ])
+            EmployeeSurface(
+              child: _PayAmount(
+                label: s(field.$2),
+                amount: _amount(row, row.values[field.$1], s),
+              ),
+            ),
+        ];
+        if (context.jentraLargeText) {
+          return Column(spacing: 8, children: pair);
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [for (final item in pair) Expanded(child: item)],
+          ),
+        );
+      },
+    ),
+    EmployeeSurface(
+      child: EmployeeFact(
+        s('payEmployer'),
+        _amount(row, row.values['employer_cost'], s),
+      ),
+    ),
+    EmployeeSectionHeader(title: s('payComponents')),
+    EmployeeSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final line in row.values['lines']! as List)
+            EmployeeFact(
+              selfText(selfMap(line)['code'], max: 80),
+              _amount(row, selfMap(line)['amount'], s),
+            ),
+        ],
+      ),
+    ),
+    EmployeeInset(
+      child: Text(
+        '${s('payRevision')}: ${row.values['payslip_revision_id']}',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ),
     OutlinedButton.icon(
       onPressed: c.actionBusy || c.pending != null
           ? null
@@ -338,24 +409,70 @@ class _EmployeePrivateDetailScreenState
     builder: (context, _) {
       final s = EmployeeStrings.of(context);
       final row = _loading ? null : c.detailFor(widget.service, widget.id);
+      final block = _serviceBlock(widget.service);
+      final isCase = widget.service == EmployeeService.cases;
       return Scaffold(
-        appBar: AppBar(title: Text(s(employeeServiceTitle(widget.service)))),
+        appBar: jentraBlockAppBar(
+          context,
+          block: block,
+          title: Text(s(employeeServiceTitle(widget.service))),
+        ),
         body: EmployeePageBody(
           onRefresh: _load,
+          block: block,
+          title: isCase ? row?.text('subject', max: 160) : null,
+          header: [
+            if (row != null)
+              ...(isCase ? _caseHeader(row, s) : _payslipHeader(row, s)),
+          ],
           children: [
-            EmployeeServiceFeedback(controller: c),
+            if (serviceFeedbackVisible(c))
+              EmployeeServiceFeedback(controller: c),
             if (_loading) const LinearProgressIndicator(),
             if (!_loading && row == null && c.actionError == null)
               EmployeeMessage(title: s('serviceEmpty')),
-            if (row != null)
-              ...(widget.service == EmployeeService.cases
-                  ? _case(row, s)
-                  : _payslip(row, s)),
+            if (row != null) ...(isCase ? _case(row, s) : _payslip(row, s)),
           ],
         ),
       );
     },
   );
+}
+
+/// A pay figure under its label. A long amount shrinks to fit, never cut off.
+class _PayAmount extends StatelessWidget {
+  const _PayAmount({
+    required this.label,
+    required this.amount,
+    this.large = false,
+  });
+  final String label, amount;
+  final bool large;
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: large ? text.labelLarge : text.bodySmall),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              amount,
+              maxLines: 1,
+              style: (large ? text.displayLarge : text.titleLarge)?.copyWith(
+                fontSize: large ? 48 : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class EmployeeCaseComposeScreen extends StatefulWidget {
@@ -409,12 +526,15 @@ class _EmployeeCaseComposeScreenState extends State<EmployeeCaseComposeScreen> {
     builder: (context, _) {
       final s = EmployeeStrings.of(context);
       return Scaffold(
-        appBar: AppBar(title: Text(s('caseCreate'))),
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.cyan,
+          title: Text(s('caseCreate')),
+        ),
         body: EmployeePageBody(
+          block: JentraBlock.cyan,
+          title: s(widget.payslip == null ? 'caseGeneral' : 'casePayroll'),
           children: [
-            EmployeeHeading(
-              s(widget.payslip == null ? 'caseGeneral' : 'casePayroll'),
-            ),
             if (widget.payslip != null)
               EmployeeMessage(
                 title: s('paySynthetic'),
@@ -422,41 +542,48 @@ class _EmployeeCaseComposeScreenState extends State<EmployeeCaseComposeScreen> {
                     '${s('payRevision')}: ${widget.payslip!.values['payslip_revision_id']}',
                 warning: true,
               ),
-            EmployeeServiceFeedback(controller: c),
-            Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    key: const Key('employee-case-subject'),
-                    controller: _subject,
-                    enabled: !c.actionBusy,
-                    maxLength: 160,
-                    decoration: InputDecoration(labelText: s('caseSubject')),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? s('requestInvalid')
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    key: const Key('employee-case-body'),
-                    controller: _body,
-                    enabled: !c.actionBusy,
-                    minLines: 4,
-                    maxLines: 10,
-                    maxLength: 4000,
-                    decoration: InputDecoration(labelText: s('caseMessage')),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? s('requestInvalid')
-                        : null,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: c.actionBusy || c.pending != null ? null : _send,
-                    child: Text(s('requestSend')),
-                  ),
-                ],
+            if (serviceFeedbackVisible(c))
+              EmployeeServiceFeedback(controller: c),
+            EmployeeSurface(
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      key: const Key('employee-case-subject'),
+                      controller: _subject,
+                      enabled: !c.actionBusy,
+                      maxLength: 160,
+                      decoration: InputDecoration(labelText: s('caseSubject')),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? s('requestInvalid')
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      key: const Key('employee-case-body'),
+                      controller: _body,
+                      enabled: !c.actionBusy,
+                      minLines: 4,
+                      maxLines: 10,
+                      maxLength: 4000,
+                      decoration: InputDecoration(labelText: s('caseMessage')),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? s('requestInvalid')
+                          : null,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: c.actionBusy || c.pending != null
+                          ? null
+                          : _send,
+                      child: Text(s('requestSend')),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -514,16 +641,20 @@ class _EmployeeInboxScreenState extends State<EmployeeInboxScreen> {
     builder: (context, _) {
       final s = EmployeeStrings.of(context);
       return Scaffold(
-        appBar: AppBar(title: Text(s('inboxTitle'))),
+        appBar: jentraBlockAppBar(context, block: JentraBlock.cyan),
         body: EmployeePageBody(
           onRefresh: () => c.load(EmployeeService.inbox),
+          block: JentraBlock.cyan,
+          title: s('inboxTitle'),
+          header: [const SizedBox(height: 8), Text(s('inboxCopyNew'))],
           children: [
-            Text(s('inboxCopyNew')),
-            EmployeeServiceFeedback(controller: c),
-            EmployeeServiceListState(
-              controller: c,
-              service: EmployeeService.inbox,
-            ),
+            if (serviceFeedbackVisible(c))
+              EmployeeServiceFeedback(controller: c),
+            if (serviceStateVisible(c, EmployeeService.inbox))
+              EmployeeServiceListState(
+                controller: c,
+                service: EmployeeService.inbox,
+              ),
             for (final row
                 in c.pages[EmployeeService.inbox]?.items ??
                     <EmployeeServiceRecord>[])
@@ -531,10 +662,18 @@ class _EmployeeInboxScreenState extends State<EmployeeInboxScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    EmployeeHeading(s('inboxGenericTitle')),
-                    const SizedBox(height: 8),
+                    Text(
+                      s('inboxGenericTitle'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
                     Text(s('inboxGenericBody')),
-                    Text(serviceDate(row.values['created_at'], s, time: true)),
+                    const SizedBox(height: 4),
+                    Text(
+                      serviceDate(row.values['created_at'], s, time: true),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
                     EmployeeStatus(
                       s(
                         row.values['status'] == 'unread'
@@ -545,12 +684,14 @@ class _EmployeeInboxScreenState extends State<EmployeeInboxScreen> {
                           ? Icons.mark_email_unread_outlined
                           : Icons.mark_email_read_outlined,
                     ),
-                    if (_destination(row) != null)
+                    if (_destination(row) != null) ...[
+                      const SizedBox(height: 12),
                       OutlinedButton(
                         onPressed: () =>
                             widget.onOpenDestination(_destination(row)!),
                         child: Text(s('inboxOpen')),
                       ),
+                    ],
                     if (row.values['status'] == 'unread')
                       TextButton(
                         onPressed: c.actionBusy ? null : () => c.markRead(row),
@@ -559,7 +700,11 @@ class _EmployeeInboxScreenState extends State<EmployeeInboxScreen> {
                   ],
                 ),
               ),
-            EmployeeServiceMore(controller: c, service: EmployeeService.inbox),
+            if (serviceMoreVisible(c, EmployeeService.inbox))
+              EmployeeServiceMore(
+                controller: c,
+                service: EmployeeService.inbox,
+              ),
           ],
         ),
       );

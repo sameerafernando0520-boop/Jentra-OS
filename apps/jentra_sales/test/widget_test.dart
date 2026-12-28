@@ -159,6 +159,34 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Dark $page');
     }
   });
+  testWidgets('a sheet opened from a coloured block keeps the page colours', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = SalesController(store: MemorySalesStore());
+    addTearDown(c.dispose);
+    c.toggleTheme();
+    await c.enterPreview();
+    await tester.pumpWidget(SalesApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View customer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View customer'));
+    await tester.pumpAndSettle();
+    // This button stands on the lime customer heading, which has dark text.
+    await tester.ensureVisible(find.text('New order').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New order').last);
+    await tester.pumpAndSettle();
+    final sheet = tester.element(find.text('Build the order'));
+    expect(
+      Theme.of(sheet).textTheme.bodyMedium!.color!.computeLuminance(),
+      greaterThan(.7),
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('dirty order cannot be closed without a discard choice', (
     tester,
   ) async {

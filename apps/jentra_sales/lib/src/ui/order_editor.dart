@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../models.dart';
 import '../sales_controller.dart';
 import 'components.dart';
+import 'orders.dart';
 
 Future<void> openOrderEditor(
   BuildContext context,
@@ -242,6 +244,20 @@ class _OrderEditorState extends State<OrderEditor> {
     });
   }
 
+  /// The running subtotal, or a dash while a quantity is not valid yet.
+  String get _subtotal {
+    try {
+      final totals = _lines.map((line) => line.total);
+      return money(
+        totals.isEmpty
+            ? '0.00'
+            : totals.reduce((a, b) => a + b).toDecimalString(),
+      );
+    } on FormatException {
+      return '—';
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _allowClose,
@@ -250,406 +266,411 @@ class _OrderEditorState extends State<OrderEditor> {
     },
     child: _locked
         ? const SizedBox.shrink()
-        : Column(
-            children: [
+        : LayoutBuilder(
+            builder: (context, box) {
+              final order = _review ? _order() : null;
+              return SalesSheet(
+                // Review starts at its top, not where the form was scrolled to.
+                key: ValueKey(_review),
+                block: _review ? JentraBlock.navy : JentraBlock.blue,
+                title: _review
+                    ? 'Review your order'
+                    : widget.draft == null
+                    ? 'New order'
+                    : 'Continue your draft',
+                closeLabel: 'Close order editor',
+                onClose: _saving ? null : _close,
+                below: _Steps(review: _review),
+                header: order == null ? const [] : _reviewHeader(order),
+                footer: _footer(roomy: box.maxHeight >= 560),
+                children: order == null
+                    ? [_buildForm(context)]
+                    : _reviewRows(order),
+              );
+            },
+          ),
+  );
+
+  Widget _footer({required bool roomy}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      if (_error != null)
+        SalesNotice(_error!, icon: Icons.error_outline, warning: true),
+      JentraBlockTile(
+        block: JentraBlock.navy,
+        radius: 24,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_review && roomy)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge(_quantities.values.toList()),
+                  builder: (_, _) =>
+                      SalesAmount('Subtotal', _subtotal, size: 26),
+                ),
+              ),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            if (_review) {
+                              setState(() => _review = false);
+                            } else {
+                              _close();
+                            }
+                          },
+                    child: Text(
+                      _review ? 'Back to edit' : 'Cancel',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : _review
+                        ? _save
+                        : _next,
+                    child: Text(
+                      _saving
+                          ? 'Saving…'
+                          : _review
+                          ? 'Save local draft'
+                          : 'Review order',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildForm(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        SalesPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Start with your customer'),
+              DropdownButtonFormField<String>(
+                initialValue: _customer,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Customer',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+                items: widget.c.customers
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.name, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => _customer = v),
+                validator: (v) => v == null ? 'Choose a customer.' : null,
+              ),
+            ],
+          ),
+        ),
+        const SectionTitle('Build the order', inPanel: false),
+        for (final product in _products)
+          SalesPanel(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    ProductIcon(product, size: 48),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _review
-                                ? 'Review your order'
-                                : widget.draft == null
-                                ? 'New order'
-                                : 'Continue your draft',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            product.name,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const SizedBox(height: 4),
                           Text(
-                            _review
-                                ? '02 / Review & save locally'
-                                : '01 / Customer, products & terms',
+                            '${product.code} · ${money(product.price)} / ${product.unit}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Close order editor',
-                      onPressed: _saving ? null : _close,
-                      icon: const Icon(Icons.close),
+                      tooltip: 'Remove ${product.name}',
+                      onPressed: () {
+                        setState(() {
+                          _products.remove(product);
+                          _quantities.remove(product.id)?.dispose();
+                        });
+                      },
+                      icon: const Icon(Icons.close, size: 18),
                     ),
                   ],
                 ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: _review
-                      ? _reviewContent(context)
-                      : Form(
-                          key: _form,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SectionTitle('Start with your customer'),
-                              DropdownButtonFormField<String>(
-                                initialValue: _customer,
-                                isExpanded: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'Customer',
-                                  prefixIcon: Icon(Icons.person_outline),
-                                ),
-                                items: widget.c.customers
-                                    .map(
-                                      (c) => DropdownMenuItem(
-                                        value: c.id,
-                                        child: Text(
-                                          c.name,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (v) => setState(() => _customer = v),
-                                validator: (v) =>
-                                    v == null ? 'Choose a customer.' : null,
-                              ),
-                              const SizedBox(height: 28),
-                              SectionTitle(
-                                'Build the order',
-                                action: TextButton.icon(
-                                  onPressed: _add,
-                                  icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('Add product'),
-                                ),
-                              ),
-                              if (_products.isEmpty)
-                                SalesPanel(
-                                  child: SalesEmpty(
-                                    'Make room for a great order.',
-                                    'Choose products from your sample catalogue.',
-                                    action: OutlinedButton.icon(
-                                      onPressed: _add,
-                                      icon: const Icon(Icons.add),
-                                      label: const Text('Browse products'),
-                                    ),
-                                  ),
-                                ),
-                              for (final product in _products)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: SalesPanel(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            ProductIcon(product, size: 44),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    product.name,
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    '${product.code} · ${money(product.price)} / ${product.unit}',
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            IconButton(
-                                              tooltip: 'Remove ${product.name}',
-                                              onPressed: () {
-                                                setState(() {
-                                                  _products.remove(product);
-                                                  _quantities
-                                                      .remove(product.id)
-                                                      ?.dispose();
-                                                });
-                                              },
-                                              icon: const Icon(
-                                                Icons.close,
-                                                size: 18,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        TextFormField(
-                                          key: ValueKey(product.id),
-                                          controller: _quantities[product.id],
-                                          keyboardType:
-                                              const TextInputType.numberWithOptions(
-                                                decimal: true,
-                                              ),
-                                          decoration: InputDecoration(
-                                            labelText:
-                                                'Quantity · ${product.unit}',
-                                            helperText: 'Up to 3 decimal places. Example: 12.5',
-                                          ),
-                                          validator: (v) {
-                                            try {
-                                              parseQuantity(v ?? '');
-                                              return null;
-                                            } on FormatException catch (e) {
-                                              return e.message;
-                                            }
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              const SizedBox(height: 12),
-                              const SectionTitle('Delivery & reference'),
-                              TextFormField(
-                                controller: _reference,
-                                maxLength: 120,
-                                decoration: const InputDecoration(
-                                  labelText: 'Customer reference (optional)',
-                                  hintText: 'PO number or visit reference',
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  final date = await showDatePicker(
-                                    context: context,
-                                    initialDate: widget.c.now(),
-                                    firstDate: DateUtils.dateOnly(
-                                      widget.c.now(),
-                                    ),
-                                    lastDate: widget.c.now().add(
-                                      const Duration(days: 365),
-                                    ),
-                                  );
-                                  if (date != null && mounted) {
-                                    setState(
-                                      () => _requestedDate = DateFormat(
-                                        'yyyy-MM-dd',
-                                      ).format(date),
-                                    );
-                                  }
-                                },
-                                icon: const Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  _requestedDate.isEmpty
-                                      ? 'Choose requested delivery date'
-                                      : 'Requested delivery: $_requestedDate',
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              const SectionTitle('Request a discount'),
-                              const Text(
-                                'A discount request needs company approval. Your requested percentage does not change the current price.',
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                controller: _discount,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Requested discount (%)',
-                                ),
-                                validator: (v) {
-                                  try {
-                                    parseDiscount(v ?? '');
-                                    return null;
-                                  } on FormatException catch (e) {
-                                    return e.message;
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                controller: _reason,
-                                maxLength: 500,
-                                decoration: const InputDecoration(
-                                  labelText: 'Discount reason',
-                                ),
-                                validator: (v) {
-                                  try {
-                                    if (parseDiscount(_discount.text)
-                                            .isPositive &&
-                                        (v == null || v.trim().isEmpty)) {
-                                      return 'Add a reason for your discount request.';
-                                    }
-                                  } on Object {
-                                    return null;
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              TextFormField(
-                                controller: _notes,
-                                minLines: 2,
-                                maxLines: 4,
-                                maxLength: 2000,
-                                decoration: const InputDecoration(
-                                  labelText: 'Order notes (optional)',
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              const SalesNotice(
-                                'Preview prices and availability are illustrative. Online review must confirm current prices, tax, credit and stock before a real order can be submitted.',
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                  child: SalesNotice(_error!, icon: Icons.error_outline),
-                ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _saving
-                            ? null
-                            : () {
-                                if (_review) {
-                                  setState(() => _review = false);
-                                } else {
-                                  _close();
-                                }
-                              },
-                        child: Text(_review ? 'Back to edit' : 'Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : _review
-                            ? _save
-                            : _next,
-                        icon: Icon(
-                          _review ? Icons.save_outlined : Icons.arrow_forward,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _saving
-                              ? 'Saving…'
-                              : _review
-                              ? 'Save local draft'
-                              : 'Review order',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-  );
-
-  Widget _reviewContent(BuildContext context) {
-    final order = _order();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SalesNotice(
-          'Preview review · Not saved yet. Save on this device for up to 24 hours. No real order will be submitted.',
-        ),
-        const SizedBox(height: 24),
-        Text(
-          widget.c.customer(_customer!).name,
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(widget.c.customer(_customer!).address),
-        const SizedBox(height: 8),
-        Text(widget.c.customer(_customer!).terms),
-        const SizedBox(height: 24),
-        const SectionTitle('Your order'),
-        for (final line in order.lines)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line.product.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${line.quantity} ${line.product.unit} × ${money(line.product.price)}',
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  money(line.total.toDecimalString()),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: ValueKey(product.id),
+                  controller: _quantities[product.id],
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Quantity · ${product.unit}',
+                    helperText: 'Up to 3 decimal places. Example: 12.5',
+                  ),
+                  validator: (v) {
+                    try {
+                      parseQuantity(v ?? '');
+                      return null;
+                    } on FormatException catch (e) {
+                      return e.message;
+                    }
+                  },
                 ),
               ],
             ),
           ),
-        const Divider(),
-        const SizedBox(height: 16),
-        Text(
-          'Subtotal  ${money(order.subtotal.toDecimalString())}',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
+        SalesLink(
+          title: 'Add product',
+          subtitle: _products.isEmpty
+              ? 'Choose products from your sample catalogue.'
+              : null,
+          icon: Icons.add_rounded,
+          block: JentraBlock.cyan,
+          onTap: _add,
         ),
-        const SizedBox(height: 12),
-        const Text('Tax & final total: available after online review.'),
-        const SizedBox(height: 12),
-        Text(
-          'Discount request: ${order.discount}% · ${order.discountReason.isEmpty ? 'No discount requested' : order.discountReason}',
+        SalesPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Delivery & reference'),
+              TextFormField(
+                controller: _reference,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'Customer reference (optional)',
+                  hintText: 'PO number or visit reference',
+                ),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final date = await showDatePicker(
+                    context: context,
+                    initialDate: widget.c.now(),
+                    firstDate: DateUtils.dateOnly(widget.c.now()),
+                    lastDate: widget.c.now().add(const Duration(days: 365)),
+                  );
+                  if (date != null && mounted) {
+                    setState(
+                      () =>
+                          _requestedDate = DateFormat('yyyy-MM-dd')
+                              .format(date),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(
+                  _requestedDate.isEmpty
+                      ? 'Choose requested delivery date'
+                      : 'Requested delivery: $_requestedDate',
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          'Requested delivery: ${order.requestedDate.isEmpty ? 'Not selected' : order.requestedDate}',
+        SalesPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Request a discount'),
+              const Text(
+                'A discount request needs company approval. Your requested percentage does not change the current price.',
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _discount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Requested discount (%)',
+                ),
+                validator: (v) {
+                  try {
+                    parseDiscount(v ?? '');
+                    return null;
+                  } on FormatException catch (e) {
+                    return e.message;
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _reason,
+                maxLength: 500,
+                decoration: const InputDecoration(labelText: 'Discount reason'),
+                validator: (v) {
+                  try {
+                    if (parseDiscount(_discount.text).isPositive &&
+                        (v == null || v.trim().isEmpty)) {
+                      return 'Add a reason for your discount request.';
+                    }
+                  } on Object {
+                    return null;
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
         ),
-        if (order.reference.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Reference: ${order.reference}'),
-        ],
-        if (order.notes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Notes: ${order.notes}'),
-        ],
-        const SizedBox(height: 24),
+        SalesPanel(
+          child: TextFormField(
+            controller: _notes,
+            minLines: 2,
+            maxLines: 4,
+            maxLength: 2000,
+            decoration: const InputDecoration(
+              labelText: 'Order notes (optional)',
+            ),
+          ),
+        ),
         const SalesNotice(
-          'Customer response: not requested. Company approval: not submitted. Delivery: not scheduled. These remain separate facts.',
+          'Preview prices and availability are illustrative. Online review must confirm current prices, tax, credit and stock before a real order can be submitted.',
         ),
       ],
-    );
+    ),
+  );
+
+  List<Widget> _reviewHeader(SalesOrder order) {
+    final customer = widget.c.customer(order.customerId);
+    return [
+      Builder(
+        builder: (context) => Text(
+          customer.name,
+          textScaler: context.jentraHeadingScaler,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(customer.address),
+      Text(customer.terms),
+      const SizedBox(height: 14),
+      Builder(
+        builder: (context) =>
+            SalesAmount('Subtotal', money(order.subtotal.toDecimalString())),
+      ),
+      const SizedBox(height: 4),
+      const Text('Tax & final total: available after online review.'),
+    ];
   }
+
+  List<Widget> _reviewRows(SalesOrder order) => [
+    const SalesNotice(
+      'Preview review · Not saved yet. Save on this device for up to 24 hours. No real order will be submitted.',
+      warning: true,
+    ),
+    OrderStates(
+      customer: order.customerState,
+      company: order.companyState,
+      delivery: order.deliveryState,
+    ),
+    const SectionTitle('Your order', inPanel: false),
+    for (final line in order.lines) OrderLineRow(line),
+    SalesPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SalesFact(
+            'Discount request',
+            '${order.discount}% · ${order.discountReason.isEmpty ? 'No discount requested' : order.discountReason}',
+          ),
+          SalesFact(
+            'Requested delivery',
+            order.requestedDate.isEmpty ? 'Not selected' : order.requestedDate,
+          ),
+          if (order.reference.isNotEmpty)
+            SalesFact('Reference', order.reference),
+          if (order.notes.isNotEmpty) SalesFact('Notes', order.notes),
+        ],
+      ),
+    ),
+  ];
+}
+
+/// Build, then review: where the order is now.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.review});
+  final bool review;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 8, 12, 0),
+    child: Row(
+      spacing: 8,
+      children: [
+        for (final (index, label) in ['1  Build', '2  Review'].indexed)
+          Expanded(
+            child: Semantics(
+              selected: review == (index == 1),
+              child: Container(
+                alignment: Alignment.center,
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: review == (index == 1)
+                      ? JentraBlockColors.lime
+                      : Colors.white.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  label,
+                  textScaler: context.jentraHeadingScaler,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: review == (index == 1)
+                        ? JentraBlockColors.ink
+                        : Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _ProductPicker extends StatefulWidget {
@@ -671,59 +692,41 @@ class _ProductPickerState extends State<_ProductPicker> {
               '${p.name} ${p.code}'.toLowerCase().contains(query.toLowerCase()),
         )
         .toList();
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Add a product',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Close products',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+    final theme = Theme.of(context);
+    return SalesSheet(
+      block: JentraBlock.cyan,
+      title: 'Add a product',
+      closeLabel: 'Close products',
+      onClose: () => Navigator.pop(context),
+      below: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 8, 12, 4),
+        child: Theme(
+          data: theme,
           child: TextField(
             autofocus: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Search products',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search),
+              fillColor: context.jentraColors.panel,
             ),
             onChanged: (v) => setState(() => query = v),
           ),
         ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              if (products.isEmpty)
-                const SalesEmpty(
-                  'No more matching products',
-                  'Try another search or change the quantity of an existing line.',
-                ),
-              for (final p in products)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  leading: ProductIcon(p, size: 44),
-                  title: Text(p.name),
-                  subtitle: Text('${p.code} · ${money(p.price)} / ${p.unit}'),
-                  trailing: const Icon(Icons.add_circle_outline),
-                  onTap: () => Navigator.pop(context, p),
-                ),
-            ],
+      ),
+      children: [
+        if (products.isEmpty)
+          const SalesEmpty(
+            'No more matching products',
+            'Try another search or change the quantity of an existing line.',
           ),
-        ),
+        for (final p in products)
+          SalesLink(
+            leading: ProductIcon(p, size: 48),
+            title: p.name,
+            subtitle: '${p.code} · ${money(p.price)} / ${p.unit}',
+            trailing: const Icon(Icons.add_circle_outline),
+            onTap: () => Navigator.pop(context, p),
+          ),
       ],
     );
   }

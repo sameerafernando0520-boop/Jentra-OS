@@ -37,11 +37,18 @@ class _EmployeeHelpScreenState extends State<EmployeeHelpScreen> {
       _ => 'helpAccount',
     };
     return Scaffold(
-      appBar: AppBar(title: Text(s('hrHelp'))),
+      appBar: jentraBlockAppBar(
+        context,
+        block: JentraBlock.cyan,
+        title: Text(s('hrHelp')),
+      ),
       body: EmployeePageBody(
-        children: [
-          EmployeeHeading(s('helpTopics'), large: true),
+        block: JentraBlock.cyan,
+        title: s('helpTopics'),
+        header: [
+          const SizedBox(height: 8),
           Text(s('helpIntro')),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -49,7 +56,15 @@ class _EmployeeHelpScreenState extends State<EmployeeHelpScreen> {
               for (final topic in _topics.entries)
                 ChoiceChip(
                   key: Key('employee-help-${topic.key}'),
-                  avatar: Icon(topic.value.$2, size: 18),
+                  avatar: Icon(
+                    topic.value.$2,
+                    size: 18,
+                    color: _topic != topic.key
+                        ? context.jentraColors.textPrimary
+                        : Theme.of(context).brightness == Brightness.dark
+                        ? JentraBlockColors.ink
+                        : Colors.white,
+                  ),
                   label: Text(s(topic.value.$1)),
                   selected: _topic == topic.key,
                   onSelected: (_) => setState(() => _topic = topic.key),
@@ -57,6 +72,8 @@ class _EmployeeHelpScreenState extends State<EmployeeHelpScreen> {
                 ),
             ],
           ),
+        ],
+        children: [
           EmployeeSurface(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

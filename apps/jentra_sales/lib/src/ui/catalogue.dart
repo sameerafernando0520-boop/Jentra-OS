@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../sales_controller.dart';
 import 'components.dart';
@@ -25,22 +26,20 @@ class _SalesCatalogueState extends State<SalesCatalogue> {
               ),
         )
         .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SalesPageBody(
+      block: JentraBlock.cyan,
+      title: 'A catalogue worth knowing.',
+      subtitle: 'Find the right product for your next customer conversation.',
       children: [
-        const PageHeading(
-          'A catalogue worth knowing.',
-          'Find the right product for your next customer conversation.',
-        ),
         TextField(
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Search catalogue',
             hintText: 'Product name or code',
-            prefixIcon: Icon(Icons.search),
+            prefixIcon: const Icon(Icons.search),
+            fillColor: context.jentraColors.panel,
           ),
           onChanged: (v) => setState(() => _query = v),
         ),
-        const SizedBox(height: 20),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -56,11 +55,9 @@ class _SalesCatalogueState extends State<SalesCatalogue> {
               ),
           ],
         ),
-        const SizedBox(height: 24),
         const SalesNotice(
           'Preview catalogue · Sample prices and stock. Availability is advisory and is not a reservation. Current company prices and stock must be reviewed online.',
         ),
-        const SizedBox(height: 24),
         if (items.isEmpty)
           const SalesEmpty(
             'No matching products',
@@ -76,12 +73,12 @@ class _SalesCatalogueState extends State<SalesCatalogue> {
                 ? 2
                 : 1;
             return Wrap(
-              spacing: 20,
-              runSpacing: 20,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final p in items)
                   SizedBox(
-                    width: (box.maxWidth - 20 * (count - 1)) / count,
+                    width: (box.maxWidth - 8 * (count - 1)) / count,
                     child: SalesPanel(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,24 +93,22 @@ class _SalesCatalogueState extends State<SalesCatalogue> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 14),
                           Text(
                             p.name,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 2),
                           Text(
                             '${p.code} · ${p.unit}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
                           Text(
                             money(p.price),
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 4),
                           Row(
                             children: [
                               Icon(
@@ -132,7 +127,7 @@ class _SalesCatalogueState extends State<SalesCatalogue> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 14),
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton.icon(

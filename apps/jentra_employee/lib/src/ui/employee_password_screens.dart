@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 // ignore: implementation_imports
 import 'package:jentra_platform/src/supabase_foundation_gateway.dart';
 
@@ -6,6 +7,7 @@ import '../data/employee_gateway.dart';
 import '../l10n/employee_account_strings.dart';
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
+import 'employee_surfaces.dart';
 
 class EmployeeTemporaryPasswordScreen extends StatefulWidget {
   const EmployeeTemporaryPasswordScreen({
@@ -59,47 +61,72 @@ class _EmployeeTemporaryPasswordScreenState
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
               child: Form(
                 key: _form,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    EmployeeHeading(a.changeTemporaryPassword, large: true),
-                    const SizedBox(height: 16),
-                    Text(a.changeTemporaryPasswordCopy),
-                    const SizedBox(height: 20),
-                    _secretField(
-                      _current,
-                      a.temporaryPassword,
-                      widget.busy,
-                      (value) => value.isEmpty ? s('passwordError') : null,
+                    JentraBlockTile(
+                      block: JentraBlock.blue,
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          EmployeeHeading(
+                            a.changeTemporaryPassword,
+                            large: true,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(a.changeTemporaryPasswordCopy),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    _secretField(
-                      _new,
-                      a.newPassword,
-                      widget.busy,
-                      (value) => isOrganizationPassword(value)
-                          ? null
-                          : a.passwordRequirements,
+                    const SizedBox(height: 8),
+                    EmployeeSurface(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _secretField(
+                            _current,
+                            a.temporaryPassword,
+                            widget.busy,
+                            (value) =>
+                                value.isEmpty ? s('passwordError') : null,
+                          ),
+                          const SizedBox(height: 12),
+                          _secretField(
+                            _new,
+                            a.newPassword,
+                            widget.busy,
+                            (value) => isOrganizationPassword(value)
+                                ? null
+                                : a.passwordRequirements,
+                          ),
+                          const SizedBox(height: 12),
+                          _secretField(
+                            _confirm,
+                            a.confirmPassword,
+                            widget.busy,
+                            (value) =>
+                                value == _new.text ? null : a.passwordMismatch,
+                          ),
+                          if (widget.failure case final failure?) ...[
+                            const SizedBox(height: 16),
+                            EmployeeMessage(
+                              title: s.failure(failure),
+                              error: true,
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          FilledButton(
+                            onPressed: widget.busy ? null : _save,
+                            child: Text(a.changeTemporaryPassword),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    _secretField(
-                      _confirm,
-                      a.confirmPassword,
-                      widget.busy,
-                      (value) => value == _new.text ? null : a.passwordMismatch,
-                    ),
-                    if (widget.failure case final failure?) ...[
-                      const SizedBox(height: 16),
-                      EmployeeMessage(title: s.failure(failure), error: true),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: widget.busy ? null : _save,
-                      child: Text(a.changeTemporaryPassword),
-                    ),
+                    const SizedBox(height: 8),
                     TextButton(
                       onPressed: widget.busy ? null : widget.onSignOut,
                       child: Text(s('signOut')),

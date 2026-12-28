@@ -57,6 +57,11 @@ const salesTranslations = <String, (String, String)>{
     'ඔබට පැවරූ පාරිභෝගිකයෝ',
     'உங்களுக்கு ஒதுக்கப்பட்ட வாடிக்கையாளர்கள்',
   ),
+  'assigned customer': ('පැවරූ පාරිභෝගිකයා', 'ஒதுக்கப்பட்ட வாடிக்கையாளர்'),
+  'request awaiting company review': (
+    'සමාගමේ සමාලෝචනයට යොමු කළ ඉල්ලීම',
+    'நிறுவன பரிசீலனைக்கான கோரிக்கை',
+  ),
   'assigned customers': ('පැවරූ පාරිභෝගිකයන්', 'ஒதுக்கப்பட்ட வாடிக்கையாளர்கள்'),
   'requests awaiting company review': (
     'සමාගමේ සමාලෝචනයට යොමු කළ ඉල්ලීම්',

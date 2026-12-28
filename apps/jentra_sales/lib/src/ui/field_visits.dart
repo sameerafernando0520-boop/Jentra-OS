@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_field_sales.dart';
 
 import '../field_sales_controller.dart';
@@ -57,8 +59,9 @@ class FieldVisitsPage extends StatelessWidget {
     final locked = c.busy || c.pendingVisit != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
       children: [
-        if (c.pendingVisit != null) ...[
+        if (c.pendingVisit != null)
           SalesPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,105 +97,134 @@ class FieldVisitsPage extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-        ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: locked || c.customers.isEmpty
-                ? null
-                : () => _plan(context),
-            icon: const Icon(Icons.event_available_outlined),
-            label: Text(context.sales('Plan a visit')),
-          ),
-        ),
-        const SizedBox(height: 16),
         if (c.visits.isEmpty)
           SalesEmpty(
             context.sales('No visits yet'),
             context.sales('Plan a visit to one of your assigned customers.'),
           ),
         for (final visit in [...open, ...closed])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: SalesPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    visit['customer_name'] as String? ??
-                        context.sales('Assigned customer'),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${context.sales(_stateLabels[visit['state']] ?? 'Contact your company')} · ${visit['purpose']}',
-                  ),
-                  if (visit['planned_for'] != null)
-                    Text(
-                      '${context.sales('Planned for')} ${visit['planned_for']}',
-                    ),
-                  if (visit['check_in_location'] != null)
-                    Text(context.sales('Location added at check in')),
-                  if (visit['outcome'] != null)
-                    Text('${context.sales('Outcome')}: ${visit['outcome']}'),
-                  if (visit['next_action'] != null)
-                    Text(
-                      '${context.sales('Next')}: ${visit['next_action']}'
-                      '${visit['next_action_due'] == null ? '' : ' ${context.sales('by')} ${visit['next_action_due']}'}',
-                    ),
-                  if (visit['cancel_reason'] != null)
-                    Text(
-                      '${context.sales('Cancelled')}: ${visit['cancel_reason']}',
-                    ),
-                  if (visit['state'] == 'planned' ||
-                      visit['state'] == 'checked_in') ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        if (visit['state'] == 'planned')
-                          FilledButton(
-                            onPressed: locked
-                                ? null
-                                : () => _checkIn(context, visit),
-                            child: Text(context.sales('Check in')),
-                          ),
-                        if (visit['state'] == 'checked_in')
-                          FilledButton(
-                            onPressed: locked
-                                ? null
-                                : () => _complete(context, visit),
-                            child: Text(context.sales('Complete visit')),
-                          ),
-                        OutlinedButton(
-                          onPressed: locked
-                              ? null
-                              : () => _cancel(context, visit),
-                          child: Text(context.sales('Cancel visit')),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          _visit(context, visit, locked: locked),
       ],
     );
   }
 
-  Future<void> _plan(BuildContext context) async {
-    final result = await showDialog<(String, String, String?)>(
-      context: context,
-      builder: (_) => _PlanVisitDialog(controller.customers),
-    );
-    if (result == null) return;
-    await controller.planVisit(
-      customerId: result.$1,
-      purpose: result.$2,
-      plannedFor: result.$3,
+  Widget _visit(
+    BuildContext context,
+    FieldSalesJson visit, {
+    required bool locked,
+  }) {
+    final open = visit['state'] == 'planned' || visit['state'] == 'checked_in';
+    final day = DateTime.tryParse(visit['planned_for'] as String? ?? '');
+    final block = open ? JentraBlock.teal : null;
+    final language = Localizations.localeOf(context).languageCode;
+    return SalesPanel(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The full date is written out beside it.
+              ExcludeSemantics(
+                child: day == null
+                    ? Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: block == null
+                              ? context.jentraColors.neutralSurface
+                              : context.jentraBlocks.fill(block),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.event_note_outlined,
+                          color: block == null
+                              ? context.jentraColors.textPrimary
+                              : JentraBlockColors.on(block),
+                        ),
+                      )
+                    : JentraBlockDay(
+                        block: block,
+                        day: '${day.day}',
+                        // English is built in; the app loads the others.
+                        month: DateFormat.MMM(
+                          language == 'en' ? null : language,
+                        ).format(day),
+                      ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      visit['customer_name'] as String? ??
+                          context.sales('Assigned customer'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: context.sales(
+                              _stateLabels[visit['state']] ??
+                                  'Contact your company',
+                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(text: ' · ${visit['purpose']}'),
+                        ],
+                      ),
+                    ),
+                    if (visit['planned_for'] != null)
+                      Text(
+                        '${context.sales('Planned for')} ${visit['planned_for']}',
+                      ),
+                    if (visit['check_in_location'] != null)
+                      Text(context.sales('Location added at check in')),
+                    if (visit['outcome'] != null)
+                      Text('${context.sales('Outcome')}: ${visit['outcome']}'),
+                    if (visit['next_action'] != null)
+                      Text(
+                        '${context.sales('Next')}: ${visit['next_action']}'
+                        '${visit['next_action_due'] == null ? '' : ' ${context.sales('by')} ${visit['next_action_due']}'}',
+                      ),
+                    if (visit['cancel_reason'] != null)
+                      Text(
+                        '${context.sales('Cancelled')}: ${visit['cancel_reason']}',
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (open) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                if (visit['state'] == 'planned')
+                  FilledButton(
+                    onPressed: locked ? null : () => _checkIn(context, visit),
+                    child: Text(context.sales('Check in')),
+                  ),
+                if (visit['state'] == 'checked_in')
+                  FilledButton(
+                    onPressed: locked ? null : () => _complete(context, visit),
+                    child: Text(context.sales('Complete visit')),
+                  ),
+                OutlinedButton(
+                  onPressed: locked ? null : () => _cancel(context, visit),
+                  child: Text(context.sales('Cancel visit')),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -234,6 +266,37 @@ class FieldVisitsPage extends StatelessWidget {
   }
 }
 
+/// Starts a new visit. It stands in the page heading.
+class FieldPlanVisitButton extends StatelessWidget {
+  const FieldPlanVisitButton(this.controller, {super.key});
+  final FieldSalesController controller;
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed:
+        controller.busy ||
+            controller.pendingVisit != null ||
+            controller.customers.isEmpty
+        ? null
+        : () => _plan(context),
+    icon: const Icon(Icons.event_available_outlined),
+    label: Text(context.sales('Plan a visit')),
+  );
+
+  Future<void> _plan(BuildContext context) async {
+    final result = await showDialog<(String, String, String?)>(
+      // Not from the coloured heading, whose text colours do not suit a dialog.
+      context: Navigator.of(context, rootNavigator: true).context,
+      builder: (_) => _PlanVisitDialog(controller.customers),
+    );
+    if (result == null) return;
+    await controller.planVisit(
+      customerId: result.$1,
+      purpose: result.$2,
+      plannedFor: result.$3,
+    );
+  }
+}
+
 class _PlanVisitDialog extends StatefulWidget {
   const _PlanVisitDialog(this.customers);
   final List<FieldSalesJson> customers;
@@ -262,6 +325,7 @@ class _PlanVisitDialogState extends State<_PlanVisitDialog> {
         key: _form,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 12,
           children: [
             DropdownButtonFormField<String>(
               initialValue: _customer,
@@ -389,6 +453,7 @@ class _CompleteVisitDialogState extends State<_CompleteVisitDialog> {
         key: _form,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 12,
           children: [
             TextFormField(
               controller: _outcome,

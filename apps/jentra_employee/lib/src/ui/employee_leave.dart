@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/employee_gateway.dart';
@@ -123,12 +125,12 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
           <EmployeeServiceRecord>[];
       return EmployeePageBody(
         onRefresh: _reload,
-        children: [
-          EmployeeHeading(s('leaveHistory'), large: true),
+        block: JentraBlock.teal,
+        title: s('leaveHistory'),
+        header: [
+          const SizedBox(height: 8),
           Text(s('leaveApprovalCopy')),
-          if (widget.employee.leaveDraft != null)
-            EmployeeMessage(title: s('notSubmitted'), message: s('leaveCopy')),
-          EmployeeServiceFeedback(controller: c),
+          const SizedBox(height: 16),
           FilledButton.icon(
             key: const Key('employee-submit-leave'),
             onPressed: c.actionBusy || c.pending != null || policies.isEmpty
@@ -137,18 +139,26 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
             icon: const Icon(Icons.event_available_outlined),
             label: Text(s('leaveSubmit')),
           ),
-          EmployeeServiceListState(
-            controller: c,
-            service: EmployeeService.leavePolicies,
-          ),
-          EmployeeServiceMore(
-            controller: c,
-            service: EmployeeService.leavePolicies,
-          ),
-          EmployeeServiceListState(
-            controller: c,
-            service: EmployeeService.leaveRequests,
-          ),
+        ],
+        children: [
+          if (widget.employee.leaveDraft != null)
+            EmployeeMessage(title: s('notSubmitted'), message: s('leaveCopy')),
+          if (serviceFeedbackVisible(c)) EmployeeServiceFeedback(controller: c),
+          if (serviceStateVisible(c, EmployeeService.leavePolicies))
+            EmployeeServiceListState(
+              controller: c,
+              service: EmployeeService.leavePolicies,
+            ),
+          if (serviceMoreVisible(c, EmployeeService.leavePolicies))
+            EmployeeServiceMore(
+              controller: c,
+              service: EmployeeService.leavePolicies,
+            ),
+          if (serviceStateVisible(c, EmployeeService.leaveRequests))
+            EmployeeServiceListState(
+              controller: c,
+              service: EmployeeService.leaveRequests,
+            ),
           for (final batch in batches) EmployeeLeaveBatchCard(batch: batch),
           for (final row in employeeUnbatchedLeave(
             c.pages[EmployeeService.leaveRequests]?.items ??
@@ -159,25 +169,15 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  EmployeeStatus(s(row.text('status', max: 80))),
-                  const SizedBox(height: 12),
-                  Text(
-                    '${serviceDate(row.values['start_local'], s, time: true)} – ${serviceDate(row.values['end_local'], s, time: true)}',
-                  ),
-                  Text(
-                    '${(row.integer('charge_seconds') / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
-                  ),
-                  if (row.optionalText('reason', max: 1000) != null)
-                    Text(row.text('reason', max: 1000)),
+                  _LeaveSummary(row: row),
                   if (row.values['cancellation_request'] != null) ...[
                     const SizedBox(height: 12),
-                    EmployeeStatus(
-                      s(
-                        selfText(
-                          selfMap(row.values['cancellation_request'])['status'],
-                          max: 80,
-                        ),
+                    EmployeeStatus.record(
+                      selfText(
+                        selfMap(row.values['cancellation_request'])['status'],
+                        max: 80,
                       ),
+                      s,
                     ),
                     if (selfMap(
                           row.values['cancellation_request'],
@@ -198,7 +198,8 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
                     'created',
                     'submitted',
                     'approved',
-                  }.contains(row.values['status']))
+                  }.contains(row.values['status'])) ...[
+                    const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed:
                           c.actionBusy ||
@@ -218,26 +219,135 @@ class _EmployeeLeaveBodyState extends State<EmployeeLeaveBody> {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
-          EmployeeServiceMore(
-            controller: c,
-            service: EmployeeService.leaveRequests,
-          ),
+          if (serviceMoreVisible(c, EmployeeService.leaveRequests))
+            EmployeeServiceMore(
+              controller: c,
+              service: EmployeeService.leaveRequests,
+            ),
           EmployeeActionTile(
             title: s(
               widget.employee.leaveDraft == null ? 'createDraft' : 'editDraft',
             ),
             subtitle: s('notSubmitted'),
+            block: JentraBlock.cyan,
             icon: Icons.edit_note_outlined,
             onTap: widget.onDraft,
           ),
-          Text(s('draftExpires')),
+          EmployeeInset(
+            child: Text(
+              s('draftExpires'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         ],
       );
     },
   );
+}
+
+/// The first and last day of a request as calendar tiles.
+class _LeaveDays extends StatelessWidget {
+  const _LeaveDays({required this.start, required this.end});
+  final Object? start, end;
+  @override
+  Widget build(BuildContext context) {
+    final language = EmployeeStrings.of(context).language;
+    final first = DateTime.tryParse('$start');
+    final last = DateTime.tryParse('$end');
+    Widget tile(DateTime day) => JentraBlockDay(
+      day: '${day.day}',
+      month: DateFormat.MMM(language).format(day),
+      block: JentraBlock.teal,
+    );
+    // The same dates are written out beside the tiles.
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (first != null) tile(first),
+          if (first != null &&
+              last != null &&
+              !DateUtils.isSameDay(first, last)) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text('–'),
+            ),
+            tile(last),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The days as tiles, with the facts beside them or under them for large text.
+class _LeaveLayout extends StatelessWidget {
+  const _LeaveLayout({
+    required this.start,
+    required this.end,
+    required this.children,
+  });
+  final Object? start, end;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final days = _LeaveDays(start: start, end: end);
+    final facts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+    if (context.jentraLargeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [days, facts],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 14,
+      children: [
+        days,
+        Expanded(child: facts),
+      ],
+    );
+  }
+}
+
+class _LeaveSummary extends StatelessWidget {
+  const _LeaveSummary({required this.row});
+  final EmployeeServiceRecord row;
+  @override
+  Widget build(BuildContext context) {
+    final s = EmployeeStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    final start = row.values['start_local'], end = row.values['end_local'];
+    final reason = row.optionalText('reason', max: 1000);
+    return _LeaveLayout(
+      start: start,
+      end: end,
+      children: [
+        Text(
+          '${(row.integer('charge_seconds') / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
+          style: text.titleLarge,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          serviceSameDay(start, end)
+              ? '${serviceDate(start, s, time: true)} – ${serviceTime(end, s)}'
+              : '${serviceDate(start, s, time: true)} – ${serviceDate(end, s, time: true)}',
+          style: text.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        EmployeeStatus.record(row.text('status', max: 80), s),
+        if (reason != null) ...[const SizedBox(height: 6), Text(reason)],
+      ],
+    );
+  }
 }
 
 class EmployeeLeaveRequestScreen extends StatefulWidget {
@@ -442,143 +552,156 @@ class _EmployeeLeaveRequestScreenState
       final selected = policy;
       final balance = c.balances[_policyId];
       return Scaffold(
-        appBar: AppBar(title: Text(s('leaveSubmit'))),
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.teal,
+          title: Text(s('leaveSubmit')),
+        ),
         body: EmployeePageBody(
+          block: JentraBlock.teal,
+          header: [Text(s('leaveApprovalCopy'))],
           children: [
-            Text(s('leaveApprovalCopy')),
             if (widget.draft != null)
               EmployeeMessage(
                 title: s('notSubmitted'),
                 message: s('leaveCopy'),
               ),
-            EmployeeServiceFeedback(controller: c),
+            if (serviceFeedbackVisible(c))
+              EmployeeServiceFeedback(controller: c),
             if (_error != null)
               EmployeeMessage(
                 title: employeeServiceFailure(_error!, s),
                 error: true,
               ),
-            Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _policyId,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: s('leavePolicy')),
-                    items: [
-                      for (final value in policies)
-                        DropdownMenuItem(
-                          value: value.id,
-                          child: Text(value.text('name', max: 160)),
-                        ),
+            EmployeeSurface(
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _policyId,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s('leavePolicy')),
+                      items: [
+                        for (final value in policies)
+                          DropdownMenuItem(
+                            value: value.id,
+                            child: Text(value.text('name', max: 160)),
+                          ),
+                      ],
+                      onChanged: c.actionBusy || _balanceBusy
+                          ? null
+                          : (value) {
+                              setState(() => _policyId = value);
+                              _balance();
+                            },
+                      validator: (value) =>
+                          value == null ? s('requestInvalid') : null,
+                    ),
+                    const SizedBox(height: 16),
+                    if (selected != null)
+                      Text(
+                        '${s('requestZone')}: ${selected.text('timezone', max: 100)}',
+                      ),
+                    if (_balanceBusy) const LinearProgressIndicator(),
+                    if (balance != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${s('leaveBalance')}: ${(balance.availableSeconds / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        '${s('leaveReserved')}: ${(balance.reservedSeconds / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
+                      ),
                     ],
-                    onChanged: c.actionBusy || _balanceBusy
-                        ? null
-                        : (value) {
-                            setState(() => _policyId = value);
-                            _balance();
-                          },
-                    validator: (value) =>
-                        value == null ? s('requestInvalid') : null,
-                  ),
-                  const SizedBox(height: 16),
-                  if (selected != null)
-                    Text(
-                      '${s('requestZone')}: ${selected.text('timezone', max: 100)}',
-                    ),
-                  if (_balanceBusy) const LinearProgressIndicator(),
-                  if (balance != null) ...[
-                    Text(
-                      '${s('leaveBalance')}: ${(balance.availableSeconds / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
-                    ),
-                    Text(
-                      '${s('leaveReserved')}: ${(balance.reservedSeconds / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    key: const Key('employee-leave-range'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(s('leaveRangeToggle')),
-                    subtitle: Text(s('leaveRangeCopy')),
-                    value: _range,
-                    onChanged: c.actionBusy || _balanceBusy
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _range = value;
-                              _error = null;
-                            });
-                            _balance();
-                          },
-                  ),
-                  const SizedBox(height: 12),
-                  if (_range) ...[
-                    OutlinedButton(
-                      key: const Key('employee-leave-first-day'),
-                      onPressed: c.actionBusy || _balanceBusy
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      key: const Key('employee-leave-range'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(s('leaveRangeToggle')),
+                      subtitle: Text(s('leaveRangeCopy')),
+                      value: _range,
+                      onChanged: c.actionBusy || _balanceBusy
                           ? null
-                          : () => _day(true),
-                      child: Text(
-                        '${s('leaveRangeFirst')}: ${serviceDate(employeeCivilDate(_firstDay), s)}',
-                      ),
+                          : (value) {
+                              setState(() {
+                                _range = value;
+                                _error = null;
+                              });
+                              _balance();
+                            },
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton(
-                      key: const Key('employee-leave-last-day'),
-                      onPressed: c.actionBusy || _balanceBusy
-                          ? null
-                          : () => _day(false),
-                      child: Text(
-                        '${s('leaveRangeLast')}: ${serviceDate(employeeCivilDate(_lastDay), s)}',
+                    if (_range) ...[
+                      OutlinedButton(
+                        key: const Key('employee-leave-first-day'),
+                        onPressed: c.actionBusy || _balanceBusy
+                            ? null
+                            : () => _day(true),
+                        child: Text(
+                          '${s('leaveRangeFirst')}: ${serviceDate(employeeCivilDate(_firstDay), s)}',
+                        ),
                       ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        key: const Key('employee-leave-last-day'),
+                        onPressed: c.actionBusy || _balanceBusy
+                            ? null
+                            : () => _day(false),
+                        child: Text(
+                          '${s('leaveRangeLast')}: ${serviceDate(employeeCivilDate(_lastDay), s)}',
+                        ),
+                      ),
+                      if (!employeeLeaveRangeValid(_firstDay, _lastDay))
+                        Text(s('leaveRangeInvalid')),
+                    ] else ...[
+                      OutlinedButton(
+                        onPressed: c.actionBusy || _balanceBusy
+                            ? null
+                            : () => _date(true),
+                        child: Text(
+                          '${s('requestStart')}: ${serviceDate(_start.toIso8601String(), s, time: true)}',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: c.actionBusy || _balanceBusy
+                            ? null
+                            : () => _date(false),
+                        child: Text(
+                          '${s('requestEnd')}: ${serviceDate(_end.toIso8601String(), s, time: true)}',
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _reason,
+                      enabled: !c.actionBusy && !_balanceBusy,
+                      minLines: 3,
+                      maxLines: 6,
+                      maxLength: 1000,
+                      decoration: InputDecoration(
+                        labelText: s('requestReason'),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? s('requestInvalid')
+                          : null,
                     ),
-                    if (!employeeLeaveRangeValid(_firstDay, _lastDay))
-                      Text(s('leaveRangeInvalid')),
-                  ] else ...[
-                    OutlinedButton(
-                      onPressed: c.actionBusy || _balanceBusy
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed:
+                          c.actionBusy ||
+                              _balanceBusy ||
+                              c.pending != null ||
+                              selected == null
                           ? null
-                          : () => _date(true),
-                      child: Text(
-                        '${s('requestStart')}: ${serviceDate(_start.toIso8601String(), s, time: true)}',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: c.actionBusy || _balanceBusy
-                          ? null
-                          : () => _date(false),
-                      child: Text(
-                        '${s('requestEnd')}: ${serviceDate(_end.toIso8601String(), s, time: true)}',
-                      ),
+                          : _submit,
+                      child: Text(s('requestSend')),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _reason,
-                    enabled: !c.actionBusy && !_balanceBusy,
-                    minLines: 3,
-                    maxLines: 6,
-                    maxLength: 1000,
-                    decoration: InputDecoration(labelText: s('requestReason')),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? s('requestInvalid')
-                        : null,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed:
-                        c.actionBusy ||
-                            _balanceBusy ||
-                            c.pending != null ||
-                            selected == null
-                        ? null
-                        : _submit,
-                    child: Text(s('requestSend')),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -633,17 +756,30 @@ class EmployeeLeaveBatchCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EmployeeStatus(s(batch.text('status', max: 80))),
-          const SizedBox(height: 12),
-          Text(
-            '${serviceDate(batch.values['start_date'], s)} – ${serviceDate(batch.values['end_date'], s)}',
+          _LeaveLayout(
+            start: batch.values['start_date'],
+            end: batch.values['end_date'],
+            children: [
+              Text(
+                '${days.length} ${s('leaveRangeDays')} · ${(batch.integer('charge_seconds') / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${serviceDate(batch.values['start_date'], s)} – ${serviceDate(batch.values['end_date'], s)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 6),
+              EmployeeStatus.record(batch.text('status', max: 80), s),
+            ],
           ),
-          Text(
-            '${days.length} ${s('leaveRangeDays')} · ${(batch.integer('charge_seconds') / 3600).toStringAsFixed(2)} ${s('hoursUnit')}',
-          ),
+          const SizedBox(height: 10),
           for (final day in days)
-            Text(
-              '${serviceDate(day['leave_date'], s)} · ${s(selfText(day['status'], max: 80))}',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                '${serviceDate(day['leave_date'], s)} · ${s(selfText(day['status'], max: 80))}',
+              ),
             ),
         ],
       ),

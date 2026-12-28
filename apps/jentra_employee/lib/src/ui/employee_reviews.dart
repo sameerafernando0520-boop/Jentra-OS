@@ -6,6 +6,7 @@ import '../data/employee_gateway.dart';
 import '../employee_controller.dart';
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
+import 'employee_surfaces.dart';
 import 'onboarding_screens.dart';
 
 String employeeReviewPeriod(EmployeeReview review, String language) {
@@ -62,13 +63,16 @@ class _EmployeeReviewsScreenState extends State<EmployeeReviewsScreen> {
             ..sort((a, b) => b.startDate.compareTo(a.startDate));
       final filtered = query.isNotEmpty || _filter != 'all';
       return Scaffold(
-        appBar: AppBar(
-          title: Text(s(widget.actionsOnly ? 'inbox' : 'reviews')),
-        ),
+        appBar: jentraBlockAppBar(context, block: JentraBlock.lime),
         body: EmployeePageBody(
           onRefresh: controller.refresh,
-          children: [
+          block: JentraBlock.lime,
+          title: s(widget.actionsOnly ? 'inbox' : 'reviews'),
+          header: [
+            const SizedBox(height: 8),
             Text(s(widget.actionsOnly ? 'inboxCopy' : 'reviewsCopy')),
+          ],
+          children: [
             TextField(
               key: const Key('employee-review-search'),
               controller: _search,
@@ -77,11 +81,7 @@ class _EmployeeReviewsScreenState extends State<EmployeeReviewsScreen> {
               decoration: InputDecoration(
                 hintText: s('searchReviews'),
                 prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
                 fillColor: context.jentraColors.panel,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
@@ -154,6 +154,7 @@ class _EmployeeReviewsScreenState extends State<EmployeeReviewsScreen> {
                 key: Key('employee-review-${review.id}'),
                 title: employeeReviewPeriod(review, s.language),
                 subtitle: s(review.status),
+                block: JentraBlock.lime,
                 icon: Icons.fact_check_outlined,
                 onTap: () => Navigator.push(
                   context,
@@ -202,24 +203,40 @@ class _EmployeeReviewScreenState extends State<EmployeeReviewScreen> {
           .where((r) => r.id == widget.reviewId)
           .firstOrNull;
       return Scaffold(
-        appBar: AppBar(title: Text(s('reviews'))),
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.lime,
+          title: Text(s('reviews')),
+        ),
         body: EmployeePageBody(
-          children: [
-            if (review == null)
-              EmployeeMessage(title: s('reviewUnavailable'))
-            else ...[
-              Text(
-                s('reviewPeriod'),
-                style: Theme.of(context).textTheme.bodySmall,
+          block: JentraBlock.lime,
+          header: [
+            if (review != null) ...[
+              Text(s('reviewPeriod')),
+              const SizedBox(height: 4),
+              Builder(
+                builder: (context) => Semantics(
+                  header: true,
+                  child: Text(
+                    employeeReviewPeriod(review, s.language),
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                ),
               ),
-              EmployeeHeading(employeeReviewPeriod(review, s.language)),
+              const SizedBox(height: 10),
               EmployeeStatus(
                 s(review.status),
                 icon: review.canAcknowledge
                     ? Icons.mark_email_unread_outlined
                     : Icons.check_circle_outline,
               ),
-              JentraPanel(
+            ],
+          ],
+          children: [
+            if (review == null)
+              EmployeeMessage(title: s('reviewUnavailable'))
+            else ...[
+              EmployeeSurface(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -246,7 +263,7 @@ class _EmployeeReviewScreenState extends State<EmployeeReviewScreen> {
                 ),
               ),
               if (review.comments != null && review.comments!.isNotEmpty)
-                JentraPanel(
+                EmployeeSurface(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -272,7 +289,10 @@ class _EmployeeReviewScreenState extends State<EmployeeReviewScreen> {
                 CheckboxListTile(
                   key: const Key('employee-receipt-check'),
                   value: _read,
-                  contentPadding: EdgeInsets.zero,
+                  tileColor: context.jentraColors.panel,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged:
                       widget.controller.busy ||

@@ -6,6 +6,7 @@ import '../data/employee_gateway.dart';
 import '../employee_controller.dart';
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
+import 'employee_surfaces.dart';
 
 class EmployeeWorkspaceScreen extends StatelessWidget {
   const EmployeeWorkspaceScreen({
@@ -19,7 +20,9 @@ class EmployeeWorkspaceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = EmployeeStrings.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: jentraBlockAppBar(
+        context,
+        block: JentraBlock.lime,
         title: Text(s('employee')),
         actions: [
           IconButton(
@@ -36,9 +39,10 @@ class EmployeeWorkspaceScreen extends StatelessWidget {
       ),
       body: EmployeePageBody(
         onRefresh: controller.refresh,
+        block: JentraBlock.lime,
+        title: s('chooseWorkspace'),
+        header: [const SizedBox(height: 8), Text(s('workspaceCopy'))],
         children: [
-          EmployeeHeading(s('chooseWorkspace'), large: true),
-          Text(s('workspaceCopy')),
           if (controller.error != null)
             EmployeeMessage(
               title: s.failure(controller.error!),
@@ -57,6 +61,7 @@ class EmployeeWorkspaceScreen extends StatelessWidget {
             EmployeeActionTile(
               title: workspace.tenantName,
               subtitle: '${workspace.entityName}\n${workspace.branchName}',
+              block: JentraBlock.lime,
               icon: Icons.business_outlined,
               onTap: controller.busy
                   ? null
@@ -124,7 +129,9 @@ class EmployeeLinkScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = EmployeeStrings.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: jentraBlockAppBar(
+        context,
+        block: JentraBlock.lime,
         title: Text(s('employee')),
         actions: [
           IconButton(
@@ -141,9 +148,10 @@ class EmployeeLinkScreen extends StatelessWidget {
       ),
       body: EmployeePageBody(
         onRefresh: controller.refresh,
+        block: JentraBlock.lime,
+        title: s('linkTitle'),
+        header: [const SizedBox(height: 8), Text(s('linkCopy'))],
         children: [
-          EmployeeHeading(s('linkTitle'), large: true),
-          Text(s('linkCopy')),
           if (controller.error != null)
             EmployeeMessage(title: s.failure(controller.error!), error: true),
           if (controller.hasPendingCommand)
@@ -158,7 +166,7 @@ class EmployeeLinkScreen extends StatelessWidget {
               ),
             ),
           for (final link in controller.links)
-            JentraPanel(
+            EmployeeSurface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

@@ -54,6 +54,41 @@ String serviceDate(
       : DateFormat.yMMMd(s.language).format(display);
 }
 
+String serviceTime(Object? value, EmployeeStrings s) {
+  final parsed = value is String ? DateTime.tryParse(value) : null;
+  return parsed == null ? '—' : DateFormat.Hm(s.language).format(parsed);
+}
+
+/// Both moments fall on one calendar day, so the date is written only once.
+bool serviceSameDay(Object? start, Object? end) {
+  final a = start is String ? DateTime.tryParse(start) : null;
+  final b = end is String ? DateTime.tryParse(end) : null;
+  return a != null && b != null && DateUtils.isSameDay(a, b);
+}
+
+/// These say whether the widgets below would show anything, so a page leaves no
+/// empty gap for them.
+bool serviceFeedbackVisible(EmployeeSelfServiceController c) =>
+    c.actionBusy ||
+    c.actionError != null ||
+    c.pending != null ||
+    c.confirmed ||
+    c.notApplied ||
+    c.exportSaved;
+
+bool serviceStateVisible(
+  EmployeeSelfServiceController c,
+  EmployeeService service,
+) =>
+    c.loading.contains(service) ||
+    c.errors[service] != null ||
+    (c.pages[service]?.items.isEmpty ?? false);
+
+bool serviceMoreVisible(
+  EmployeeSelfServiceController c,
+  EmployeeService service,
+) => c.pages[service]?.nextCursor != null;
+
 String employeeServiceTitle(EmployeeService service) => switch (service) {
   EmployeeService.attendance => 'attendanceTitle',
   EmployeeService.attendanceRequests => 'attendanceRequests',
@@ -78,7 +113,7 @@ class EmployeeServiceFeedback extends StatelessWidget {
         if (controller.actionBusy) const LinearProgressIndicator(),
         if (controller.actionError != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 8),
             child: EmployeeMessage(
               title: employeeServiceFailure(controller.actionError!, s),
               error: true,
@@ -86,7 +121,7 @@ class EmployeeServiceFeedback extends StatelessWidget {
           ),
         if (controller.pending != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 8),
             child: EmployeeMessage(
               title: s('servicePending'),
               warning: true,
@@ -98,7 +133,7 @@ class EmployeeServiceFeedback extends StatelessWidget {
           ),
         if (controller.confirmed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 8),
             child: EmployeeMessage(
               title: s('serviceConfirmed'),
               icon: Icons.check_circle_outline,
@@ -106,7 +141,7 @@ class EmployeeServiceFeedback extends StatelessWidget {
           ),
         if (controller.notApplied)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 8),
             child: EmployeeMessage(
               title: s('serviceNotApplied'),
               icon: Icons.info_outline,
@@ -114,7 +149,7 @@ class EmployeeServiceFeedback extends StatelessWidget {
           ),
         if (controller.exportSaved)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 8),
             child: EmployeeMessage(
               title: s('documentSavedCopy'),
               icon: Icons.check_circle_outline,

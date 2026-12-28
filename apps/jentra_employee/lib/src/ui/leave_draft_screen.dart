@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../data/employee_gateway.dart';
 import '../employee_controller.dart';
@@ -214,7 +215,9 @@ class _EmployeeLeaveDraftScreenState extends State<EmployeeLeaveDraftScreen> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.teal,
           title: Text(s('leaveDraft')),
           leading: Navigator.canPop(context)
               ? IconButton(
@@ -226,168 +229,186 @@ class _EmployeeLeaveDraftScreenState extends State<EmployeeLeaveDraftScreen> {
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EmployeeMessage(
-                    title: s('notSubmitted'),
-                    message: s('leaveCopy'),
-                    icon: Icons.edit_note_outlined,
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    key: const Key('employee-leave-type'),
-                    controller: _type,
-                    maxLength: 80,
-                    enabled: !_saving,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: s('leaveType'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helperText: s('typeHint'),
-                      helperMaxLines: 3,
-                    ),
-                    onChanged: (_) => setState(() {
-                      _dirty = true;
-                      _saved = false;
-                    }),
-                    validator: (value) =>
-                        value == null ||
-                            value.trim().isEmpty ||
-                            value.trim().length > 80
-                        ? s('draftTypeError')
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  EmployeeSurface(
-                    tint: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          days < 1
-                              ? s('chooseDates')
-                              : s(days == 1 ? 'calendarDay' : 'calendarDays')
-                                    .replaceAll('{count}', '$days'),
-                          style: Theme.of(context).textTheme.titleLarge,
+            padding: const EdgeInsets.only(bottom: 32),
+            child: JentraBlockOverlap(
+              block: JentraBlock.teal,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EmployeeMessage(
+                        title: s('notSubmitted'),
+                        message: s('leaveCopy'),
+                        icon: Icons.edit_note_outlined,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('employee-leave-type'),
+                        controller: _type,
+                        maxLength: 80,
+                        enabled: !_saving,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: s('leaveType'),
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                          helperText: s('typeHint'),
+                          helperMaxLines: 3,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          s('calendarCountCopy'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          key: const Key('employee-leave-range'),
-                          onPressed: _saving ? null : _range,
-                          icon: const Icon(Icons.date_range_rounded, size: 20),
-                          label: Text(s('chooseDates')),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    key: const Key('employee-leave-start'),
-                    onPressed: _saving ? null : () => _date(start: true),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today_outlined, size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(s('startDate')),
-                              Text(
-                                DateFormat.yMMMd(s.language).format(_start),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                        onChanged: (_) => setState(() {
+                          _dirty = true;
+                          _saved = false;
+                        }),
+                        validator: (value) =>
+                            value == null ||
+                                value.trim().isEmpty ||
+                                value.trim().length > 80
+                            ? s('draftTypeError')
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      EmployeeSurface(
+                        tint: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              days < 1
+                                  ? s('chooseDates')
+                                  : s(
+                                      days == 1
+                                          ? 'calendarDay'
+                                          : 'calendarDays',
+                                    ).replaceAll('{count}', '$days'),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              s('calendarCountCopy'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              key: const Key('employee-leave-range'),
+                              onPressed: _saving ? null : _range,
+                              icon: const Icon(
+                                Icons.date_range_rounded,
+                                size: 20,
                               ),
-                            ],
-                          ),
+                              label: Text(s('chooseDates')),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    key: const Key('employee-leave-end'),
-                    onPressed: _saving ? null : () => _date(start: false),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today_outlined, size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(s('endDate')),
-                              Text(
-                                DateFormat.yMMMd(s.language).format(_end),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton(
+                        key: const Key('employee-leave-start'),
+                        onPressed: _saving ? null : () => _date(start: true),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today_outlined, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(s('startDate')),
+                                  Text(
+                                    DateFormat.yMMMd(s.language).format(_start),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton(
+                        key: const Key('employee-leave-end'),
+                        onPressed: _saving ? null : () => _date(start: false),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today_outlined, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(s('endDate')),
+                                  Text(
+                                    DateFormat.yMMMd(s.language).format(_end),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      TextFormField(
+                        key: const Key('employee-leave-reason'),
+                        controller: _reason,
+                        minLines: 3,
+                        maxLines: 6,
+                        maxLength: 1000,
+                        enabled: !_saving,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          labelText: s('reason'),
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                        ),
+                        onChanged: (_) => setState(() {
+                          _dirty = true;
+                          _saved = false;
+                        }),
+                        validator: (value) =>
+                            value == null ||
+                                value.trim().isEmpty ||
+                                value.trim().length > 1000
+                            ? s('draftReasonError')
+                            : null,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        EmployeeMessage(title: _error!, error: true),
+                      ],
+                      if (_saved) ...[
+                        const SizedBox(height: 16),
+                        EmployeeStatus(
+                          s('localDraft'),
+                          warning: true,
+                          icon: Icons.save_outlined,
                         ),
                       ],
-                    ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        key: const Key('employee-save-draft'),
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(s('saveDraft')),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        s('draftExpires'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    key: const Key('employee-leave-reason'),
-                    controller: _reason,
-                    minLines: 3,
-                    maxLines: 6,
-                    maxLength: 1000,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: s('reason'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                    ),
-                    onChanged: (_) => setState(() {
-                      _dirty = true;
-                      _saved = false;
-                    }),
-                    validator: (value) =>
-                        value == null ||
-                            value.trim().isEmpty ||
-                            value.trim().length > 1000
-                        ? s('draftReasonError')
-                        : null,
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    EmployeeMessage(title: _error!, error: true),
-                  ],
-                  if (_saved) ...[
-                    const SizedBox(height: 16),
-                    EmployeeStatus(
-                      s('localDraft'),
-                      warning: true,
-                      icon: Icons.save_outlined,
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const Key('employee-save-draft'),
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(s('saveDraft')),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    s('draftExpires'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

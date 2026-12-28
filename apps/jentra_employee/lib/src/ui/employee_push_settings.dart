@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../data/employee_push.dart';
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
+import 'employee_surfaces.dart';
 
 class EmployeePushSettings extends StatelessWidget {
   const EmployeePushSettings({
@@ -34,7 +34,7 @@ class EmployeePushSettings extends StatelessWidget {
     }
     return AnimatedBuilder(
       animation: push,
-      builder: (context, _) => JentraPanel(
+      builder: (context, _) => EmployeeSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

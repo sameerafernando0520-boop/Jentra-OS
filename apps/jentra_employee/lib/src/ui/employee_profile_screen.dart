@@ -18,14 +18,36 @@ class EmployeeProfileScreen extends StatelessWidget {
       final person = controller.identity;
       if (person == null) return const SizedBox.shrink();
       return Scaffold(
-        appBar: AppBar(title: Text(s('profile'))),
+        appBar: jentraBlockAppBar(
+          context,
+          block: JentraBlock.lime,
+          title: Text(s('profile')),
+        ),
         body: EmployeePageBody(
-          children: [
-            EmployeeIdentityHero(
-              identity: person,
-              photo: controller.profilePhoto,
-              centered: true,
+          block: JentraBlock.lime,
+          header: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: EmployeeAvatar(
+                name: person.displayName,
+                photo: controller.profilePhoto,
+                size: 128,
+                accent: true,
+              ),
             ),
+            const SizedBox(height: 16),
+            Builder(
+              builder: (context) => Text(
+                person.displayName,
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${person.workspace.branchName}, ${person.workspace.tenantName}',
+            ),
+          ],
+          children: [
             EmployeeSurface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,7 +126,7 @@ class EmployeeProfileScreen extends StatelessWidget {
             EmployeeSectionHeader(title: s('workplaceDetails')),
             EmployeeSurface(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final entry in [
                     (s('company'), person.workspace.tenantName),
@@ -112,26 +134,8 @@ class EmployeeProfileScreen extends StatelessWidget {
                     (s('branch'), person.workspace.branchName),
                     (s('timeZone'), person.workspace.timeZone),
                   ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            entry.$1,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: context.jentraColors.textSecondary,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            entry.$2,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                    ),
+                    EmployeeFact(entry.$1, entry.$2),
+                  const SizedBox(height: 10),
                   Text(
                     s('profileCopy'),
                     style: Theme.of(context).textTheme.bodySmall

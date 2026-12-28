@@ -26,7 +26,10 @@ void main() {
     await controller.open();
     await controller.selectCustomer('customer');
     await tester.pumpWidget(
-      MaterialApp(home: FieldSalesWorkspace(controller, onLeave: () async {})),
+      MaterialApp(
+        theme: salesTheme(Brightness.light),
+        home: FieldSalesWorkspace(controller, onLeave: () async {}),
+      ),
     );
     await tester.tap(find.text('Customers').last);
     await tester.pumpAndSettle();

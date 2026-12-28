@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_sales/src/data/sales_store.dart';
 import 'package:jentra_sales/src/data/sales_gateway.dart';
 import 'package:jentra_sales/src/field_sales_controller.dart';
@@ -58,7 +59,18 @@ void main() {
         await tester.pumpAndSettle();
         final label = tester.widget<Text>(find.text('JENTRA SALES'));
         final foreground = label.style!.color!.computeLuminance();
-        final background = theme.scaffoldBackgroundColor.computeLuminance();
+        // The label stands on the lime welcome block in both appearances.
+        expect(
+          find.ancestor(
+            of: find.text('JENTRA SALES'),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is JentraBlockTile && widget.block == JentraBlock.lime,
+            ),
+          ),
+          findsOneWidget,
+        );
+        final background = JentraBlockColors.lime.computeLuminance();
         final lighter = foreground > background ? foreground : background;
         final darker = foreground < background ? foreground : background;
         expect((lighter + .05) / (darker + .05), greaterThanOrEqualTo(4.5));

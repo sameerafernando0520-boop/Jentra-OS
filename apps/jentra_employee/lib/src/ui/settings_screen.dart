@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:jentra_design_system/jentra_design_system.dart';
 
 import '../l10n/employee_strings.dart';
 import 'employee_components.dart';
+import 'employee_surfaces.dart';
 
 class EmployeeSettingsScreen extends StatelessWidget {
   const EmployeeSettingsScreen({
@@ -23,8 +23,9 @@ class EmployeeSettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(s('settings'))),
       body: EmployeePageBody(
         children: [
-          EmployeeHeading(s('language')),
-          JentraPanel(
+          EmployeeSectionHeader(title: s('language')),
+          EmployeeSurface(
+            padding: 12,
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 key: const Key('employee-language'),
@@ -41,8 +42,9 @@ class EmployeeSettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          EmployeeHeading(s('appearance')),
-          JentraPanel(
+          EmployeeSectionHeader(title: s('appearance')),
+          EmployeeSurface(
+            padding: 12,
             child: DropdownButtonHideUnderline(
               child: DropdownButton<ThemeMode>(
                 key: const Key('employee-appearance'),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:jentra_design_system/jentra_design_system.dart';
 import 'package:jentra_domain/jentra_field_sales.dart';
 
 import '../field_sales_controller.dart';
@@ -128,8 +129,10 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
               if (!didPop) _guarded(widget.onLeave);
             },
             child: Scaffold(
-              appBar: AppBar(
-                title: const Text('Jentra Sales'),
+              appBar: jentraBlockAppBar(
+                context,
+                block: wide ? null : _blocks[_page],
+                title: const SalesBrand(),
                 actions: [
                   const SalesLanguageMenu(),
                   IconButton(
@@ -150,282 +153,148 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (wide)
-                      NavigationRail(
-                        scrollable: true,
-                        extended:
-                            box.maxWidth >= 1180 &&
-                            MediaQuery.textScalerOf(context).scale(1) < 1.6,
-                        selectedIndex: _page,
-                        onDestinationSelected: _navigate,
-                        labelType:
-                            box.maxWidth < 1180 ||
-                                MediaQuery.textScalerOf(context).scale(1) >= 1.6
-                            ? NavigationRailLabelType.all
-                            : null,
-                        destinations: [
-                          for (var i = 0; i < labels.length; i++)
-                            NavigationRailDestination(
-                              icon: Icon(icons[i]),
-                              label: Text(labels[i]),
-                            ),
-                        ],
-                      ),
+                    if (wide) _rail(context, box, labels, icons),
                     Expanded(
-                      child: ListView(
-                        padding: EdgeInsets.all(wide ? 32 : 16),
-                        children: [
-                          Text(
-                            labels[_page],
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: 16),
-                          if (c.busy)
-                            LinearProgressIndicator(
-                              semanticsLabel: context.sales(
-                                'Checking current Sales authority',
+                      child: SingleChildScrollView(
+                        key: ValueKey(_page),
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: SalesPageBody(
+                          block: _blocks[_page],
+                          title: labels[_page],
+                          subtitle: c.scope == null
+                              ? null
+                              : switch (_page) {
+                                  1 =>
+                                    '${c.customers.length} ${_assigned(context)}',
+                                  2 => '$_awaiting ${_requests(context)}',
+                                  _ => null,
+                                },
+                          action:
+                              _page == 3 && c.scope != null && c.visitsAvailable
+                              ? FieldPlanVisitButton(c)
+                              : null,
+                          children: [
+                            if (c.busy)
+                              LinearProgressIndicator(
+                                semanticsLabel: context.sales(
+                                  'Checking current Sales authority',
+                                ),
                               ),
-                            ),
-                          if (c.error != null)
-                            SalesNotice(context.sales(c.error!)),
-                          if (c.scopes.length > 1)
-                            DropdownButton<String>(
-                              value: c.scope?.key,
-                              isExpanded: true,
-                              hint: Text(context.sales('Company and branch')),
-                              items: [
-                                for (final s in c.scopes)
-                                  DropdownMenuItem(
-                                    value: FieldSalesScope.fromJson(s).key,
-                                    child: Text(
-                                      '${s['company_name']} · ${s['branch_name']}',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                            if (c.error != null)
+                              SalesNotice(
+                                context.sales(c.error!),
+                                warning: true,
+                              ),
+                            if (c.scopes.length > 1)
+                              SalesPanel(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                child: DropdownButton<String>(
+                                  value: c.scope?.key,
+                                  isExpanded: true,
+                                  hint: Text(
+                                    context.sales('Company and branch'),
                                   ),
-                              ],
-                              onChanged: c.busy
-                                  ? null
-                                  : (key) {
-                                      final row = c.scopes.firstWhere(
-                                        (s) =>
-                                            FieldSalesScope.fromJson(s).key ==
-                                            key,
-                                      );
-                                      _guarded(
-                                        () => c.selectScope(
-                                          FieldSalesScope.fromJson(row),
-                                        ),
-                                      );
-                                    },
-                            ),
-                          if (c.pending != null) ...[
-                            const SizedBox(height: 16),
-                            SalesPanel(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SectionTitle(
-                                    context.sales(
-                                      'Check your original submission',
-                                    ),
-                                  ),
-                                  Text(
-                                    context.sales(
-                                      'Its outcome is still unconfirmed. Check the saved command before retrying; a new order will not be created automatically.',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Wrap(
-                                    spacing: 12,
-                                    runSpacing: 12,
-                                    children: [
-                                      FilledButton(
-                                        onPressed: c.busy
-                                            ? null
-                                            : () => c.reconcile(),
+                                  items: [
+                                    for (final s in c.scopes)
+                                      DropdownMenuItem(
+                                        value: FieldSalesScope.fromJson(s).key,
                                         child: Text(
-                                          context.sales('Check submission'),
+                                          '${s['company_name']} · ${s['branch_name']}',
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      OutlinedButton(
-                                        onPressed: c.busy
-                                            ? null
-                                            : () => c.reconcile(retry: true),
-                                        child: Text(
-                                          context.sales(
-                                            'Retry original request',
-                                          ),
-                                        ),
+                                  ],
+                                  onChanged: c.busy
+                                      ? null
+                                      : (key) {
+                                          final row = c.scopes.firstWhere(
+                                            (s) =>
+                                                FieldSalesScope.fromJson(s)
+                                                    .key ==
+                                                key,
+                                          );
+                                          _guarded(
+                                            () => c.selectScope(
+                                              FieldSalesScope.fromJson(row),
+                                            ),
+                                          );
+                                        },
+                                ),
+                              ),
+                            if (c.pending != null)
+                              SalesPanel(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SectionTitle(
+                                      context.sales(
+                                        'Check your original submission',
                                       ),
-                                      if (c.canDiscardPending)
-                                        TextButton(
+                                    ),
+                                    Text(
+                                      context.sales(
+                                        'Its outcome is still unconfirmed. Check the saved command before retrying; a new order will not be created automatically.',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 12,
+                                      runSpacing: 12,
+                                      children: [
+                                        FilledButton(
                                           onPressed: c.busy
                                               ? null
-                                              : () => c.discardExpired(),
+                                              : () => c.reconcile(),
+                                          child: Text(
+                                            context.sales('Check submission'),
+                                          ),
+                                        ),
+                                        OutlinedButton(
+                                          onPressed: c.busy
+                                              ? null
+                                              : () => c.reconcile(retry: true),
                                           child: Text(
                                             context.sales(
-                                              'Clear if not received',
+                                              'Retry original request',
                                             ),
                                           ),
                                         ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          if (c.scope == null)
-                            SalesEmpty(
-                              context.sales('Choose your company'),
-                              context.sales(
-                                'Select a company and branch to open your current customer portfolio.',
-                              ),
-                            )
-                          else if (_page == 0) ...[
-                            SalesPanel(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SectionTitle(
-                                    context.sales('Your assigned portfolio'),
-                                  ),
-                                  Text(
-                                    '${c.customers.length} ${context.sales('assigned customers')} · ${c.orders.where((r) => r['company_state'] == 'submitted').length} ${context.sales('requests awaiting company review')}',
-                                  ),
-                                  const SizedBox(height: 16),
-                                  FilledButton.icon(
-                                    onPressed: () => _navigate(1),
-                                    icon: const Icon(Icons.add),
-                                    label: Text(
-                                      context.sales('Prepare an order'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            SalesNotice(
-                              context.sales(
-                                'Customer email acceptance, company approval and delivery acknowledgement are separate.',
-                              ),
-                            ),
-                          ] else if (_page == 1) ...[
-                            TextField(
-                              decoration: InputDecoration(
-                                labelText: context.sales(
-                                  'Search assigned customers',
-                                ),
-                                prefixIcon: Icon(Icons.search),
-                              ),
-                              onChanged: (q) => setState(() => _query = q),
-                            ),
-                            const SizedBox(height: 16),
-                            for (final row in c.customers.where(
-                              (r) => (r['name'] as String)
-                                  .toLowerCase()
-                                  .contains(_query.toLowerCase()),
-                            ))
-                              Card(
-                                child: ListTile(
-                                  title: Text(row['name'] as String),
-                                  subtitle: Text(
-                                    '${context.sales('Payment terms')}: ${row['payment_terms_days']} ${context.sales('days')} · ${row['delivery_terms']}',
-                                  ),
-                                  selected: c.selectedCustomer == row['id'],
-                                  onTap: c.busy || c.pending != null
-                                      ? null
-                                      : () => _guarded(
-                                          () => c.selectCustomer(
-                                            row['id'] as String,
+                                        if (c.canDiscardPending)
+                                          TextButton(
+                                            onPressed: c.busy
+                                                ? null
+                                                : () => c.discardExpired(),
+                                            child: Text(
+                                              context.sales(
+                                                'Clear if not received',
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
-                            if (c.customers.isEmpty)
+                            if (c.scope == null)
                               SalesEmpty(
-                                context.sales('No assigned customers'),
+                                context.sales('Choose your company'),
                                 context.sales(
-                                  'Ask your company to review your dated customer assignments.',
+                                  'Select a company and branch to open your current customer portfolio.',
                                 ),
-                              ),
-                            if (c.selectedCustomer != null &&
-                                c.catalogueReady &&
-                                c.pending == null) ...[
-                              const SizedBox(height: 24),
-                              FieldOrderComposer(c, key: _composerKey),
-                            ],
-                          ] else if (_page == 2) ...[
-                            if (c.orders.isEmpty)
-                              SalesEmpty(
-                                context.sales('No submitted requests'),
-                                context.sales(
-                                  'Prepare an order from your assigned customers.',
-                                ),
-                              ),
-                            for (final order in c.orders)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: SalesPanel(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        c.customers
-                                                    .where(
-                                                      (r) =>
-                                                          r['id'] ==
-                                                          order['customer_id'],
-                                                    )
-                                                    .firstOrNull?['name']
-                                                as String? ??
-                                            context.sales('Assigned customer'),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        '${context.sales('Company')}: ${context.salesState(order['company_state'])}',
-                                      ),
-                                      Text(
-                                        '${context.sales('Customer')}: ${context.salesState(order['customer_state'] ?? 'email_link_pending')}',
-                                      ),
-                                      Text(
-                                        '${context.sales('Delivery')}: ${context.salesState(order['delivery_state'] ?? 'not_requested')}',
-                                      ),
-                                      if (order['canonical_order_id'] != null)
-                                        Text(
-                                          '${context.sales('Company order')}: ${context.salesState(order['canonical_state'] ?? 'draft')}',
-                                        ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        '${context.sales('Requested total')}: ${order['preview']['currency_code']} ${order['preview']['pricing']['grand_total']}',
-                                      ),
-                                      if (order['decision_reason'] != null)
-                                        Text(
-                                          '${context.sales('Company reason')}: ${order['decision_reason']}',
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ] else if (_page == 3) ...[
-                            FieldVisitsPage(c),
-                          ] else ...[
-                            SalesNotice(
-                              context.sales(
-                                'Online review is required for each submission. Backgrounding or signing out locks this Sales workspace. Recovery retains the original protected command.',
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            OutlinedButton(
-                              onPressed: () => _guarded(widget.onLeave),
-                              child: Text(context.sales('Sign out of Sales')),
-                            ),
+                              )
+                            else
+                              ...switch (_page) {
+                                0 => _today(context),
+                                1 => _customers(context),
+                                2 => _orders(context),
+                                3 => [FieldVisitsPage(c)],
+                                _ => _more(context),
+                              },
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ],
@@ -433,18 +302,13 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
               ),
               bottomNavigationBar: wide
                   ? null
-                  : NavigationBar(
-                      labelBehavior:
-                          MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
-                              box.maxWidth < 420
-                          ? NavigationDestinationLabelBehavior.onlyShowSelected
-                          : NavigationDestinationLabelBehavior.alwaysShow,
-                      selectedIndex: _page,
-                      onDestinationSelected: _navigate,
+                  : JentraBlockNavigationBar(
+                      selected: _page,
+                      onSelected: _navigate,
                       destinations: [
                         for (var i = 0; i < labels.length; i++)
-                          NavigationDestination(
-                            icon: Icon(icons[i]),
+                          JentraBlockDestination(
+                            icon: icons[i],
                             label: labels[i],
                           ),
                       ],
@@ -455,6 +319,256 @@ class _FieldSalesWorkspaceState extends State<FieldSalesWorkspace>
       );
     },
   );
+
+  static const _blocks = [
+    null,
+    JentraBlock.lime,
+    JentraBlock.blue,
+    JentraBlock.teal,
+    null,
+  ];
+
+  int get _awaiting => widget.controller.orders
+      .where((r) => r['company_state'] == 'submitted')
+      .length;
+
+  String _assigned(BuildContext context) => context.sales(
+    widget.controller.customers.length == 1
+        ? 'assigned customer'
+        : 'assigned customers',
+  );
+
+  String _requests(BuildContext context) => context.sales(
+    _awaiting == 1
+        ? 'request awaiting company review'
+        : 'requests awaiting company review',
+  );
+
+  Widget _rail(
+    BuildContext context,
+    BoxConstraints box,
+    List<String> labels,
+    List<IconData> icons,
+  ) {
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.6;
+    final extended = box.maxWidth >= 1180 && !large;
+    final style = Theme.of(context).textTheme.labelMedium;
+    return NavigationRail(
+      scrollable: true,
+      extended: extended,
+      backgroundColor: context.jentraBlocks.fill(JentraBlock.navy),
+      indicatorColor: JentraBlockColors.lime,
+      selectedIconTheme: const IconThemeData(color: JentraBlockColors.ink),
+      unselectedIconTheme: const IconThemeData(color: Color(0xFFC6D3E0)),
+      selectedLabelTextStyle: style?.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+      ),
+      unselectedLabelTextStyle: style?.copyWith(color: const Color(0xFFC6D3E0)),
+      selectedIndex: _page,
+      onDestinationSelected: _navigate,
+      labelType: extended ? null : NavigationRailLabelType.all,
+      destinations: [
+        for (var i = 0; i < labels.length; i++)
+          NavigationRailDestination(
+            icon: Icon(icons[i]),
+            label: Text(labels[i]),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _today(BuildContext context) {
+    final c = widget.controller;
+    Widget count(int value) => Builder(
+      builder: (context) => Text(
+        '$value',
+        textScaler: context.jentraHeadingScaler,
+        style: Theme.of(context).textTheme.displayLarge
+            ?.copyWith(fontSize: 84, height: 1, letterSpacing: -4),
+      ),
+    );
+    return [
+      JentraBlockTile(
+        block: JentraBlock.lime,
+        icon: Icons.groups_outlined,
+        iconSize: 112,
+        label: Text(
+          context.sales('Your assigned portfolio'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            count(c.customers.length),
+            Builder(
+              builder: (context) => Text(
+                _assigned(context),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => _navigate(1),
+              icon: const Icon(Icons.add),
+              label: Text(context.sales('Prepare an order')),
+            ),
+          ],
+        ),
+      ),
+      JentraBlockTile(
+        block: JentraBlock.blue,
+        icon: Icons.receipt_long_outlined,
+        iconSize: 84,
+        onTap: () => _navigate(2),
+        label: count(_awaiting),
+        child: Builder(
+          builder: (context) => Text(
+            _requests(context),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+      ),
+      SalesNotice(
+        context.sales(
+          'Customer email acceptance, company approval and delivery acknowledgement are separate.',
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _customers(BuildContext context) {
+    final c = widget.controller;
+    return [
+      TextField(
+        decoration: InputDecoration(
+          labelText: context.sales('Search assigned customers'),
+          prefixIcon: const Icon(Icons.search),
+          fillColor: context.jentraColors.panel,
+        ),
+        onChanged: (q) => setState(() => _query = q),
+      ),
+      for (final row in c.customers.where(
+        (r) =>
+            (r['name'] as String).toLowerCase().contains(_query.toLowerCase()),
+      ))
+        SalesLink(
+          leading: SalesInitials(SalesInitials.of(row['name'] as String)),
+          title: row['name'] as String,
+          subtitle:
+              '${context.sales('Payment terms')}: ${row['payment_terms_days']} ${context.sales('days')} · ${row['delivery_terms']}',
+          selected: c.selectedCustomer == row['id'],
+          onTap: c.busy || c.pending != null
+              ? null
+              : () => _guarded(() => c.selectCustomer(row['id'] as String)),
+        ),
+      if (c.customers.isEmpty)
+        SalesEmpty(
+          context.sales('No assigned customers'),
+          context.sales(
+            'Ask your company to review your dated customer assignments.',
+          ),
+        ),
+      if (c.selectedCustomer != null && c.catalogueReady && c.pending == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: FieldOrderComposer(c, key: _composerKey),
+        ),
+    ];
+  }
+
+  List<Widget> _orders(BuildContext context) {
+    final c = widget.controller;
+    return [
+      if (c.orders.isEmpty)
+        SalesEmpty(
+          context.sales('No submitted requests'),
+          context.sales('Prepare an order from your assigned customers.'),
+        ),
+      for (final order in c.orders) _FieldOrderRow(c, order),
+    ];
+  }
+
+  List<Widget> _more(BuildContext context) => [
+    SalesNotice(
+      context.sales(
+        'Online review is required for each submission. Backgrounding or signing out locks this Sales workspace. Recovery retains the original protected command.',
+      ),
+    ),
+    OutlinedButton.icon(
+      onPressed: () => _guarded(widget.onLeave),
+      icon: const Icon(Icons.logout),
+      label: Text(context.sales('Sign out of Sales')),
+    ),
+  ];
+}
+
+/// One submitted request: who it is for, three separate facts, and its total.
+class _FieldOrderRow extends StatelessWidget {
+  const _FieldOrderRow(this.c, this.order);
+  final FieldSalesController c;
+  final FieldSalesJson order;
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        c.customers
+                .where((r) => r['id'] == order['customer_id'])
+                .firstOrNull?['name']
+            as String? ??
+        context.sales('Assigned customer');
+    return SalesPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              SalesInitials(SalesInitials.of(name), size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SalesFact(
+            context.sales('Company'),
+            context.salesState(order['company_state']),
+            icon: Icons.business_outlined,
+          ),
+          SalesFact(
+            context.sales('Customer'),
+            context.salesState(order['customer_state'] ?? 'email_link_pending'),
+            icon: Icons.person_outline,
+          ),
+          SalesFact(
+            context.sales('Delivery'),
+            context.salesState(order['delivery_state'] ?? 'not_requested'),
+            icon: Icons.local_shipping_outlined,
+          ),
+          if (order['canonical_order_id'] != null)
+            SalesFact(
+              context.sales('Company order'),
+              context.salesState(order['canonical_state'] ?? 'draft'),
+              icon: Icons.receipt_long_outlined,
+            ),
+          const SizedBox(height: 6),
+          SalesFact(
+            context.sales('Requested total'),
+            '${order['preview']['currency_code']} ${order['preview']['pricing']['grand_total']}',
+            large: true,
+          ),
+          if (order['decision_reason'] != null)
+            SalesFact(
+              context.sales('Company reason'),
+              '${order['decision_reason']}',
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class FieldOrderComposer extends StatefulWidget {
@@ -589,248 +703,321 @@ class _FieldOrderComposerState extends State<FieldOrderComposer> {
               .where((v) => v.isNotEmpty)
               .join(', ')
         : '';
-    return SalesPanel(
-      child: Form(
-        key: _form,
-        onChanged: c.invalidateReview,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionTitle(context.sales('Prepare a governed order')),
-            Text(
-              '${context.sales('Delivery address')}: ${address.isEmpty ? context.sales('Ask your company to provide an approved address') : address}',
-            ),
-            Text(
-              '${context.sales('Payment terms')}: ${customer['payment_terms_days']} ${context.sales('days')} · ${customer['delivery_terms']}',
-            ),
-            Text(
-              '${context.sales('Prices and discount ceilings come from your company.')} ${fieldStockNote(c.products, text: context.sales)}',
-            ),
-            const SizedBox(height: 20),
-            DropdownButtonFormField<String>(
-              initialValue: _warehouse,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: context.sales('Fulfilment warehouse'),
-              ),
-              items: [
-                for (final w in warehouses)
-                  DropdownMenuItem(
-                    value: w['id'] as String,
-                    child: Text(w['name'] as String),
-                  ),
+    return Form(
+      key: _form,
+      onChanged: c.invalidateReview,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          JentraBlockTile(
+            block: JentraBlock.blue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Builder(
+                  builder: (context) =>
+                      SectionTitle(context.sales('Prepare a governed order')),
+                ),
+                Text(
+                  '${context.sales('Delivery address')}: ${address.isEmpty ? context.sales('Ask your company to provide an approved address') : address}',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${context.sales('Payment terms')}: ${customer['payment_terms_days']} ${context.sales('days')} · ${customer['delivery_terms']}',
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${context.sales('Prices and discount ceilings come from your company.')} ${fieldStockNote(c.products, text: context.sales)}',
+                ),
               ],
-              onChanged: c.busy
-                  ? null
-                  : (v) {
-                      setState(() => _warehouse = v);
-                      c.invalidateReview();
-                    },
-              validator: (v) =>
-                  v == null ? context.sales('Choose a warehouse.') : null,
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _date,
-              enabled: !c.busy,
-              decoration: InputDecoration(
-                labelText: context.sales('Requested delivery date'),
-                hintText: 'YYYY-MM-DD',
-              ),
-              validator: (v) {
-                final date = v == null ? null : DateTime.tryParse(v);
-                return v != null &&
-                        RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v) &&
-                        date != null &&
-                        date.year > 0 &&
-                        date.toIso8601String().substring(0, 10) == v
-                    ? null
-                    : context.sales('Use a valid date in YYYY-MM-DD.');
-              },
+          ),
+          SalesPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: _warehouse,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Fulfilment warehouse'),
+                  ),
+                  items: [
+                    for (final w in warehouses)
+                      DropdownMenuItem(
+                        value: w['id'] as String,
+                        child: Text(w['name'] as String),
+                      ),
+                  ],
+                  onChanged: c.busy
+                      ? null
+                      : (v) {
+                          setState(() => _warehouse = v);
+                          c.invalidateReview();
+                        },
+                  validator: (v) =>
+                      v == null ? context.sales('Choose a warehouse.') : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _date,
+                  enabled: !c.busy,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Requested delivery date'),
+                    hintText: 'YYYY-MM-DD',
+                  ),
+                  validator: (v) {
+                    final date = v == null ? null : DateTime.tryParse(v);
+                    return v != null &&
+                            RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v) &&
+                            date != null &&
+                            date.year > 0 &&
+                            date.toIso8601String().substring(0, 10) == v
+                        ? null
+                        : context.sales('Use a valid date in YYYY-MM-DD.');
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _reference,
+                  enabled: !c.busy,
+                  maxLength: 120,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Customer reference'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _reference,
-              enabled: !c.busy,
-              maxLength: 120,
-              decoration: InputDecoration(
-                labelText: context.sales('Customer reference'),
-              ),
-            ),
-            for (final p in c.products) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 12,
+          ),
+          for (final p in c.products)
+            SalesPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
                 children: [
-                  Text(
-                    '${p['name']} · ${p['currency_code']} ${p['unit_price']} / ${p['unit']}',
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p['name'] as String,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '${p['currency_code']} ${p['unit_price']} / ${p['unit']}',
+                          ),
+                          Text(
+                            context.sales(
+                              fieldStockLabel(fieldStockState(p, _warehouse)),
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      if (!_quantities.containsKey(p['policy_id']))
+                        OutlinedButton.icon(
+                          onPressed: c.busy || _quantities.length >= 100
+                              ? null
+                              : () {
+                                  setState(
+                                    () =>
+                                        _quantities[p['policy_id'] as String] =
+                                            TextEditingController(text: '1'),
+                                  );
+                                  c.invalidateReview();
+                                },
+                          icon: const Icon(Icons.add, size: 20),
+                          label: Text(context.sales('Add product')),
+                        ),
+                    ],
                   ),
-                  Text(
-                    context.sales(
-                      fieldStockLabel(fieldStockState(p, _warehouse)),
+                  if (_quantities.containsKey(p['policy_id']))
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _quantities[p['policy_id']],
+                            enabled: !c.busy,
+                            validator: _quantity,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText:
+                                  '${context.sales('Quantity')} · ${p['name']}',
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '${context.sales('Remove')} ${p['name']}',
+                          onPressed: c.busy
+                              ? null
+                              : () {
+                                  final removed = _quantities.remove(
+                                    p['policy_id'],
+                                  );
+                                  setState(() {});
+                                  removed?.dispose();
+                                  c.invalidateReview();
+                                },
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                      ],
                     ),
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                  if (!_quantities.containsKey(p['policy_id']))
-                    OutlinedButton(
-                      onPressed: c.busy || _quantities.length >= 100
-                          ? null
-                          : () {
-                              setState(
-                                () => _quantities[p['policy_id'] as String] =
-                                    TextEditingController(text: '1'),
-                              );
-                              c.invalidateReview();
-                            },
-                      child: Text(context.sales('Add product')),
+                  if (_quantities.containsKey(p['policy_id']) &&
+                      _warehouse != null &&
+                      fieldStockState(p, _warehouse) ==
+                          FieldStockState.outOfStock)
+                    Text(
+                      context.sales(
+                        'Out of stock in this warehouse. Your company may not be able to supply this line on time.',
+                      ),
+                      style: TextStyle(color: context.jentraColors.danger),
                     ),
                 ],
               ),
-              if (_quantities.containsKey(p['policy_id']))
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _quantities[p['policy_id']],
-                        enabled: !c.busy,
-                        validator: _quantity,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText:
-                              '${context.sales('Quantity')} · ${p['name']}',
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: '${context.sales('Remove')} ${p['name']}',
-                      onPressed: c.busy
-                          ? null
-                          : () {
-                              final removed = _quantities.remove(
-                                p['policy_id'],
-                              );
-                              setState(() {});
-                              removed?.dispose();
-                              c.invalidateReview();
-                            },
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                  ],
-                ),
-              if (_quantities.containsKey(p['policy_id']) &&
-                  _warehouse != null &&
-                  fieldStockState(p, _warehouse) == FieldStockState.outOfStock)
-                Text(
-                  context.sales(
-                    'Out of stock in this warehouse. Your company may not be able to supply this line on time.',
+            ),
+          if (c.products.isEmpty && !c.busy)
+            SalesNotice(
+              context.sales(
+                'No current governed prices are available for this customer.',
+              ),
+            ),
+          SalesPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _discount,
+                  enabled: !c.busy,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Requested discount (%)'),
                   ),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  validator: (v) {
+                    try {
+                      parseDiscount(v ?? '');
+                      return null;
+                    } on Object {
+                      return context.sales(
+                        'Use 0 to 100 with up to 2 decimals.',
+                      );
+                    }
+                  },
                 ),
-            ],
-            if (c.products.isEmpty && !c.busy)
-              Text(
-                context.sales(
-                  'No current governed prices are available for this customer.',
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _reason,
+                  enabled: !c.busy,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Discount request reason'),
+                  ),
+                  validator: (v) {
+                    try {
+                      return parseDiscount(_discount.text).isPositive &&
+                              (v ?? '').trim().isEmpty
+                          ? context.sales(
+                              'Add a reason for the company review.',
+                            )
+                          : null;
+                    } on Object {
+                      return null;
+                    }
+                  },
                 ),
-              ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _discount,
-              enabled: !c.busy,
-              decoration: InputDecoration(
-                labelText: context.sales('Requested discount (%)'),
-              ),
-              validator: (v) {
-                try {
-                  parseDiscount(v ?? '');
-                  return null;
-                } on Object {
-                  return context.sales('Use 0 to 100 with up to 2 decimals.');
-                }
-              },
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _notes,
+                  enabled: !c.busy,
+                  maxLength: 2000,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: context.sales('Order notes'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _reason,
-              enabled: !c.busy,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: context.sales('Discount request reason'),
-              ),
-              validator: (v) {
-                try {
-                  return parseDiscount(_discount.text).isPositive &&
-                          (v ?? '').trim().isEmpty
-                      ? context.sales('Add a reason for the company review.')
-                      : null;
-                } on Object {
-                  return null;
-                }
-              },
-            ),
-            TextFormField(
-              controller: _notes,
-              enabled: !c.busy,
-              maxLength: 2000,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: context.sales('Order notes'),
-              ),
-            ),
-            if (_error != null) SalesNotice(context.sales(_error!)),
-            OutlinedButton.icon(
-              onPressed: c.busy ? null : saveLocal,
-              icon: const Icon(Icons.save_outlined),
-              label: Text(context.sales('Save protected local draft')),
-            ),
-            const SizedBox(height: 16),
+          ),
+          if (_error != null) SalesNotice(context.sales(_error!)),
+          OutlinedButton.icon(
+            onPressed: c.busy ? null : saveLocal,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(context.sales('Save protected local draft')),
+          ),
+          if (c.review == null)
+            FilledButton.icon(
+              onPressed: c.busy ? null : _review,
+              icon: const Icon(Icons.fact_check_outlined),
+              label: Text(context.sales('Review current company terms')),
+            )
+          else ...[
             OutlinedButton.icon(
               onPressed: c.busy ? null : _review,
               icon: const Icon(Icons.fact_check_outlined),
               label: Text(context.sales('Review current company terms')),
             ),
-            if (c.review != null) ...[
-              const SizedBox(height: 20),
-              SectionTitle(context.sales('Online commercial review')),
-              Text(
-                '${context.sales('Reviewed delivery address')}: ${(c.review!['terms']['ship_to'] as Map).values.whereType<String>().join(', ')}',
-              ),
-              Text(
-                '${context.sales('Reviewed payment terms')}: ${c.review!['terms']['payment_terms_days']} ${context.sales('days')} · ${c.review!['terms']['delivery_terms']}',
-              ),
-              Text(
-                '${context.sales('Requested subtotal')}: ${c.review!['currency_code']} ${c.review!['pricing']['subtotal']}',
-              ),
-              Text(
-                '${context.sales('Requested discount')}: ${c.review!['discount_percent']}% · ${context.sales('company approval required')}',
-              ),
-              Text(
-                '${context.sales('Tax')}: ${c.review!['pricing']['tax_total']}',
-              ),
-              Text(
-                '${context.sales('Requested total')}: ${c.review!['currency_code']} ${c.review!['pricing']['grand_total']}',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                context.sales(
-                  'Company credit review is required. Customer acceptance and delivery acknowledgement remain pending. Submitting does not confirm an order.',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: c.busy ? null : c.submit,
-                icon: const Icon(Icons.send_outlined),
-                label: Text(context.sales('Submit for company review')),
-              ),
-            ],
+            JentraBlockTile(
+              block: JentraBlock.navy,
+              child: Builder(builder: _reviewed),
+            ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+
+  /// The terms the company returned for exactly this order.
+  Widget _reviewed(BuildContext context) {
+    final c = widget.c;
+    final review = c.review!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(context.sales('Online commercial review')),
+        SalesFact(
+          context.sales('Requested total'),
+          '${review['currency_code']} ${review['pricing']['grand_total']}',
+          large: true,
+        ),
+        SalesFact(
+          context.sales('Requested subtotal'),
+          '${review['currency_code']} ${review['pricing']['subtotal']}',
+        ),
+        SalesFact(
+          context.sales('Requested discount'),
+          '${review['discount_percent']}% · ${context.sales('company approval required')}',
+        ),
+        SalesFact(context.sales('Tax'), '${review['pricing']['tax_total']}'),
+        SalesFact(
+          context.sales('Reviewed delivery address'),
+          (review['terms']['ship_to'] as Map).values.whereType<String>().join(
+            ', ',
+          ),
+        ),
+        SalesFact(
+          context.sales('Reviewed payment terms'),
+          '${review['terms']['payment_terms_days']} ${context.sales('days')} · ${review['terms']['delivery_terms']}',
+        ),
+        const SizedBox(height: 10),
+        Text(
+          context.sales(
+            'Company credit review is required. Customer acceptance and delivery acknowledgement remain pending. Submitting does not confirm an order.',
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: c.busy ? null : c.submit,
+          icon: const Icon(Icons.send_outlined),
+          label: Text(context.sales('Submit for company review')),
+        ),
+      ],
     );
   }
 }
