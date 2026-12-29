@@ -90,18 +90,9 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                                     context.sales('Username or work email'),
                                   ),
                                 ),
-                                hint: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                    context.sales(
-                                      'company_sales or you@company.com',
-                                    ),
-                                    style: Theme.of(context)
-                                        .inputDecorationTheme
-                                        .hintStyle,
-                                  ),
-                                ),
+                                // Short, so that it also fits large text.
+                                hintText: 'company_sales',
+                                hintMaxLines: 2,
                                 prefixIcon: Icon(Icons.alternate_email),
                               ),
                               validator: (value) {

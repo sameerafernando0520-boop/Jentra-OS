@@ -374,10 +374,6 @@ const salesTranslations = <String, (String, String)>{
     'ඔබේ ඊළඟ අලෙවිය මෙතැනින් අරඹන්න.',
     'அடுத்த விற்பனையை இங்கே தொடங்குங்கள்.',
   ),
-  'company_sales or you@company.com': (
-    'company_sales හෝ you@company.com',
-    'company_sales அல்லது you@company.com',
-  ),
   'Jentra · Order response': (
     'Jentra · ඇණවුම් පිළිතුර',
     'Jentra · ஆர்டர் பதில்',

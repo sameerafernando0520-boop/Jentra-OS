@@ -48,7 +48,7 @@ double _drawnSize(WidgetTester tester, Finder text) {
     find.descendant(of: text, matching: find.byType(RichText), matchRoot: true),
   );
   return paragraph.textScaler.scale(paragraph.text.style!.fontSize!) *
-      paragraph.getTransformTo(null).getMaxScaleOnAxis();
+      paragraph.getTransformTo(null).entry(0, 0);
 }
 
 void main() {
@@ -225,6 +225,9 @@ void main() {
       await tester.tap(find.byType(TextFormField).first);
       await tester.pumpAndSettle();
       expect(_cutOff(tester, form), isEmpty, reason: 'while typing');
+      // The example keeps the size the person asked for.
+      final example = find.text('company_sales');
+      expect(_drawnSize(tester, example), closeTo(15 * scale, .1));
       expect(tester.takeException(), isNull);
     });
   }

@@ -26,7 +26,7 @@ double _drawnSize(WidgetTester tester, Finder text) {
     find.descendant(of: text, matching: find.byType(RichText), matchRoot: true),
   );
   return paragraph.textScaler.scale(paragraph.text.style!.fontSize!) *
-      paragraph.getTransformTo(null).getMaxScaleOnAxis();
+      paragraph.getTransformTo(null).entry(0, 0);
 }
 
 void main() {
