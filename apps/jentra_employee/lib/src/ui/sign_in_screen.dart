@@ -147,9 +147,16 @@ class _EmployeeSignInScreenState extends State<EmployeeSignInScreen> {
                                   autocorrect: false,
                                   textCapitalization: TextCapitalization.none,
                                   decoration: InputDecoration(
-                                    labelText: widget.onRequestRecovery == null
-                                        ? s('email')
-                                        : account.login,
+                                    // Long wording shrinks to fit a narrow
+                                    // phone.
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        widget.onRequestRecovery == null
+                                            ? s('email')
+                                            : account.login,
+                                      ),
+                                    ),
                                     prefixIcon: const Icon(
                                       Icons.alternate_email_rounded,
                                       size: 20,

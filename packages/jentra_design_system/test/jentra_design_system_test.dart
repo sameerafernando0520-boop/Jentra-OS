@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
 
@@ -120,6 +121,34 @@ void main() {
       JentraTypography.monoFamily,
     );
     expect(body.fontFamilyFallback, JentraTypography.fallbackFamilies);
+  });
+
+  testWidgets('hints can show Sinhala and Tamil letters', (tester) async {
+    for (final theme in [
+      JentraTheme.light(),
+      JentraTheme.dark(),
+      jentraBlocksTheme(Brightness.light),
+      jentraBlocksTheme(Brightness.dark),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Center(
+            child: Tooltip(message: 'භාෂාව', child: Text('Language')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.state<TooltipState>(find.byType(Tooltip)).ensureTooltipVisible();
+      await tester.pumpAndSettle();
+      final hint = tester.renderObject<RenderParagraph>(find.text('භාෂාව'));
+      expect(hint.text.style!.fontFamily, JentraTypography.sansFamily);
+      expect(
+        hint.text.style!.fontFamilyFallback,
+        JentraTypography.fallbackFamilies,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   for (final brightness in Brightness.values) {

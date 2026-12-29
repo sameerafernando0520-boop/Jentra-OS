@@ -340,9 +340,10 @@ const salesTranslations = <String, (String, String)>{
   'Response pending': ('පිළිතුර සඳහා රැඳී සිටී', 'பதில் நிலுவையில் உள்ளது'),
   'No response requested': ('පිළිතුරක් ඉල්ලා නැත', 'பதில் கேட்கப்படவில்லை'),
   'Request a fresh link': ('නව සබැඳියක් ඉල්ලන්න', 'புதிய இணைப்பைக் கோரவும்'),
+  // Short, so that it stays readable inside the box on a narrow phone.
   'Username or work email': (
-    'පරිශීලක නාමය හෝ රාජකාරී ඊමේල් ලිපිනය',
-    'பயனர் பெயர் அல்லது பணி மின்னஞ்சல்',
+    'පරිශීලක නාමය හෝ ඊමේල්',
+    'பயனர் பெயர் அல்லது மின்னஞ்சல்',
   ),
   'Enter your username or work email.': (
     'පරිශීලක නාමය හෝ රාජකාරී ඊමේල් ලිපිනය යොදන්න.',

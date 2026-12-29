@@ -253,9 +253,13 @@ class _DetailLine extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label, style: Theme.of(context).textTheme.bodySmall),
-              SelectableText(
-                value,
-                style: Theme.of(context).textTheme.titleMedium,
+              // Not SelectableText: on the web that is an unnamed text box
+              // for screen readers.
+              SelectionArea(
+                child: Text(
+                  value,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ],
           ),

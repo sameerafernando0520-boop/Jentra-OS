@@ -292,6 +292,8 @@ ThemeData jentraBlocksTheme(Brightness brightness) {
     ),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       isDense: false,
+      // Sinhala and Tamil messages need more than one line on a phone.
+      errorMaxLines: 6,
       filled: true,
       fillColor: field,
       hintStyle: text.bodyMedium?.copyWith(color: muted),

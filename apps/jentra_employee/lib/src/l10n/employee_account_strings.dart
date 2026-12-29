@@ -23,8 +23,9 @@ class EmployeeAccountStrings {
   );
   String get login => _pick(
     'Username or work email',
-    'පරිශීලක නාමය හෝ රාජකාරි ඊමේල් ලිපිනය',
-    'பயனர்பெயர் அல்லது பணி மின்னஞ்சல்',
+    // Short, so that it stays readable inside the box on a narrow phone.
+    'පරිශීලක නාමය හෝ ඊමේල්',
+    'பயனர்பெயர் அல்லது மின்னஞ்சல்',
   );
   String get loginError => _pick(
     'Enter your username or work email.',

@@ -83,11 +83,24 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                               autofillHints: const [AutofillHints.username],
                               textInputAction: TextInputAction.next,
                               decoration: InputDecoration(
-                                labelText: context.sales(
-                                  'Username or work email',
+                                // Long wording shrinks to fit a narrow phone.
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    context.sales('Username or work email'),
+                                  ),
                                 ),
-                                hintText: context.sales(
-                                  'company_sales or you@company.com',
+                                hint: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    context.sales(
+                                      'company_sales or you@company.com',
+                                    ),
+                                    style: Theme.of(context)
+                                        .inputDecorationTheme
+                                        .hintStyle,
+                                  ),
                                 ),
                                 prefixIcon: Icon(Icons.alternate_email),
                               ),

@@ -674,20 +674,23 @@ Future<T?> salesDialog<T>(BuildContext context, Widget child) {
   final app = Navigator.of(context, rootNavigator: true).context;
   // A full-screen sheet paints its own colour behind the status bar.
   final phone = MediaQuery.sizeOf(context).width < 620;
+  // Turning the phone changes the frame below. The key moves the open form to
+  // the new frame, so what was typed stays.
+  final content = KeyedSubtree(key: GlobalKey(), child: child);
   return showDialog<T>(
     context: app,
     useSafeArea: !phone,
     builder: (context) => MediaQuery.sizeOf(context).width < 620
         ? Dialog.fullscreen(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            child: child,
+            child: content,
           )
         : Dialog(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960, maxHeight: 860),
-              child: child,
+              child: content,
             ),
           ),
   );
