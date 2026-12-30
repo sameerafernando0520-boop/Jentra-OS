@@ -12,7 +12,11 @@ import 'package:jentra_sales/src/ui/login.dart';
 import 'support/field_sales_fixture.dart';
 
 void main() {
-  for (final login in ['Company_Sales', 'owner@example.test']) {
+  for (final login in [
+    'Company_Sales',
+    'company.manager',
+    'owner@example.test',
+  ]) {
     testWidgets('Sales form submits $login as a work account', (tester) async {
       final account = _RecordingAccount();
       final controller = SalesController(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
+import 'package:jentra_platform/jentra_platform.dart' show isAccountLogin;
 
 import '../sales_controller.dart';
 import '../sales_language.dart';
@@ -100,8 +101,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                                 final valid = login.contains('@')
                                     ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                                           .hasMatch(login)
-                                    : RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$')
-                                          .hasMatch(login.toLowerCase());
+                                    : isAccountLogin(login);
                                 return valid
                                     ? null
                                     : context.sales(

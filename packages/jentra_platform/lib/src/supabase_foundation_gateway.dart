@@ -16,7 +16,9 @@ import 'auth/google_oauth_stub.dart'
 enum MfaAssurance { unauthenticated, aal1, aal2 }
 
 const _managedAdminDomain = '@admin.jentra.invalid';
+const _refusedDetails = 'invalid_credentials';
 final _organizationUsername = RegExp(r'^[a-z0-9][a-z0-9._-]{2,47}$');
+final _staffUsername = RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$');
 final _accountEmail = RegExp(r'^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$');
 final _passwordUppercase = RegExp(r'[A-Z]');
 final _passwordLowercase = RegExp(r'[a-z]');
@@ -232,6 +234,10 @@ final class SupabaseFoundationGateway {
     required String password,
   }) => _client.auth.signInWithPassword(email: email, password: password);
 
+  // Usernames come from two account types. The workspace-staff function signs in
+  // staff accounts. Managed accounts use the username as their Auth address.
+  // People are not told which type they have, so both methods below accept both
+  // and differ only in which type they try first.
   Future<AuthResponse> signInWithLogin({
     required String login,
     required String password,
@@ -240,15 +246,67 @@ final class SupabaseFoundationGateway {
     if (value.contains('@')) {
       return signInWithPassword(email: value, password: password);
     }
-    if (!RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$').hasMatch(value.toLowerCase())) {
+    if (!isAccountLogin(value)) {
       throw const AuthException('Invalid sign-in details.');
     }
+    Future<AuthResponse> managed() => _signInManaged(value, password);
+    return _staffUsername.hasMatch(value.toLowerCase())
+        ? _ifRefused(() => _signInStaff(value, password), managed)
+        : managed();
+  }
+
+  Future<AuthResponse> signInWithAccountLogin({
+    required String login,
+    required String password,
+  }) async {
+    final value = login.trim();
+    if (!isAccountLogin(value)) {
+      throw const AccountSecurityException('invalid_login');
+    }
+    if (value.contains('@')) {
+      return signInWithPassword(email: value.toLowerCase(), password: password);
+    }
+    Future<AuthResponse> managed() => _signInManaged(value, password);
+    return _staffUsername.hasMatch(value.toLowerCase())
+        ? _ifRefused(managed, () => _signInStaff(value, password))
+        : managed();
+  }
+
+  // Only refused details lead to the second account type. A rate limit, an
+  // outage or an unconfirmed account must not start another attempt.
+  Future<AuthResponse> _ifRefused(
+    Future<AuthResponse> Function() first,
+    Future<AuthResponse> Function() second,
+  ) async {
+    try {
+      return await first();
+    } on AuthException catch (error) {
+      if (!_detailsRefused(error)) rethrow;
+    }
+    return second();
+  }
+
+  // Auth names the reason in a format that a response header announces. A browser
+  // that cannot read that header gets no code, only the message.
+  bool _detailsRefused(AuthException error) =>
+      error.code == _refusedDetails ||
+      error.code == null &&
+          error.statusCode == '400' &&
+          error.message == 'Invalid login credentials';
+
+  Future<AuthResponse> _signInManaged(String username, String password) =>
+      signInWithPassword(
+        email: '${organizationUsername(username)}$_managedAdminDomain',
+        password: password,
+      );
+
+  Future<AuthResponse> _signInStaff(String username, String password) async {
     try {
       final response = await _client.functions.invoke(
         'workspace-staff',
         body: {
           'operation': 'login',
-          'username': value.toLowerCase(),
+          'username': username.toLowerCase(),
           'password': password,
         },
       );
@@ -259,27 +317,12 @@ final class SupabaseFoundationGateway {
         throw const AuthException('Invalid sign-in details.');
       }
       return await _client.auth.setSession(data['refresh_token'] as String);
-    } on FunctionException {
-      throw const AuthException(
+    } on FunctionException catch (error) {
+      throw AuthException(
         'Sign-in failed. Check your details and try again.',
+        code: error.status == 401 ? _refusedDetails : null,
       );
     }
-  }
-
-  Future<AuthResponse> signInWithAccountLogin({
-    required String login,
-    required String password,
-  }) {
-    final value = login.contains('@')
-        ? login.trim().toLowerCase()
-        : organizationUsername(login);
-    if (!isAccountLogin(value)) {
-      throw const AccountSecurityException('invalid_login');
-    }
-    return signInWithPassword(
-      email: value.contains('@') ? value : '$value$_managedAdminDomain',
-      password: password,
-    );
   }
 
   Future<AccountSecurityProfile> accountSecurityProfile() async =>

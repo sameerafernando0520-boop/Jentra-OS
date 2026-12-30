@@ -346,6 +346,19 @@ void main() {
     },
   );
 
+  testWidgets('a managed username with a dot is accepted', (tester) async {
+    await mount(tester);
+    await tester.enterText(field('email'), ' Company.Manager ');
+    await tester.enterText(field('password'), 'legacy123');
+    await tap(tester, 'submit');
+    await tester.pumpAndSettle();
+    expect(find.text('Destination workspace'), findsOneWidget);
+    expect(
+      jsonDecode(requests.single.body)['email'],
+      'company.manager@admin.jentra.invalid',
+    );
+  });
+
   testWidgets(
     'failed browser callback shows safe email recovery before sign-in',
     (tester) async {
