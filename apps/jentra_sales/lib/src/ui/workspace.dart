@@ -340,6 +340,9 @@ class _WorkspaceMenu extends StatelessWidget {
   }
 }
 
+/// The version in pubspec.yaml. A test fails when the two differ.
+const salesVersion = '0.1.5+6';
+
 class _SalesMore extends StatelessWidget {
   const _SalesMore(this.c);
   final SalesController c;
@@ -389,7 +392,7 @@ class _SalesMore extends StatelessWidget {
               'Customer acceptance, company approval and delivery acknowledgement are tracked separately. A local draft is never a confirmed order. Your discount request is reviewed by your company.',
             ),
             SizedBox(height: 20),
-            Text('Jentra Sales · 0.1.3+4 Development'),
+            Text('Jentra Sales · $salesVersion'),
             SizedBox(height: 8),
             Text(
               'English interface · Sinhala and Tamil are planned. Collections and return requests follow in a later release.',

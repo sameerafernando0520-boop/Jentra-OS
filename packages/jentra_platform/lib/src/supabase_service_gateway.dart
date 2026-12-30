@@ -98,6 +98,8 @@ final class SupabaseServiceGateway implements ServiceRepository {
             'This equipment identity requires its installed asset or stock adapter.',
           'IDENTITY_EXISTS' =>
             'This equipment identity or occurrence already exists.',
+          'VALIDATION_ERROR' when e.message == 'SERVICE_CALENDAR_INVALID' =>
+            'Check the start and end dates. They must be inside the chosen working calendar and at most 366 days apart.',
           'VALIDATION_ERROR' =>
             'Check the exact dates, times, named choices and evidence.',
           'STATE_CONFLICT' =>

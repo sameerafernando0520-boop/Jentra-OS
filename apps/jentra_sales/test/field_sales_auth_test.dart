@@ -49,9 +49,11 @@ void main() {
     late SupabaseClient client;
     final requests = <http.Request>[];
     var functionStatus = 200;
+    var passwordStatus = 200;
     setUp(() {
       requests.clear();
       functionStatus = 200;
+      passwordStatus = 200;
       client = SupabaseClient(
         'https://example.test',
         'synthetic-public',
@@ -59,6 +61,20 @@ void main() {
         httpClient: MockClient((request) async {
           requests.add(request);
           final isFunction = request.url.path.endsWith('/workspace-staff');
+          if (passwordStatus != 200 &&
+              request.url.queryParameters['grant_type'] == 'password') {
+            return http.Response(
+              jsonEncode({
+                'code': 'invalid_credentials',
+                'message': 'Invalid login credentials',
+              }),
+              passwordStatus,
+              headers: {
+                'content-type': 'application/json',
+                'x-supabase-api-version': '2024-01-01',
+              },
+            );
+          }
           final claims = base64Url
               .encode(
                 utf8.encode(
@@ -138,8 +154,23 @@ void main() {
       expect(client.auth.currentSession, isNotNull);
     });
 
+    test('a username issued with a managed account signs in', () async {
+      functionStatus = 401;
+      final account = SupabaseSalesAccountGateway(
+        client,
+        enableCandidate: true,
+      );
+      await account.signIn('Company_Manager', 'synthetic-password');
+      expect(
+        jsonDecode(requests.last.body)['email'],
+        'company_manager@admin.jentra.invalid',
+      );
+      expect(client.auth.currentSession, isNotNull);
+    });
+
     test('rejected staff credentials cannot install a session', () async {
       functionStatus = 401;
+      passwordStatus = 400;
       await expectLater(
         SupabaseSalesAccountGateway(
           client,
@@ -153,8 +184,10 @@ void main() {
           ),
         ),
       );
-      expect(requests, hasLength(1));
-      expect(requests.single.url.path, '/functions/v1/workspace-staff');
+      expect(requests.map((request) => request.url.path), [
+        '/functions/v1/workspace-staff',
+        '/auth/v1/token',
+      ]);
       expect(client.auth.currentSession, isNull);
     });
   });

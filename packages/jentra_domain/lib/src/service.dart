@@ -25,7 +25,7 @@ String serviceText(Object? x, [int max = 160]) {
       x != x.trim() ||
       RegExp(r'[\x00-\x1f\x7f]').hasMatch(x)) {
     throw const FormatException(
-      'Service text must be trimmed and contain no controls.',
+      'Text cannot be empty, too long, or start or end with a space.',
     );
   }
   return x;
@@ -77,7 +77,9 @@ String serviceDigest(Object? x) {
 String serviceCode(Object? x) {
   final s = serviceText(x, 32);
   if (!RegExp(r'^[A-Z0-9][A-Z0-9_-]{0,31}$').hasMatch(s)) {
-    throw const FormatException('Service code is invalid.');
+    throw const FormatException(
+      'Use capital letters, numbers, - or _ for the code, without spaces.',
+    );
   }
   return s;
 }
@@ -825,6 +827,35 @@ final class ServiceCommands {
     'defer' => ServiceKind.occurrence,
     _ => ServiceKind.ticket,
   };
+  static const _optional = {
+    'customer_id',
+    'provider_id',
+    'provider_version',
+    'provider_digest',
+    'contact_id',
+    'coverage_id',
+    'owner_id',
+    'claim_id',
+    'rollover_max',
+    'exception_reason',
+    'next_date',
+    'next_meter',
+    'billing_kind',
+    'hourly_billing',
+    'billing_reference',
+  };
+
+  /// Required fields that are still empty, in form order.
+  static List<String> missing(String action, Map<String, Object?> row) => [
+    for (final field in fields(action))
+      if ((row[field] == null || row[field] == '') &&
+          (!_optional.contains(field) ||
+              action == 'equipment' &&
+                  field == 'customer_id' &&
+                  row['kind'] == 'customer'))
+        field,
+  ];
+
   static void validate(String action, Map<String, Object?> row) {
     if (row['action'] != action ||
         row.keys.any((k) => !fields(action).contains(k)) ||
@@ -867,23 +898,7 @@ final class ServiceCommands {
       serviceCode(row['code']);
     }
     for (final k in extras[action]!) {
-      if ({
-        'customer_id',
-        'provider_id',
-        'provider_version',
-        'provider_digest',
-        'contact_id',
-        'coverage_id',
-        'owner_id',
-        'claim_id',
-        'rollover_max',
-        'exception_reason',
-        'next_date',
-        'next_meter',
-        'billing_kind',
-        'hourly_billing',
-        'billing_reference',
-      }.contains(k)) {
+      if (_optional.contains(k)) {
         continue;
       }
       if (!row.containsKey(k) || row[k] == null) {

@@ -11,6 +11,35 @@ import 'package:uuid/uuid.dart';
 
 import '../../app_providers.dart';
 
+String serviceLabel(String value) => switch (value) {
+  'order' => 'Work orders',
+  'policy' => 'SLA policies',
+  'coverage' => 'Contracts and warranties',
+  'plan' => 'Maintenance plans',
+  'reading' => 'Meter readings',
+  'occurrence' => 'Maintenance occurrences',
+  'labor' => 'Labor',
+  'equipment' => 'Equipment',
+  'ticket' => 'Tickets',
+  'approve_labor' => 'Approve labor',
+  'cancel_labor' => 'Cancel original labor',
+  'cancel_order' => 'Cancel work order',
+  'cancel_ticket' => 'Cancel ticket',
+  'generate' => 'Generate due maintenance',
+  'defer' => 'Defer maintenance',
+  'reprioritize' => 'Change priority and SLA',
+  'evaluate' => 'Evaluate SLA',
+  _ =>
+    value
+        .replaceAll('_', ' ')
+        .split(' ')
+        .map((x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}')
+        .join(' '),
+};
+
+String serviceFieldLabel(String field) =>
+    serviceLabel(field.replaceAll('_id', ''));
+
 const serviceDefiniteFailures = {
   'VERSION_CONFLICT',
   'VALIDATION_ERROR',
@@ -107,6 +136,10 @@ final class ServiceController extends ChangeNotifier {
   ServiceKind kind = ServiceKind.ticket;
   List<ServiceRecord> records = [];
   String? cursor, error, message;
+
+  /// Why the open form was refused. Kept apart from [error], which every list
+  /// reload clears, including the reload that follows a refused submit.
+  String? submitError;
   ServiceAuthority? authority;
   ServiceDetail? selected, comparison;
   Map<String, Object?>? form, confirmed;
@@ -144,6 +177,7 @@ final class ServiceController extends ChangeNotifier {
     authority = null;
     labels.clear();
     recovery = [];
+    submitError = null;
     error = cause.code == 'FEATURE_NOT_ENTITLED'
         ? 'Service is not enabled for this business. Ask your administrator to review module availability.'
         : 'Current service access is required. Select an authorized scope.';
@@ -170,6 +204,15 @@ final class ServiceController extends ChangeNotifier {
     _notify();
   }
 
+  void _submitFailed(Object cause) {
+    _failure(cause);
+    if (current) {
+      submitError = error;
+      error = null;
+      _notify();
+    }
+  }
+
   void setOnline(bool value) {
     if (online == value) {
       return;
@@ -188,6 +231,7 @@ final class ServiceController extends ChangeNotifier {
     form = null;
     local = null;
     error = null;
+    submitError = null;
     message = null;
     _notify();
   }
@@ -460,7 +504,7 @@ final class ServiceController extends ChangeNotifier {
             'observed_utc': now,
             'resolution': '',
             'customer_confirmed': false,
-            'exception_reason': '',
+            'exception_reason': null,
           });
         case 'plan':
           data.addAll({
@@ -496,6 +540,7 @@ final class ServiceController extends ChangeNotifier {
       confirmed = null;
       comparison = null;
       error = null;
+      submitError = null;
       labels.clear();
       _notify();
       return true;
@@ -743,6 +788,8 @@ final class ServiceController extends ChangeNotifier {
     busy = true;
     _sending = true;
     error = null;
+    submitError = null;
+    message = null;
     _notify();
     final epoch = _epoch, a = action!, id = form!['id'] as String;
     ScopedPendingCommand? request;
@@ -750,6 +797,17 @@ final class ServiceController extends ChangeNotifier {
       await repository.authorize(scope, ServiceCommands.capability(a));
       if (!_live(epoch)) {
         return;
+      }
+      final empty = pending == null
+          ? ServiceCommands.missing(a, form!).map(serviceFieldLabel).toList()
+          : const <String>[];
+      if (empty.isNotEmpty) {
+        final last = empty.removeLast();
+        throw DomainError(
+          code: 'VALIDATION_ERROR',
+          message:
+              'Fill in ${empty.isEmpty ? last : '${empty.join(', ')} and $last'}.',
+        );
       }
       request =
           pending ??
@@ -800,7 +858,11 @@ final class ServiceController extends ChangeNotifier {
           ? e
           : DomainError(
               code: request == null ? 'VALIDATION_ERROR' : 'UNCERTAIN_RESULT',
-              message: request == null ? 'Check the service form.' : 'The result is uncertain. Reconcile the exact original request.',
+              message: request == null
+                  ? e is FormatException
+                        ? e.message
+                        : 'Check the service form.'
+                  : 'The result is uncertain. Reconcile the exact original request.',
               retryable: request != null,
             );
       if (request != null) {
@@ -813,7 +875,7 @@ final class ServiceController extends ChangeNotifier {
           );
         } catch (storage) {
           if (_live(epoch)) {
-            _failure(storage);
+            _submitFailed(storage);
           }
           return;
         }
@@ -828,7 +890,7 @@ final class ServiceController extends ChangeNotifier {
         if (confirmed != null && safe.code == 'LOCAL_STORAGE_FULL') {
           message = 'Service change confirmed. Saving the encrypted confirmation failed; reconcile the original request after restoring local storage.';
         }
-        _failure(safe);
+        _submitFailed(safe);
       }
     } finally {
       busy = false;
@@ -866,6 +928,7 @@ final class ServiceController extends ChangeNotifier {
       confirmed = null;
       comparison = null;
       error = null;
+      submitError = null;
       _notify();
     } catch (e) {
       if (_live(epoch) && formEpoch == _formEpoch) {
@@ -985,6 +1048,7 @@ final class ServiceController extends ChangeNotifier {
     confirmed = null;
     comparison = null;
     error = null;
+    submitError = null;
     _notify();
   }
 

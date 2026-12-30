@@ -469,6 +469,107 @@ void main() {
     expect(c.conflicted, false);
     c.dispose();
   });
+  test('a refused change keeps its reason after the list reloads', () async {
+    final c = create();
+    await fill(c);
+    repo.failure = const DomainError(
+      code: 'VALIDATION_ERROR',
+      message: 'Synthetic refusal',
+    );
+    for (final failRefresh in [false, true]) {
+      repo.failRefresh = failRefresh;
+      await c.send();
+      expect(c.submitError, 'Synthetic refusal');
+      expect(c.error, failRefresh ? 'Optional read unavailable.' : isNull);
+    }
+    repo.failure = null;
+    repo.failRefresh = false;
+    await c.send();
+    expect(c.confirmed, isNotNull);
+    expect(c.submitError, isNull);
+    c.dispose();
+  });
+  test('a new attempt clears the last confirmation', () async {
+    final c = create();
+    await fill(c);
+    await c.send();
+    expect(c.message, startsWith('Service change confirmed.'));
+    await c.discard();
+    await fill(c);
+    repo.failure = const DomainError(
+      code: 'VALIDATION_ERROR',
+      message: 'Synthetic refusal',
+    );
+    await c.send();
+    expect(c.message, isNull);
+    expect(c.submitError, 'Synthetic refusal');
+    await c.discard();
+    expect(c.submitError, isNull);
+    c.dispose();
+  });
+  test('empty required fields are named and nothing is sent', () async {
+    final c = create();
+    await c.begin('ticket');
+    c.edit('name', 'Pump leaks');
+    await c.send();
+    expect(c.submitError, 'Fill in Reason, Code, Equipment and SLA policies.');
+    await c.begin('equipment');
+    c.edit('code', 'EQ-2');
+    c.edit('name', 'Synthetic equipment');
+    c.edit('identity', 'SYNTHETIC-0002');
+    c.edit('reason', 'Synthetic test');
+    await c.send();
+    expect(c.submitError, 'Fill in Customer.');
+    c.edit('customer_id', id);
+    c.edit('code', 'eq 2');
+    await c.send();
+    expect(c.submitError, startsWith('Use capital letters'));
+    expect(repo.commands, isEmpty);
+    c.dispose();
+  });
+  test('confirmed work completes without an exception reason', () async {
+    final c = create();
+    await c.open(ServiceRecord.fromJson(ServiceKind.equipment, equipment(1)));
+    await c.begin('complete', target: c.selected!.record);
+    c.edit('resolution', 'Seal replaced');
+    c.edit('customer_confirmed', true);
+    c.edit('reason', 'Synthetic test');
+    await c.send();
+    expect(c.submitError, isNull);
+    expect(repo.commands.single.payload['exception_reason'], isNull);
+    c.dispose();
+  });
+  testWidgets('a refusal is shown beside the submit button', (tester) async {
+    final c = create();
+    addTearDown(c.dispose);
+    await fill(c);
+    repo.failure = const DomainError(
+      code: 'VALIDATION_ERROR',
+      message: 'Synthetic refusal',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ServiceWorkspace(controller: c)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextField, 'Reason'),
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextField, 'Reason'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final refusal = find.text('Synthetic refusal').hitTestable();
+    expect(refusal, findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'Submit equipment'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('keyboard submission and named customer choice', (tester) async {
     final c = create();
     addTearDown(c.dispose);

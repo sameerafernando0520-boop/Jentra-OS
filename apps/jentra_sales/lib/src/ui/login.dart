@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
+import 'package:jentra_platform/jentra_platform.dart' show isAccountLogin;
 
 import '../sales_controller.dart';
 import '../sales_language.dart';
@@ -74,67 +75,68 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            TextFormField(
-                              controller: _email,
-                              keyboardType: TextInputType.text,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              textCapitalization: TextCapitalization.none,
-                              autofillHints: const [AutofillHints.username],
-                              textInputAction: TextInputAction.next,
-                              decoration: InputDecoration(
-                                labelText: context.sales(
-                                  'Username or work email',
+                            JentraBlockField(
+                              label: context.sales('Username or work email'),
+                              child: TextFormField(
+                                controller: _email,
+                                keyboardType: TextInputType.text,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textCapitalization: TextCapitalization.none,
+                                autofillHints: const [AutofillHints.username],
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  // Short, so that it also fits large text.
+                                  hintText: 'company_sales',
+                                  hintMaxLines: 2,
+                                  prefixIcon: Icon(Icons.alternate_email),
                                 ),
-                                hintText: context.sales(
-                                  'company_sales or you@company.com',
-                                ),
-                                prefixIcon: Icon(Icons.alternate_email),
+                                validator: (value) {
+                                  final login = value?.trim() ?? '';
+                                  final valid = login.contains('@')
+                                      ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                            .hasMatch(login)
+                                      : isAccountLogin(login);
+                                  return valid
+                                      ? null
+                                      : context.sales(
+                                          'Enter your username or work email.',
+                                        );
+                                },
                               ),
-                              validator: (value) {
-                                final login = value?.trim() ?? '';
-                                final valid = login.contains('@')
-                                    ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                          .hasMatch(login)
-                                    : RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$')
-                                          .hasMatch(login.toLowerCase());
-                                return valid
-                                    ? null
-                                    : context.sales(
-                                        'Enter your username or work email.',
-                                      );
-                              },
                             ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _password,
-                              obscureText: !_visible,
-                              autofillHints: const [AutofillHints.password],
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) {
-                                if (!widget.controller.busy) _submit();
-                              },
-                              decoration: InputDecoration(
-                                labelText: context.sales('Password'),
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  tooltip: _visible
-                                      ? context.sales('Hide password')
-                                      : context.sales('Show password'),
-                                  onPressed: () =>
-                                      setState(() => _visible = !_visible),
-                                  icon: Icon(
-                                    _visible
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
+                            const SizedBox(height: 14),
+                            JentraBlockField(
+                              label: context.sales('Password'),
+                              child: TextFormField(
+                                controller: _password,
+                                obscureText: !_visible,
+                                autofillHints: const [AutofillHints.password],
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) {
+                                  if (!widget.controller.busy) _submit();
+                                },
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  suffixIcon: IconButton(
+                                    tooltip: _visible
+                                        ? context.sales('Hide password')
+                                        : context.sales('Show password'),
+                                    onPressed: () =>
+                                        setState(() => _visible = !_visible),
+                                    icon: Icon(
+                                      _visible
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                    ),
                                   ),
                                 ),
+                                validator: (v) => v == null || v.isEmpty
+                                    ? context.sales('Enter your password.')
+                                    : null,
                               ),
-                              validator: (v) => v == null || v.isEmpty
-                                  ? context.sales('Enter your password.')
-                                  : null,
                             ),
                             const SizedBox(height: 14),
                             SizedBox(

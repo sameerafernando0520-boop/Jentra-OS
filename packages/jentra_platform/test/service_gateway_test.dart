@@ -96,6 +96,27 @@ void main() {
       );
     }
   });
+  test('refused calendar dates name the limits', () async {
+    h.response = {
+      'code': '22023',
+      'message': 'SERVICE_CALENDAR_INVALID',
+      'details': null,
+      'hint': null,
+    };
+    h.status = 400;
+    await expectLater(
+      gateway.authorize(w4Scope, 'service.view'),
+      throwsA(
+        isA<DomainError>()
+            .having((e) => e.code, 'code', 'VALIDATION_ERROR')
+            .having(
+              (e) => e.message,
+              'message',
+              allOf(contains('working calendar'), contains('366 days')),
+            ),
+      ),
+    );
+  });
   test('account change discards late read', () async {
     h.gate = Completer<void>();
     final read = gateway.authorize(w4Scope, 'service.view');

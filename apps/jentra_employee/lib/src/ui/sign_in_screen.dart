@@ -135,78 +135,88 @@ class _EmployeeSignInScreenState extends State<EmployeeSignInScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                TextFormField(
-                                  key: const Key('employee-email'),
-                                  controller: _email,
-                                  enabled: widget.connected && !widget.busy,
-                                  keyboardType: widget.onRequestRecovery == null
-                                      ? TextInputType.emailAddress
-                                      : TextInputType.text,
-                                  textInputAction: TextInputAction.next,
-                                  autofillHints: const [AutofillHints.username],
-                                  autocorrect: false,
-                                  textCapitalization: TextCapitalization.none,
-                                  decoration: InputDecoration(
-                                    labelText: widget.onRequestRecovery == null
-                                        ? s('email')
-                                        : account.login,
-                                    prefixIcon: const Icon(
-                                      Icons.alternate_email_rounded,
-                                      size: 20,
+                                JentraBlockField(
+                                  label: widget.onRequestRecovery == null
+                                      ? s('email')
+                                      : account.login,
+                                  child: TextFormField(
+                                    key: const Key('employee-email'),
+                                    controller: _email,
+                                    enabled: widget.connected && !widget.busy,
+                                    keyboardType:
+                                        widget.onRequestRecovery == null
+                                        ? TextInputType.emailAddress
+                                        : TextInputType.text,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [
+                                      AutofillHints.username,
+                                    ],
+                                    autocorrect: false,
+                                    textCapitalization: TextCapitalization.none,
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
+                                        Icons.alternate_email_rounded,
+                                        size: 20,
+                                      ),
                                     ),
-                                  ),
-                                  validator: (value) {
-                                    if (widget.onRequestRecovery != null) {
-                                      return isAccountLogin(value ?? '')
+                                    validator: (value) {
+                                      if (widget.onRequestRecovery != null) {
+                                        return isAccountLogin(value ?? '')
+                                            ? null
+                                            : account.loginError;
+                                      }
+                                      return RegExp(
+                                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                          ).hasMatch((value ?? '').trim())
                                           ? null
-                                          : account.loginError;
-                                    }
-                                    return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                            .hasMatch((value ?? '').trim())
-                                        ? null
-                                        : s('emailError');
-                                  },
+                                          : s('emailError');
+                                    },
+                                  ),
                                 ),
-                                const SizedBox(height: 10),
-                                TextFormField(
-                                  key: const Key('employee-password'),
-                                  controller: _password,
-                                  enabled: widget.connected && !widget.busy,
-                                  obscureText: _obscure,
-                                  enableSuggestions: false,
-                                  autocorrect: false,
-                                  keyboardType: TextInputType.visiblePassword,
-                                  textInputAction: TextInputAction.done,
-                                  autofillHints: const [AutofillHints.password],
-                                  onFieldSubmitted: (_) => _submit(),
-                                  decoration: InputDecoration(
-                                    labelText: s('password'),
-                                    prefixIcon: const Icon(
-                                      Icons.lock_outline_rounded,
-                                      size: 20,
-                                    ),
-                                    suffixIcon: IconButton(
-                                      tooltip: s(
-                                        _obscure
-                                            ? 'showPassword'
-                                            : 'hidePassword',
+                                const SizedBox(height: 14),
+                                JentraBlockField(
+                                  label: s('password'),
+                                  child: TextFormField(
+                                    key: const Key('employee-password'),
+                                    controller: _password,
+                                    enabled: widget.connected && !widget.busy,
+                                    obscureText: _obscure,
+                                    enableSuggestions: false,
+                                    autocorrect: false,
+                                    keyboardType: TextInputType.visiblePassword,
+                                    textInputAction: TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.password,
+                                    ],
+                                    onFieldSubmitted: (_) => _submit(),
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline_rounded,
+                                        size: 20,
                                       ),
-                                      onPressed: widget.busy
-                                          ? null
-                                          : () => setState(
-                                              () => _obscure = !_obscure,
-                                            ),
-                                      icon: Icon(
-                                        _obscure
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
+                                      suffixIcon: IconButton(
+                                        tooltip: s(
+                                          _obscure
+                                              ? 'showPassword'
+                                              : 'hidePassword',
+                                        ),
+                                        onPressed: widget.busy
+                                            ? null
+                                            : () => setState(
+                                                () => _obscure = !_obscure,
+                                              ),
+                                        icon: Icon(
+                                          _obscure
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
                                       ),
                                     ),
+                                    validator: (value) =>
+                                        value == null || value.isEmpty
+                                        ? s('passwordError')
+                                        : null,
                                   ),
-                                  validator: (value) =>
-                                      value == null || value.isEmpty
-                                      ? s('passwordError')
-                                      : null,
                                 ),
                                 if (widget.error != null) ...[
                                   const SizedBox(height: 20),

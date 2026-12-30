@@ -282,7 +282,13 @@ abstract final class JentraTheme {
           color: JentraColors.navy900,
           borderRadius: BorderRadius.circular(JentraRadii.control),
         ),
-        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+        // Replaces the inherited style, so it must name the fonts itself.
+        textStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontFamily: JentraTypography.sansFamily,
+          fontFamilyFallback: JentraTypography.fallbackFamilies,
+        ),
       ),
     );
   }

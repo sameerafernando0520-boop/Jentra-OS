@@ -149,9 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   String? _validateLogin(String? value) {
     final login = value?.trim() ?? '';
     if (login.contains('@')) return _validateEmail(value);
-    return RegExp(r'^[a-z0-9][a-z0-9_-]{2,39}$').hasMatch(login.toLowerCase())
-        ? null
-        : 'Enter your username or work email.';
+    return isAccountLogin(login) ? null : 'Enter your username or work email.';
   }
 
   String? _validatePassword(String? value) {
