@@ -1,0 +1,42 @@
+{
+  "kind": "installation-record",
+  "target": "development project xpdoufauvrbdmxgngetv, the only Jentra project in the Supabase organization (no separate production project exists)",
+  "installedOn": "2026-12-30",
+  "recordedOn": "2026-12-30",
+  "method": "Supabase connector apply_migration with the exact candidate text at 56190b91; afterwards md5 and length of the stored statement compared with the candidate with CR removed",
+  "approvedBy": "owner, in session: this one candidate, for the development project only",
+  "ledger": {
+    "migrationsBefore": 181,
+    "migrationsAfter": 182,
+    "lastBefore": "20261224051833_asset_sources"
+  },
+  "contentCheck": "the installed statement equals its candidate byte for byte (LF line endings)",
+  "installed": [
+    {
+      "version": "20261230111330",
+      "name": "sales_list_access",
+      "candidate": "20261230100000_sales_list_access.sql",
+      "ledgerMd5": "1feeb49562c589dfe7900cc4fcf54f4f",
+      "length": 667
+    }
+  ],
+  "preInstallChecks": {
+    "ledger": "181 entries, newest 20261224051833; the candidate not present; no other active session",
+    "helper": "sales.flow_exact_json(jsonb): body as in 20260910135010_complete_delivery_receivables.sql, security invoker, owner postgres, immutable, empty search_path, execute for authenticated only; 33 views use it",
+    "fault": "reproduced: reading a security invoker view over the helper as authenticated failed with 42501, permission denied for schema sales (temporary view, rolled back)",
+    "data": "dev held no tenant, so no existing record was affected"
+  },
+  "postInstallChecks": {
+    "helper": "now security definer; owner, volatility, search_path and grants unchanged; anon may not execute it",
+    "fault": "gone: the same read as authenticated returns the amounts as exact text",
+    "lists": "all 33 views open as authenticated; they are empty, because dev holds no tenant",
+    "salesSchema": "authenticated and anon have no usage; direct reads of sales.customer_credit_exposures and direct calls of the helper still fail with 42501",
+    "leftovers": "no probe view and no open transaction left",
+    "securityAdvisor": "no finding names the helper; counts unchanged from the 24 December record: 520 functions that signed-in users may execute as SECURITY DEFINER, 60 tables with RLS and no policy, 6 functions executable by anon, and the leaked-password setting"
+  },
+  "notChecked": "no comparison of the whole catalogue with a local rebuild, because the candidate changes one attribute of one function; no list was read with rows on dev (done in a local copy only)",
+  "notInstalled": [],
+  "edgeFunctionsAndSecrets": "none needed; nothing was deployed or changed",
+  "knownLedgerDifference": "unchanged from the 18 November record: dev stores the Wave 5 migrations under the versions it gave them on 7 and 13 October, which differ from the repository file versions, so supabase db push refuses on dev; installs there go through the connector",
+  "repositoryCopies": "none. The candidate stays in supabase/candidates; it is copied into supabase/migrations only when approved for production (runbook step 3.5). The dev ledger therefore holds sixteen versions the repository does not track (this one, the six of 24 December and the nine of 16 December), besides the known Wave 5 difference."
+}

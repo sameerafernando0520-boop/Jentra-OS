@@ -27,10 +27,11 @@ async function checkInstalled(rows, previous) {
     assert.equal(parseVersioned(row.candidate).name, row.name);
     assert.ok(!sources.has(row.candidate));
     sources.add(row.candidate);
-    // The connector recorded the SQL statement without the file's final LF.
+    // Some installs recorded the SQL statement without the file's final LF.
     // Compare against its historical checksum, preserving other whitespace.
-    const sql = (await readFile(new URL("supabase/candidates/" + row.candidate, root), "utf8"))
-      .replaceAll("\r\n", "\n").replace(/\n$/, "");
+    const file = (await readFile(new URL("supabase/candidates/" + row.candidate, root), "utf8"))
+      .replaceAll("\r\n", "\n");
+    const sql = file.length === row.length ? file : file.replace(/\n$/, "");
     assert.equal(sql.length, row.length, row.candidate);
     assert.equal(createHash("md5").update(sql).digest("hex"), row.ledgerMd5, row.candidate);
   }
@@ -57,6 +58,18 @@ test("the recorded pilot install continues that ledger with the six pilot candid
   assert.equal(lastBefore, last.version + "_" + last.name);
   assert.equal(migrationsBefore + record.installed.length, migrationsAfter);
   assert.deepEqual(record.installed.map(row => row.candidate), changes);
+  await checkInstalled(record.installed, last.version);
+});
+
+test("the recorded list access install continues that ledger with its one candidate", async () => {
+  const before = await installRecord("20261224");
+  const last = before.installed.at(-1);
+  const record = await installRecord("20261230");
+  const { migrationsBefore, migrationsAfter, lastBefore } = record.ledger;
+  assert.equal(migrationsBefore, before.ledger.migrationsAfter);
+  assert.equal(lastBefore, last.version + "_" + last.name);
+  assert.equal(migrationsBefore + record.installed.length, migrationsAfter);
+  assert.deepEqual(record.installed.map(row => row.candidate), ["20261230100000_sales_list_access.sql"]);
   await checkInstalled(record.installed, last.version);
 });
 
