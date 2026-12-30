@@ -75,70 +75,68 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            TextFormField(
-                              controller: _email,
-                              keyboardType: TextInputType.text,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              textCapitalization: TextCapitalization.none,
-                              autofillHints: const [AutofillHints.username],
-                              textInputAction: TextInputAction.next,
-                              decoration: InputDecoration(
-                                // Long wording shrinks to fit a narrow phone.
-                                label: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    context.sales('Username or work email'),
-                                  ),
+                            _Labelled(
+                              label: context.sales('Username or work email'),
+                              child: TextFormField(
+                                controller: _email,
+                                keyboardType: TextInputType.text,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textCapitalization: TextCapitalization.none,
+                                autofillHints: const [AutofillHints.username],
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  // Short, so that it also fits large text.
+                                  hintText: 'company_sales',
+                                  hintMaxLines: 2,
+                                  prefixIcon: Icon(Icons.alternate_email),
                                 ),
-                                // Short, so that it also fits large text.
-                                hintText: 'company_sales',
-                                hintMaxLines: 2,
-                                prefixIcon: Icon(Icons.alternate_email),
+                                validator: (value) {
+                                  final login = value?.trim() ?? '';
+                                  final valid = login.contains('@')
+                                      ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                            .hasMatch(login)
+                                      : isAccountLogin(login);
+                                  return valid
+                                      ? null
+                                      : context.sales(
+                                          'Enter your username or work email.',
+                                        );
+                                },
                               ),
-                              validator: (value) {
-                                final login = value?.trim() ?? '';
-                                final valid = login.contains('@')
-                                    ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                          .hasMatch(login)
-                                    : isAccountLogin(login);
-                                return valid
-                                    ? null
-                                    : context.sales(
-                                        'Enter your username or work email.',
-                                      );
-                              },
                             ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _password,
-                              obscureText: !_visible,
-                              autofillHints: const [AutofillHints.password],
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) {
-                                if (!widget.controller.busy) _submit();
-                              },
-                              decoration: InputDecoration(
-                                labelText: context.sales('Password'),
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  tooltip: _visible
-                                      ? context.sales('Hide password')
-                                      : context.sales('Show password'),
-                                  onPressed: () =>
-                                      setState(() => _visible = !_visible),
-                                  icon: Icon(
-                                    _visible
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
+                            const SizedBox(height: 14),
+                            _Labelled(
+                              label: context.sales('Password'),
+                              child: TextFormField(
+                                controller: _password,
+                                obscureText: !_visible,
+                                autofillHints: const [AutofillHints.password],
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) {
+                                  if (!widget.controller.busy) _submit();
+                                },
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  suffixIcon: IconButton(
+                                    tooltip: _visible
+                                        ? context.sales('Hide password')
+                                        : context.sales('Show password'),
+                                    onPressed: () =>
+                                        setState(() => _visible = !_visible),
+                                    icon: Icon(
+                                      _visible
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                    ),
                                   ),
                                 ),
+                                validator: (v) => v == null || v.isEmpty
+                                    ? context.sales('Enter your password.')
+                                    : null,
                               ),
-                              validator: (v) => v == null || v.isEmpty
-                                  ? context.sales('Enter your password.')
-                                  : null,
                             ),
                             const SizedBox(height: 14),
                             SizedBox(
@@ -357,6 +355,29 @@ class _WelcomeStep extends StatelessWidget {
           ],
         ),
       ),
+    ],
+  );
+}
+
+/// A box with its label above it, where the label can wrap. A label inside the
+/// box has one line only, so large text would have to shrink or be cut off.
+class _Labelled extends StatelessWidget {
+  const _Labelled({required this.label, required this.child});
+  final String label;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Screen readers get the label with the box instead.
+      ExcludeSemantics(
+        child: Text(
+          label,
+          style: Theme.of(context).inputDecorationTheme.labelStyle,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Semantics(label: label, child: child),
     ],
   );
 }

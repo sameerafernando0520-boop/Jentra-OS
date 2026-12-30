@@ -216,8 +216,18 @@ void main() {
       await tester.pumpAndSettle();
       final form = find.byType(Form);
       expect(_cutOff(tester, form), isEmpty, reason: 'before typing');
-      final name = find.text(salesText(language, 'Username or work email'));
-      expect(_drawnSize(tester, name), greaterThanOrEqualTo(12));
+      // The labels also keep that size, and still name their boxes.
+      for (final (index, label) in [
+        (0, 'Username or work email'),
+        (1, 'Password'),
+      ]) {
+        final text = salesText(language, label);
+        expect(find.text(text), findsOneWidget);
+        expect(_drawnSize(tester, find.text(text)), closeTo(15 * scale, .1));
+        final box = tester.getSemantics(find.byType(EditableText).at(index));
+        expect(box.flagsCollection.isTextField, isTrue);
+        expect(box.label, startsWith(text));
+      }
       tester.state<FormState>(form).validate();
       await tester.pumpAndSettle();
       expect(_cutOff(tester, form), isEmpty, reason: 'with messages');
