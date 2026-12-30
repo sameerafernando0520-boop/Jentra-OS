@@ -139,6 +139,7 @@ than the newest tracked migration, so the CLI accepts each in its own position.
 | 18 | `20261221000400_group_reporting.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. Install after #16. |
 | 19 | `20261221000500_enrollment_review.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. |
 | 20 | `20261221000600_asset_sources.sql` | PR #69 | On dev since 24 December. Production needs the owner's approval. |
+| 21 | `20261230100000_sales_list_access.sql` | PR #73 | Not installed anywhere. Runs the exact-number helper behind 33 list views as its owner, so the lists open on a new connection. Changes no grant or row security. Needs the owner's approval for dev and for production. |
 
 #15–#20 install without #1–#5, #9–#11 and #14 (`tools/release-rehearsal/group-pilot.test.mjs`).
 
