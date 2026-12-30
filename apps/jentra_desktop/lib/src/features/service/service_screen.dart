@@ -8,32 +8,6 @@ import 'package:jentra_domain/jentra_service.dart';
 import '../../app_providers.dart';
 import 'service_controller.dart';
 
-String serviceLabel(String value) => switch (value) {
-  'order' => 'Work orders',
-  'policy' => 'SLA policies',
-  'coverage' => 'Contracts and warranties',
-  'plan' => 'Maintenance plans',
-  'reading' => 'Meter readings',
-  'occurrence' => 'Maintenance occurrences',
-  'labor' => 'Labor',
-  'equipment' => 'Equipment',
-  'ticket' => 'Tickets',
-  'approve_labor' => 'Approve labor',
-  'cancel_labor' => 'Cancel original labor',
-  'cancel_order' => 'Cancel work order',
-  'cancel_ticket' => 'Cancel ticket',
-  'generate' => 'Generate due maintenance',
-  'defer' => 'Defer maintenance',
-  'reprioritize' => 'Change priority and SLA',
-  'evaluate' => 'Evaluate SLA',
-  _ =>
-    value
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map((x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}')
-        .join(' '),
-};
-
 class ServiceScreen extends ConsumerWidget {
   const ServiceScreen({super.key});
   @override
@@ -366,6 +340,7 @@ class _ServiceWorkspaceState extends State<ServiceWorkspace> {
                   _notice(
                     'The command is confirmed. Local cleanup or a subsequent read cannot undo this result.',
                   ),
+                if (c.submitError != null) _SubmitError(c.submitError!),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -659,7 +634,7 @@ class _ServiceEditorState extends State<ServiceEditor> {
               child: OutlinedButton(
                 onPressed: c.locked ? null : () => unawaited(_choose(field)),
                 child: Text(
-                  '${serviceLabel(field.replaceAll('_id', ''))}: ${c.labels[field] ?? (row[field] != null ? 'Recorded choice ${row[field].toString().substring(0, 8)}' : 'Choose')}',
+                  '${serviceFieldLabel(field)}: ${c.labels[field] ?? (row[field] != null ? 'Recorded choice ${row[field].toString().substring(0, 8)}' : 'Choose')}',
                 ),
               ),
             )
@@ -778,6 +753,44 @@ class _ServiceEditorState extends State<ServiceEditor> {
       ],
     );
   }
+}
+
+// The reason field submits from the top of the form, so a refusal scrolls into
+// view and is announced.
+class _SubmitError extends StatefulWidget {
+  const _SubmitError(this.text);
+  final String text;
+  @override
+  State<_SubmitError> createState() => _SubmitErrorState();
+}
+
+class _SubmitErrorState extends State<_SubmitError> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        widget.text,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    ),
+  );
 }
 
 class _ServicePicker extends StatefulWidget {
