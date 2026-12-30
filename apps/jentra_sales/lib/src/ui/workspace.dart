@@ -341,7 +341,7 @@ class _WorkspaceMenu extends StatelessWidget {
 }
 
 /// The version in pubspec.yaml. A test fails when the two differ.
-const salesVersion = '0.1.5+6';
+const salesVersion = '0.1.6+7';
 
 class _SalesMore extends StatelessWidget {
   const _SalesMore(this.c);
