@@ -75,7 +75,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _Labelled(
+                            JentraBlockField(
                               label: context.sales('Username or work email'),
                               child: TextFormField(
                                 controller: _email,
@@ -106,7 +106,7 @@ class _SalesLoginState extends State<SalesLogin> with WidgetsBindingObserver {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            _Labelled(
+                            JentraBlockField(
                               label: context.sales('Password'),
                               child: TextFormField(
                                 controller: _password,
@@ -355,29 +355,6 @@ class _WelcomeStep extends StatelessWidget {
           ],
         ),
       ),
-    ],
-  );
-}
-
-/// A box with its label above it, where the label can wrap. A label inside the
-/// box has one line only, so large text would have to shrink or be cut off.
-class _Labelled extends StatelessWidget {
-  const _Labelled({required this.label, required this.child});
-  final String label;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      // Screen readers get the label with the box instead.
-      ExcludeSemantics(
-        child: Text(
-          label,
-          style: Theme.of(context).inputDecorationTheme.labelStyle,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Semantics(label: label, child: child),
     ],
   );
 }

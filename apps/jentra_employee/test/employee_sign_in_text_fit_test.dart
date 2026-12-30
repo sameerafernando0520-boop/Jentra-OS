@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jentra_design_system/jentra_design_system.dart';
+import 'package:jentra_employee/src/l10n/employee_account_strings.dart';
+import 'package:jentra_employee/src/l10n/employee_strings.dart';
 import 'package:jentra_employee/src/ui/sign_in_screen.dart';
 
 /// Texts inside [area] that would need more lines than they were given.
@@ -80,11 +82,23 @@ void main() {
         await tester.pumpAndSettle();
         final form = find.byType(Form);
         expect(_cutOff(tester, form), isEmpty, reason: 'before typing');
-        final name = find.descendant(
-          of: find.byKey(const Key('employee-email')),
-          matching: find.byType(FittedBox),
-        );
-        expect(_drawnSize(tester, name), greaterThanOrEqualTo(12));
+        // The labels keep the size people choose, and still name their boxes.
+        final context = tester.element(form);
+        for (final (index, label) in [
+          (
+            0,
+            recovery
+                ? EmployeeAccountStrings(context).login
+                : EmployeeStrings.of(context)('email'),
+          ),
+          (1, EmployeeStrings.of(context)('password')),
+        ]) {
+          expect(find.text(label), findsOneWidget);
+          expect(_drawnSize(tester, find.text(label)), closeTo(15 * scale, .1));
+          final box = tester.getSemantics(find.byType(EditableText).at(index));
+          expect(box.flagsCollection.isTextField, isTrue);
+          expect(box.label, label);
+        }
         tester.state<FormState>(form).validate();
         await tester.pumpAndSettle();
         expect(_cutOff(tester, form), isEmpty, reason: 'with messages');

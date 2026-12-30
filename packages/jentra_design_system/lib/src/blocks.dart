@@ -590,6 +590,30 @@ class JentraBlockHeading extends StatelessWidget {
   }
 }
 
+/// A field with its [label] above it, where the label can wrap. A label inside
+/// the field has one line only, so large text would have to shrink or be cut
+/// off. Give the field itself no label.
+class JentraBlockField extends StatelessWidget {
+  const JentraBlockField({required this.label, required this.child, super.key});
+  final String label;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Screen readers get the label with the field instead.
+      ExcludeSemantics(
+        child: Text(
+          label,
+          style: Theme.of(context).inputDecorationTheme.labelStyle,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Semantics(label: label, child: child),
+    ],
+  );
+}
+
 /// Carries the header colour a little way down behind the first rows.
 class JentraBlockOverlap extends StatelessWidget {
   const JentraBlockOverlap({
